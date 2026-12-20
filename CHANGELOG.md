@@ -1,0 +1,44 @@
+# Changelog
+
+## v1.1.0 — 2026-12-20
+
+Fixes from the first real-Windows test of v1.0.0:
+
+- **No more blink/lag on toggle click.** v1 destroyed and recreated
+  ~135 row controls and broadcast a system-wide theme-change message on
+  every click. Now a click updates only that row's toggle in place,
+  controls are pooled/reused, painting is double-buffered with
+  background-erase suppressed, and `WM_SETTINGCHANGE` is broadcast only
+  for dark mode / transparency.
+- **UI polish:** card-style rows with accent bar, larger pill toggles
+  with hover/pressed/focus states, owner-drawn sidebar with orange
+  selection (no default blue), header accent line, search cue banner,
+  outlined Undo button.
+- **Dark title bar** actually applied (DWM attribute 20, fallback 19,
+  plus Windows 11 caption/border colours matching the palette).
+- **No clipped descriptions:** row text is painted by the panel with
+  wrapping, DPI-scaled layout (100%/125%+).
+- Build-gated settings show a **WINDOWS 11 ONLY** badge instead of
+  looking like dead buttons.
+- **Logo:** same design, recreated crisp at 1024px with SVG source
+  (`assets/rusty-settings-logo.svg`, `assets/rusty-settings-icon.svg`),
+  balanced lockup layout, regenerated multi-size `.ico`, no edge fringe;
+  README shows it centered at width 220.
+- **Exe icon:** `build.rs` now finds `rc.exe` under the Windows Kits 10
+  SDK folders when it is not on PATH, so the logo embeds on a normal
+  Rust + Build Tools install.
+
+## v1.0.0 — 2026-12-20
+
+Initial release.
+
+- 45-entry declarative TOML catalog: 34 HKCU settings (27 toggles +
+  7 enums: Personalization, Taskbar, Explorer, Privacy, System/Input)
+  and 11 `ms-settings:` deep links to native Windows Settings pages.
+- Snapshot/apply/verify/history/undo change engine, including
+  absent-value-aware undo (a value that did not exist before is deleted
+  again, not replaced with a guessed default).
+- 3 presets (Clean Taskbar, Privacy Basic, Explorer Pro) with preview
+  and single batch undo.
+- Native Win32 GUI (direct FFI, no WebView) + CLI, search, categories,
+  Windows-build gating. HKCU only, no admin. Deps: serde/toml/serde_json.

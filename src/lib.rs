@@ -18,3 +18,11 @@ pub mod win;
 /// Fallback build used for version gating when the real build is unknown
 /// (Linux mock testing). Windows 11 24H2.
 pub const DEFAULT_MOCK_BUILD: u32 = 26100;
+
+/// Settings whose change Windows only picks up after a theme broadcast.
+/// ONLY these may trigger a WM_SETTINGCHANGE broadcast: broadcasting makes
+/// Explorer and every app refresh, which lags the whole system when done
+/// for ordinary toggles (v1 bug, fixed in v1.1).
+pub fn is_theme_setting(id: &str) -> bool {
+    matches!(id, "appearance.dark_mode" | "appearance.transparency")
+}

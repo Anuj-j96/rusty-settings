@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/rusty-settings-logo-full.png" alt="Rusty Settings" width="360">
+  <img src="assets/rusty-settings-logo-full.png" alt="Rusty Settings" width="220">
 </p>
 
 # Rusty Settings
@@ -32,7 +32,7 @@ Fonts/rendering on real Windows will differ slightly.*
   the exact previous state — absent values are deleted again, not
   replaced with a guessed default.
 
-## What's inside (v1)
+## What's inside (v1.1)
 
 - **45 catalog entries**: 34 real settings (Personalization, Taskbar,
   Explorer, Privacy, System/Input — toggles and enums, dword + string)

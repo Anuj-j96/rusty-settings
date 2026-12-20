@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Rusty Settings logo lockup: Anuj's original design, recreated
+       crisp/vector with balanced layout. Palette: bg #1C1A17,
+       accent #E8683A, cream #F6F1E9. -->
+  <rect width="1024" height="1024" fill="#1C1A17"/>
+  <g fill="#E8683A"><rect x="699.9" y="368.2" width="104.4" height="83.5" rx="18.4" transform="rotate(0 512 410)"/><rect x="699.9" y="368.2" width="104.4" height="83.5" rx="18.4" transform="rotate(45 512 410)"/><rect x="699.9" y="368.2" width="104.4" height="83.5" rx="18.4" transform="rotate(90 512 410)"/><rect x="699.9" y="368.2" width="104.4" height="83.5" rx="18.4" transform="rotate(135 512 410)"/><rect x="699.9" y="368.2" width="104.4" height="83.5" rx="18.4" transform="rotate(180 512 410)"/><rect x="699.9" y="368.2" width="104.4" height="83.5" rx="18.4" transform="rotate(225 512 410)"/><rect x="699.9" y="368.2" width="104.4" height="83.5" rx="18.4" transform="rotate(270 512 410)"/><rect x="699.9" y="368.2" width="104.4" height="83.5" rx="18.4" transform="rotate(315 512 410)"/><circle cx="512" cy="410" r="214.0"/></g>
+  <rect x="348.9" y="329.1" width="326.2" height="161.8" rx="80.9" fill="#1C1A17"/><circle cx="594.2" cy="410" r="58.3" fill="#E8683A"/><circle cx="673.8" cy="266.4" r="19.6" fill="#1C1A17"/><circle cx="360.6" cy="582.3" r="19.6" fill="#1C1A17"/><circle cx="668.6" cy="587.5" r="14.4" fill="#1C1A17"/>
+  <text x="512" y="845" text-anchor="middle"
+        font-family="'Segoe UI', Arial, Helvetica, sans-serif"
+        font-size="107" font-weight="700"><tspan fill="#E8683A">Rusty</tspan><tspan fill="#F6F1E9"> Settings</tspan></text>
+</svg>

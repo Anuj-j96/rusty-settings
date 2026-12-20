@@ -180,7 +180,9 @@ fn run<B: Backend>(mut engine: Engine<B>, opts: &Opts) -> Result<(), String> {
         ["set", id, value] => {
             let outcome = engine.apply_setting(id, value, opts.force)?;
             #[cfg(windows)]
-            rusty_settings::win::notify_setting_change();
+            if rusty_settings::is_theme_setting(id) {
+                rusty_settings::win::notify_setting_change();
+            }
             println!(
                 "OK: {} ({} value(s) written, verified, undo batch #{})",
                 outcome.description, outcome.changed_values, outcome.batch_id
@@ -227,9 +229,22 @@ fn run<B: Backend>(mut engine: Engine<B>, opts: &Opts) -> Result<(), String> {
             Ok(())
         }
         ["preset", "apply", id] => {
+            let theme = engine
+                .catalog
+                .preset(id)
+                .map(|p| {
+                    p.actions
+                        .iter()
+                        .any(|a| rusty_settings::is_theme_setting(&a.setting))
+                })
+                .unwrap_or(false);
+            #[cfg(not(windows))]
+            let _ = theme;
             let outcome = engine.apply_preset(id, opts.force)?;
             #[cfg(windows)]
-            rusty_settings::win::notify_setting_change();
+            if theme {
+                rusty_settings::win::notify_setting_change();
+            }
             println!(
                 "OK: {} ({} value(s) written, verified, undo batch #{})",
                 outcome.description, outcome.changed_values, outcome.batch_id
@@ -240,9 +255,22 @@ fn run<B: Backend>(mut engine: Engine<B>, opts: &Opts) -> Result<(), String> {
             Ok(())
         }
         ["undo"] => {
+            let theme = engine
+                .history
+                .last_undoable()
+                .map(|b| {
+                    b.changes
+                        .iter()
+                        .any(|c| rusty_settings::is_theme_setting(&c.setting_id))
+                })
+                .unwrap_or(false);
+            #[cfg(not(windows))]
+            let _ = theme;
             let outcome = engine.undo_last()?;
             #[cfg(windows)]
-            rusty_settings::win::notify_setting_change();
+            if theme {
+                rusty_settings::win::notify_setting_change();
+            }
             println!(
                 "OK: {} ({} value(s) restored exactly)",
                 outcome.description, outcome.changed_values

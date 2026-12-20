@@ -271,3 +271,14 @@ fn history_persists_across_engines() {
     assert_eq!(e2.history.batches.len(), 1);
     assert!(e2.history.last_undoable().is_some());
 }
+
+#[test]
+fn only_theme_settings_trigger_broadcast() {
+    // v1.1: WM_SETTINGCHANGE broadcast is reserved for theme settings;
+    // ordinary toggles must never trigger a system-wide refresh.
+    assert!(rusty_settings::is_theme_setting("appearance.dark_mode"));
+    assert!(rusty_settings::is_theme_setting("appearance.transparency"));
+    assert!(!rusty_settings::is_theme_setting("taskbar.align_left"));
+    assert!(!rusty_settings::is_theme_setting("privacy.advertising_id"));
+    assert!(!rusty_settings::is_theme_setting("explorer.show_hidden"));
+}

@@ -315,8 +315,17 @@ pub fn open_uri(uri: &str) -> Result<(), String> {
     }
 }
 
+/// Settings whose change Windows only picks up after a theme broadcast.
+/// ONLY these may trigger notify_setting_change(): broadcasting
+/// WM_SETTINGCHANGE makes Explorer and every app refresh, which lags the
+/// whole system when done for ordinary toggles (v1 bug, fixed in v1.1).
+pub fn is_theme_setting(id: &str) -> bool {
+    crate::is_theme_setting(id)
+}
+
 /// Broadcast WM_SETTINGCHANGE so Explorer/apps pick up theme-type changes.
-/// Best-effort; never blocks long (200 ms timeout).
+/// Call ONLY when is_theme_setting() is true for a changed setting.
+/// Best-effort; never blocks long (100 ms timeout).
 pub fn notify_setting_change() {
     const HWND_BROADCAST: *mut c_void = 0xffffusize as *mut c_void;
     const WM_SETTINGCHANGE: u32 = 0x001A;
@@ -330,7 +339,7 @@ pub fn notify_setting_change() {
             0,
             area.as_ptr() as isize,
             SMTO_ABORTIFHUNG,
-            200,
+            100,
             &mut result,
         );
     }

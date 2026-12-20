@@ -28,7 +28,8 @@ fn main() {
         }
     } else if target.contains("msvc") {
         let res = out_dir.join("app.res");
-        let ok = Command::new("rc.exe")
+        let rc = find_rc_exe();
+        let ok = Command::new(&rc)
             .arg("/nologo")
             .arg(format!("/fo{}", res.display()))
             .arg("app.rc")
@@ -38,7 +39,60 @@ fn main() {
         if ok {
             println!("cargo:rustc-link-arg-bins={}", res.display());
         } else {
-            println!("cargo:warning=rc.exe not found; exe icon not embedded (assets/rusty-settings.ico still shipped)");
+            println!("cargo:warning=rc.exe not found on PATH or in Windows Kits; exe icon not embedded (assets/rusty-settings.ico still shipped)");
         }
     }
+}
+
+/// rc.exe is often not on PATH even when the Windows SDK is installed
+/// (Anuj's PC, v1). Look under the standard Windows Kits 10 locations,
+/// newest SDK version first, for the host-arch rc.exe.
+fn find_rc_exe() -> PathBuf {
+    if Command::new("rc.exe").arg("/?").output().is_ok() {
+        return PathBuf::from("rc.exe");
+    }
+    let host = if cfg!(target_arch = "aarch64") {
+        "arm64"
+    } else if cfg!(target_arch = "x86") {
+        "x86"
+    } else {
+        "x64"
+    };
+    let mut roots: Vec<PathBuf> = Vec::new();
+    for var in ["ProgramFiles(x86)", "ProgramFiles"] {
+        if let Ok(pf) = std::env::var(var) {
+            roots.push(
+                PathBuf::from(pf)
+                    .join("Windows Kits")
+                    .join("10")
+                    .join("bin"),
+            );
+        }
+    }
+    if let Ok(sdk) = std::env::var("WindowsSdkDir") {
+        roots.push(PathBuf::from(sdk).join("bin"));
+    }
+    for root in roots {
+        // Versioned subdirs like 10.0.26100.0\x64\rc.exe, newest first.
+        let mut versions: Vec<PathBuf> = std::fs::read_dir(&root)
+            .map(|rd| {
+                rd.filter_map(|e| e.ok().map(|e| e.path()))
+                    .filter(|p| p.is_dir())
+                    .collect()
+            })
+            .unwrap_or_default();
+        versions.sort();
+        versions.reverse();
+        for v in versions {
+            let cand = v.join(host).join("rc.exe");
+            if cand.exists() {
+                return cand;
+            }
+        }
+        let cand = root.join(host).join("rc.exe");
+        if cand.exists() {
+            return cand;
+        }
+    }
+    PathBuf::from("rc.exe")
 }

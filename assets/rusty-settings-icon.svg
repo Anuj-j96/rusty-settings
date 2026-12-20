@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Rusty Settings icon: Anuj's original design, recreated crisp/vector.
+       Palette: bg #1C1A17, accent #E8683A, cream #F6F1E9. -->
+  <rect width="1024" height="1024" fill="#1C1A17"/>
+  <g fill="#E8683A"><rect x="759.0" y="457.1" width="137.2" height="109.8" rx="24.1" transform="rotate(0 512 512)"/><rect x="759.0" y="457.1" width="137.2" height="109.8" rx="24.1" transform="rotate(45 512 512)"/><rect x="759.0" y="457.1" width="137.2" height="109.8" rx="24.1" transform="rotate(90 512 512)"/><rect x="759.0" y="457.1" width="137.2" height="109.8" rx="24.1" transform="rotate(135 512 512)"/><rect x="759.0" y="457.1" width="137.2" height="109.8" rx="24.1" transform="rotate(180 512 512)"/><rect x="759.0" y="457.1" width="137.2" height="109.8" rx="24.1" transform="rotate(225 512 512)"/><rect x="759.0" y="457.1" width="137.2" height="109.8" rx="24.1" transform="rotate(270 512 512)"/><rect x="759.0" y="457.1" width="137.2" height="109.8" rx="24.1" transform="rotate(315 512 512)"/><circle cx="512" cy="512" r="281.3"/></g>
+  <rect x="297.6" y="405.7" width="428.8" height="212.7" rx="106.3" fill="#1C1A17"/><circle cx="620.0" cy="512" r="76.6" fill="#E8683A"/><circle cx="724.7" cy="323.4" r="25.7" fill="#1C1A17"/><circle cx="313.1" cy="738.4" r="25.7" fill="#1C1A17"/><circle cx="717.8" cy="745.2" r="18.9" fill="#1C1A17"/>
+</svg>
