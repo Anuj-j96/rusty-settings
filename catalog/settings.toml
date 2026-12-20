@@ -1,0 +1,925 @@
+# Rusty Settings — declarative catalog.
+# Every entry is data, not code. v1 rules: HKCU only, no admin, no HKLM,
+# no debloat, no service/telemetry disabling. `default_when_absent` is what
+# Windows effectively uses when the value does not exist; omit it when that
+# is not confidently known (state then shows as "unknown" until set).
+# restart: none | explorer | sign-out  (reported to the user, never forced)
+
+# ---------------------------------------------------------------- Personalization
+[[setting]]
+id = "appearance.dark_mode"
+title = "Dark mode (apps + system)"
+description = "Dark theme for Windows and apps that follow the system theme."
+category = "Personalization"
+keywords = ["dark", "theme", "night", "light mode", "appearance"]
+risk = "safe"
+kind = "toggle"
+restart = "none"
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+value_name = "AppsUseLightTheme"
+value_kind = "dword"
+on_value = 0
+off_value = 1
+default_when_absent = 1
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+value_name = "SystemUsesLightTheme"
+value_kind = "dword"
+on_value = 0
+off_value = 1
+default_when_absent = 1
+
+[[setting]]
+id = "appearance.transparency"
+title = "Transparency effects"
+description = "Acrylic/mica translucency on taskbar, Start and window surfaces."
+category = "Personalization"
+keywords = ["transparent", "acrylic", "mica", "blur", "glass"]
+risk = "safe"
+kind = "toggle"
+restart = "none"
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+value_name = "EnableTransparency"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 1
+
+[[setting]]
+id = "desktop.show_icons"
+title = "Show desktop icons"
+description = "Show or hide all icons on the desktop."
+category = "Personalization"
+keywords = ["desktop", "icons", "hide icons", "clean desktop"]
+risk = "safe"
+kind = "toggle"
+restart = "explorer"
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "HideIcons"
+value_kind = "dword"
+on_value = 0
+off_value = 1
+default_when_absent = 0
+
+# ---------------------------------------------------------------- Taskbar
+[[setting]]
+id = "taskbar.align_left"
+title = "Taskbar alignment: left"
+description = "Move Start and taskbar icons to the left (off = centred, Windows 11 default)."
+category = "Taskbar"
+keywords = ["taskbar", "start button", "left", "center", "centre", "align"]
+risk = "safe"
+kind = "toggle"
+restart = "none"
+min_build = 22000
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "TaskbarAl"
+value_kind = "dword"
+on_value = 0
+off_value = 1
+default_when_absent = 1
+
+[[setting]]
+id = "taskbar.widgets_button"
+title = "Widgets button on taskbar"
+description = "Show the weather/news Widgets button on the taskbar."
+category = "Taskbar"
+keywords = ["widgets", "weather", "news", "taskbar"]
+risk = "safe"
+kind = "toggle"
+restart = "none"
+min_build = 22000
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "TaskbarDa"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 1
+
+[[setting]]
+id = "taskbar.task_view_button"
+title = "Task View button on taskbar"
+description = "Show the Task View (virtual desktops) button on the taskbar."
+category = "Taskbar"
+keywords = ["task view", "virtual desktop", "taskbar"]
+risk = "safe"
+kind = "toggle"
+restart = "none"
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "ShowTaskViewButton"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 1
+
+[[setting]]
+id = "taskbar.search_mode"
+title = "Search on taskbar"
+description = "How Windows Search appears on the taskbar."
+category = "Taskbar"
+keywords = ["search", "search box", "taskbar", "hide search"]
+risk = "safe"
+kind = "enum"
+restart = "explorer"
+min_build = 22000
+[[setting.options]]
+id = "hidden"
+label = "Hidden"
+[[setting.options.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Search'
+value_name = "SearchboxTaskbarMode"
+value_kind = "dword"
+value = 0
+[[setting.options]]
+id = "icon"
+label = "Search icon only"
+[[setting.options.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Search'
+value_name = "SearchboxTaskbarMode"
+value_kind = "dword"
+value = 1
+[[setting.options]]
+id = "box"
+label = "Search box"
+[[setting.options.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Search'
+value_name = "SearchboxTaskbarMode"
+value_kind = "dword"
+value = 2
+[[setting.options]]
+id = "icon_label"
+label = "Search icon and label"
+[[setting.options.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Search'
+value_name = "SearchboxTaskbarMode"
+value_kind = "dword"
+value = 3
+
+[[setting]]
+id = "taskbar.combine_buttons"
+title = "Combine taskbar buttons and hide labels"
+description = "Whether taskbar buttons for the same app combine into one."
+category = "Taskbar"
+keywords = ["combine", "labels", "ungroup", "taskbar buttons", "never combine"]
+risk = "safe"
+kind = "enum"
+restart = "explorer"
+min_build = 22631
+[[setting.options]]
+id = "always"
+label = "Always"
+[[setting.options.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "TaskbarGlomLevel"
+value_kind = "dword"
+value = 0
+[[setting.options]]
+id = "when_full"
+label = "When taskbar is full"
+[[setting.options.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "TaskbarGlomLevel"
+value_kind = "dword"
+value = 1
+[[setting.options]]
+id = "never"
+label = "Never"
+[[setting.options.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "TaskbarGlomLevel"
+value_kind = "dword"
+value = 2
+
+[[setting]]
+id = "taskbar.clock_seconds"
+title = "Show seconds in system tray clock"
+description = "Add seconds to the taskbar clock."
+category = "Taskbar"
+keywords = ["clock", "seconds", "time", "system tray"]
+risk = "safe"
+kind = "toggle"
+restart = "explorer"
+min_build = 22621
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "ShowSecondsInSystemClock"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 0
+
+[[setting]]
+id = "taskbar.end_task"
+title = "End Task on taskbar right-click"
+description = "Add 'End task' to the right-click menu of taskbar apps (developer feature)."
+category = "Taskbar"
+keywords = ["end task", "kill", "task manager", "right click"]
+risk = "caution"
+kind = "toggle"
+restart = "explorer"
+min_build = 22631
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings'
+value_name = "TaskbarEndTask"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 0
+
+[[setting]]
+id = "taskbar.copilot_button"
+title = "Copilot button on taskbar"
+description = "Show the Copilot button on the taskbar (where Copilot is available)."
+category = "Taskbar"
+keywords = ["copilot", "ai", "taskbar", "hide copilot"]
+risk = "caution"
+kind = "toggle"
+restart = "explorer"
+min_build = 22621
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "ShowCopilotButton"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 1
+
+[[setting]]
+id = "start.layout"
+title = "Start menu layout"
+description = "Balance of pinned apps vs recommendations in the Start menu."
+category = "Taskbar"
+keywords = ["start menu", "layout", "pins", "recommendations", "more pins"]
+risk = "safe"
+kind = "enum"
+restart = "none"
+min_build = 22000
+[[setting.options]]
+id = "default"
+label = "Default"
+[[setting.options.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "Start_Layout"
+value_kind = "dword"
+value = 0
+[[setting.options]]
+id = "more_pins"
+label = "More pins"
+[[setting.options.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "Start_Layout"
+value_kind = "dword"
+value = 1
+[[setting.options]]
+id = "more_recommendations"
+label = "More recommendations"
+[[setting.options.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "Start_Layout"
+value_kind = "dword"
+value = 2
+
+# ---------------------------------------------------------------- Explorer
+[[setting]]
+id = "explorer.show_extensions"
+title = "Show file extensions"
+description = "Show extensions like .txt and .exe in File Explorer."
+category = "Explorer"
+keywords = ["extensions", "file type", ".exe", "hide extensions"]
+risk = "safe"
+kind = "toggle"
+restart = "none"
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "HideFileExt"
+value_kind = "dword"
+on_value = 0
+off_value = 1
+default_when_absent = 1
+
+[[setting]]
+id = "explorer.show_hidden"
+title = "Show hidden files and folders"
+description = "Show files and folders marked hidden in File Explorer."
+category = "Explorer"
+keywords = ["hidden files", "show hidden", "appdata"]
+risk = "safe"
+kind = "toggle"
+restart = "none"
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "Hidden"
+value_kind = "dword"
+on_value = 1
+off_value = 2
+default_when_absent = 2
+
+[[setting]]
+id = "explorer.launch_to"
+title = "Open File Explorer to"
+description = "Where File Explorer opens by default."
+category = "Explorer"
+keywords = ["this pc", "home", "quick access", "launch", "open explorer"]
+risk = "safe"
+kind = "enum"
+restart = "none"
+[[setting.options]]
+id = "this_pc"
+label = "This PC"
+[[setting.options.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "LaunchTo"
+value_kind = "dword"
+value = 1
+[[setting.options]]
+id = "home"
+label = "Home"
+[[setting.options.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "LaunchTo"
+value_kind = "dword"
+value = 2
+
+[[setting]]
+id = "explorer.nav_expand"
+title = "Navigation pane: expand to open folder"
+description = "Navigation pane automatically expands to the folder you open."
+category = "Explorer"
+keywords = ["navigation pane", "expand", "folder tree"]
+risk = "safe"
+kind = "toggle"
+restart = "explorer"
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "NavPaneExpandToCurrentFolder"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 0
+
+[[setting]]
+id = "explorer.checkboxes"
+title = "Item check boxes in Explorer"
+description = "Show check boxes to select files and folders."
+category = "Explorer"
+keywords = ["checkbox", "check boxes", "select files"]
+risk = "safe"
+kind = "toggle"
+restart = "none"
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "AutoCheckSelect"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 0
+
+[[setting]]
+id = "explorer.full_path_title"
+title = "Full path in Explorer title bar"
+description = "Show the complete folder path in the File Explorer title bar."
+category = "Explorer"
+keywords = ["full path", "title bar", "address"]
+risk = "safe"
+kind = "toggle"
+restart = "explorer"
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\CabinetState'
+value_name = "FullPath"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 0
+
+[[setting]]
+id = "explorer.compact_view"
+title = "Compact view in Explorer"
+description = "Decrease space between items in File Explorer (Windows 11)."
+category = "Explorer"
+keywords = ["compact", "spacing", "dense", "explorer view"]
+risk = "safe"
+kind = "toggle"
+restart = "none"
+min_build = 22000
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "UseCompactMode"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 0
+
+[[setting]]
+id = "explorer.classic_context_menu"
+title = "Classic (Windows 10) context menu"
+description = "Restore the full right-click menu. Off deletes the override value, returning to the Windows 11 menu."
+category = "Explorer"
+keywords = ["context menu", "right click", "classic menu", "show more options"]
+risk = "advanced"
+kind = "toggle"
+restart = "explorer"
+min_build = 22000
+[[setting.targets]]
+key = 'Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32'
+value_name = ""
+value_kind = "string"
+on_value = ""
+off_delete = true
+# No default_when_absent: absent means the Windows 11 menu (off), handled by off_delete.
+
+[[setting]]
+id = "privacy.advertising_id"
+title = "Advertising ID"
+description = "Let apps use your advertising ID for personalised ads. Turn off for privacy."
+category = "Privacy"
+keywords = ["advertising", "ads", "tracking", "privacy", "personalised"]
+risk = "safe"
+kind = "toggle"
+restart = "none"
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo'
+value_name = "Enabled"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 1
+
+[[setting]]
+id = "privacy.app_launch_tracking"
+title = "App launch tracking"
+description = "Let Windows track app launches to improve Start and search results."
+category = "Privacy"
+keywords = ["tracking", "app launch", "start", "privacy"]
+risk = "safe"
+kind = "toggle"
+restart = "none"
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "Start_TrackProgs"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 1
+
+[[setting]]
+id = "privacy.suggested_content"
+title = "Suggested content and tips in Settings"
+description = "Tips, suggestions and suggested content inside the Settings app."
+category = "Privacy"
+keywords = ["suggestions", "tips", "suggested content", "ads in settings"]
+risk = "safe"
+kind = "toggle"
+restart = "none"
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+value_name = "SubscribedContent-338393Enabled"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 1
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+value_name = "SubscribedContent-353694Enabled"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 1
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+value_name = "SubscribedContent-338396Enabled"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 1
+
+[[setting]]
+id = "privacy.start_recommendations"
+title = "Recommendations in Start menu"
+description = "Tips, shortcuts and recommended apps/files in Start."
+category = "Privacy"
+keywords = ["recommendations", "start menu", "tips", "suggested apps"]
+risk = "safe"
+kind = "toggle"
+restart = "none"
+min_build = 22000
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value_name = "Start_IrisRecommendations"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 1
+
+[[setting]]
+id = "privacy.web_search"
+title = "Web results in Windows Search"
+description = "Include Bing web results when searching from the taskbar/Start."
+category = "Privacy"
+keywords = ["bing", "web search", "search results", "internet search"]
+risk = "caution"
+kind = "toggle"
+restart = "explorer"
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\Search'
+value_name = "BingSearchEnabled"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 1
+
+[[setting]]
+id = "system.clipboard_history"
+title = "Clipboard history (Win+V)"
+description = "Remember multiple copied items, opened with Win+V."
+category = "Privacy"
+keywords = ["clipboard", "win+v", "copy history", "paste"]
+risk = "safe"
+kind = "toggle"
+restart = "none"
+[[setting.targets]]
+key = 'Software\Microsoft\Clipboard'
+value_name = "EnableClipboardHistory"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 0
+
+[[setting]]
+id = "system.toast_notifications"
+title = "Toast notifications"
+description = "Show notification banners from apps and Windows."
+category = "Privacy"
+keywords = ["notifications", "toast", "banners", "alerts"]
+risk = "safe"
+kind = "toggle"
+restart = "none"
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\PushNotifications'
+value_name = "ToastEnabled"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 1
+
+# ---------------------------------------------------------------- System / Input
+[[setting]]
+id = "input.numlock_startup"
+title = "NumLock on at sign-in"
+description = "Turn NumLock on automatically for your account at sign-in."
+category = "System"
+keywords = ["numlock", "keyboard", "startup", "number pad"]
+risk = "safe"
+kind = "toggle"
+restart = "sign-out"
+[[setting.targets]]
+key = 'Control Panel\Keyboard'
+value_name = "InitialKeyboardIndicators"
+value_kind = "string"
+on_value = "2"
+off_value = "0"
+default_when_absent = "0"
+
+[[setting]]
+id = "input.mouse_sensitivity"
+title = "Mouse pointer speed"
+description = "Pointer speed slider value (Windows default is 10)."
+category = "System"
+keywords = ["mouse", "pointer speed", "sensitivity", "cursor"]
+risk = "safe"
+kind = "enum"
+restart = "sign-out"
+[[setting.options]]
+id = "slow"
+label = "Slow (5)"
+[[setting.options.targets]]
+key = 'Control Panel\Mouse'
+value_name = "MouseSensitivity"
+value_kind = "string"
+value = "5"
+[[setting.options]]
+id = "default"
+label = "Default (10)"
+[[setting.options.targets]]
+key = 'Control Panel\Mouse'
+value_name = "MouseSensitivity"
+value_kind = "string"
+value = "10"
+[[setting.options]]
+id = "fast"
+label = "Fast (15)"
+[[setting.options.targets]]
+key = 'Control Panel\Mouse'
+value_name = "MouseSensitivity"
+value_kind = "string"
+value = "15"
+[[setting.options]]
+id = "fastest"
+label = "Fastest (20)"
+[[setting.options.targets]]
+key = 'Control Panel\Mouse'
+value_name = "MouseSensitivity"
+value_kind = "string"
+value = "20"
+
+[[setting]]
+id = "input.enhance_pointer_precision"
+title = "Enhance pointer precision (mouse acceleration)"
+description = "Windows mouse acceleration. Gamers usually turn this off."
+category = "System"
+keywords = ["mouse acceleration", "enhance pointer precision", "gaming", "aim"]
+risk = "safe"
+kind = "toggle"
+restart = "sign-out"
+[[setting.targets]]
+key = 'Control Panel\Mouse'
+value_name = "MouseSpeed"
+value_kind = "string"
+on_value = "1"
+off_value = "0"
+default_when_absent = "1"
+[[setting.targets]]
+key = 'Control Panel\Mouse'
+value_name = "MouseThreshold1"
+value_kind = "string"
+on_value = "6"
+off_value = "0"
+default_when_absent = "6"
+[[setting.targets]]
+key = 'Control Panel\Mouse'
+value_name = "MouseThreshold2"
+value_kind = "string"
+on_value = "10"
+off_value = "0"
+default_when_absent = "10"
+
+[[setting]]
+id = "input.printscreen_snipping"
+title = "Print Screen opens Snipping Tool"
+description = "Use the Print Screen key to open screen snipping."
+category = "System"
+keywords = ["print screen", "snipping", "screenshot", "prtsc"]
+risk = "safe"
+kind = "toggle"
+restart = "none"
+min_build = 22000
+[[setting.targets]]
+key = 'Control Panel\Keyboard'
+value_name = "PrintScreenKeyForSnippingEnabled"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+
+[[setting]]
+id = "system.menu_show_delay"
+title = "Menu show delay"
+description = "Delay before menus open on hover. 0 feels instant; Windows default is 400 ms."
+category = "System"
+keywords = ["menu delay", "hover", "speed", "menus"]
+risk = "caution"
+kind = "enum"
+restart = "sign-out"
+[[setting.options]]
+id = "instant"
+label = "Instant (0 ms)"
+[[setting.options.targets]]
+key = 'Control Panel\Desktop'
+value_name = "MenuShowDelay"
+value_kind = "string"
+value = "0"
+[[setting.options]]
+id = "fast"
+label = "Fast (200 ms)"
+[[setting.options.targets]]
+key = 'Control Panel\Desktop'
+value_name = "MenuShowDelay"
+value_kind = "string"
+value = "200"
+[[setting.options]]
+id = "default"
+label = "Windows default (400 ms)"
+[[setting.options.targets]]
+key = 'Control Panel\Desktop'
+value_name = "MenuShowDelay"
+value_kind = "string"
+value = "400"
+
+[[setting]]
+id = "system.window_animation"
+title = "Animate windows when minimising/maximising"
+description = "Window minimise/maximise animation."
+category = "System"
+keywords = ["animation", "minimise", "minimize", "effects", "speed"]
+risk = "safe"
+kind = "toggle"
+restart = "sign-out"
+[[setting.targets]]
+key = 'Control Panel\Desktop\WindowMetrics'
+value_name = "MinAnimate"
+value_kind = "string"
+on_value = "1"
+off_value = "0"
+default_when_absent = "1"
+
+[[setting]]
+id = "system.time_format"
+title = "Clock time format"
+description = "12-hour or 24-hour clock format for your account."
+category = "System"
+keywords = ["time format", "24 hour", "12 hour", "clock", "am pm"]
+risk = "safe"
+kind = "enum"
+restart = "sign-out"
+[[setting.options]]
+id = "12h"
+label = "12-hour (h:mm tt)"
+[[setting.options.targets]]
+key = 'Control Panel\International'
+value_name = "sShortTime"
+value_kind = "string"
+value = "h:mm tt"
+[[setting.options]]
+id = "24h"
+label = "24-hour (HH:mm)"
+[[setting.options.targets]]
+key = 'Control Panel\International'
+value_name = "sShortTime"
+value_kind = "string"
+value = "HH:mm"
+
+# ---------------------------------------------------------------- Native pages (deep links)
+[[setting]]
+id = "link.wifi"
+title = "Wi-Fi settings (Windows)"
+description = "Open the native Wi-Fi page in Windows Settings."
+category = "Windows Settings"
+keywords = ["wifi", "wi-fi", "network", "internet", "wireless"]
+risk = "safe"
+kind = "link"
+uri = "ms-settings:network-wifi"
+
+[[setting]]
+id = "link.bluetooth"
+title = "Bluetooth & devices (Windows)"
+description = "Open the native Bluetooth and devices page."
+category = "Windows Settings"
+keywords = ["bluetooth", "devices", "pair", "headphones"]
+risk = "safe"
+kind = "link"
+uri = "ms-settings:bluetooth"
+
+[[setting]]
+id = "link.display"
+title = "Display settings (Windows)"
+description = "Open the native Display page (resolution, scale, refresh rate)."
+category = "Windows Settings"
+keywords = ["display", "resolution", "refresh rate", "scale", "monitor", "brightness"]
+risk = "safe"
+kind = "link"
+uri = "ms-settings:display"
+
+[[setting]]
+id = "link.sound"
+title = "Sound settings (Windows)"
+description = "Open the native Sound page (output/input devices, volume)."
+category = "Windows Settings"
+keywords = ["sound", "audio", "volume", "speakers", "microphone"]
+risk = "safe"
+kind = "link"
+uri = "ms-settings:sound"
+
+[[setting]]
+id = "link.apps"
+title = "Installed apps (Windows)"
+description = "Open the native Installed apps page to uninstall programs."
+category = "Windows Settings"
+keywords = ["apps", "uninstall", "programs", "installed"]
+risk = "safe"
+kind = "link"
+uri = "ms-settings:appsfeatures"
+
+[[setting]]
+id = "link.windows_update"
+title = "Windows Update (Windows)"
+description = "Open the native Windows Update page."
+category = "Windows Settings"
+keywords = ["update", "windows update", "patches"]
+risk = "safe"
+kind = "link"
+uri = "ms-settings:windowsupdate"
+
+[[setting]]
+id = "link.power"
+title = "Power & battery (Windows)"
+description = "Open the native Power & battery page."
+category = "Windows Settings"
+keywords = ["power", "battery", "sleep", "power plan"]
+risk = "safe"
+kind = "link"
+uri = "ms-settings:powersleep"
+
+[[setting]]
+id = "link.storage"
+title = "Storage settings (Windows)"
+description = "Open the native Storage page (disk usage, cleanup)."
+category = "Windows Settings"
+keywords = ["storage", "disk space", "cleanup", "drive"]
+risk = "safe"
+kind = "link"
+uri = "ms-settings:storage"
+
+[[setting]]
+id = "link.accounts"
+title = "Your account (Windows)"
+description = "Open the native Accounts / your info page."
+category = "Windows Settings"
+keywords = ["account", "user", "profile", "sign in"]
+risk = "safe"
+kind = "link"
+uri = "ms-settings:yourinfo"
+
+[[setting]]
+id = "link.accessibility"
+title = "Accessibility settings (Windows)"
+description = "Open the native Accessibility page."
+category = "Windows Settings"
+keywords = ["accessibility", "ease of access", "magnifier", "narrator"]
+risk = "safe"
+kind = "link"
+uri = "ms-settings:easeofaccess"
+
+[[setting]]
+id = "link.about"
+title = "About this PC (Windows)"
+description = "Open the native About page (Windows edition, build, device specs)."
+category = "Windows Settings"
+keywords = ["about", "specs", "windows version", "build", "device"]
+risk = "safe"
+kind = "link"
+uri = "ms-settings:about"
+
+# ---------------------------------------------------------------- Presets
+[[preset]]
+id = "clean-taskbar"
+title = "Clean Taskbar"
+description = "Left-aligned taskbar, no Widgets/Task View/Copilot buttons, search icon only."
+[[preset.actions]]
+setting = "taskbar.align_left"
+value = "on"
+[[preset.actions]]
+setting = "taskbar.widgets_button"
+value = "off"
+[[preset.actions]]
+setting = "taskbar.task_view_button"
+value = "off"
+[[preset.actions]]
+setting = "taskbar.copilot_button"
+value = "off"
+[[preset.actions]]
+setting = "taskbar.search_mode"
+value = "icon"
+
+[[preset]]
+id = "privacy-basic"
+title = "Privacy Basic"
+description = "Turn off advertising ID, app-launch tracking, Settings suggestions, Start recommendations and web search results. HKCU only, fully undoable."
+[[preset.actions]]
+setting = "privacy.advertising_id"
+value = "off"
+[[preset.actions]]
+setting = "privacy.app_launch_tracking"
+value = "off"
+[[preset.actions]]
+setting = "privacy.suggested_content"
+value = "off"
+[[preset.actions]]
+setting = "privacy.start_recommendations"
+value = "off"
+[[preset.actions]]
+setting = "privacy.web_search"
+value = "off"
+
+[[preset]]
+id = "explorer-pro"
+title = "Explorer Pro"
+description = "File extensions and hidden files visible, opens to This PC, navigation pane expands, full path in title bar."
+[[preset.actions]]
+setting = "explorer.show_extensions"
+value = "on"
+[[preset.actions]]
+setting = "explorer.show_hidden"
+value = "on"
+[[preset.actions]]
+setting = "explorer.launch_to"
+value = "this_pc"
+[[preset.actions]]
+setting = "explorer.nav_expand"
+value = "on"
+[[preset.actions]]
+setting = "explorer.full_path_title"
+value = "on"

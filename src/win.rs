@@ -1,0 +1,337 @@
+//! Direct Win32 FFI — no `windows` crate, keeping the binary small.
+//! Only HKCU is ever touched (v1 safety rule, enforced by catalog validation).
+#![cfg(windows)]
+
+use crate::model::{Value, ValueKind};
+use std::ffi::c_void;
+
+type Hkey = *mut c_void;
+const HKEY_CURRENT_USER: Hkey = 0x8000_0001usize as Hkey;
+const KEY_READ: u32 = 0x20019;
+const KEY_WRITE: u32 = 0x20006;
+const REG_SZ: u32 = 1;
+const REG_DWORD: u32 = 4;
+const ERROR_SUCCESS: i32 = 0;
+const ERROR_FILE_NOT_FOUND: i32 = 2;
+
+#[link(name = "advapi32")]
+extern "system" {
+    fn RegOpenKeyExW(
+        hkey: Hkey,
+        sub_key: *const u16,
+        options: u32,
+        sam: u32,
+        result: *mut Hkey,
+    ) -> i32;
+    fn RegCreateKeyExW(
+        hkey: Hkey,
+        sub_key: *const u16,
+        reserved: u32,
+        class: *const u16,
+        options: u32,
+        sam: u32,
+        security: *mut c_void,
+        result: *mut Hkey,
+        disposition: *mut u32,
+    ) -> i32;
+    fn RegQueryValueExW(
+        hkey: Hkey,
+        value_name: *const u16,
+        reserved: *mut u32,
+        ty: *mut u32,
+        data: *mut u8,
+        data_len: *mut u32,
+    ) -> i32;
+    fn RegSetValueExW(
+        hkey: Hkey,
+        value_name: *const u16,
+        reserved: u32,
+        ty: u32,
+        data: *const u8,
+        data_len: u32,
+    ) -> i32;
+    fn RegDeleteValueW(hkey: Hkey, value_name: *const u16) -> i32;
+    fn RegCloseKey(hkey: Hkey) -> i32;
+}
+
+#[link(name = "shell32")]
+extern "system" {
+    fn ShellExecuteW(
+        hwnd: *mut c_void,
+        operation: *const u16,
+        file: *const u16,
+        params: *const u16,
+        dir: *const u16,
+        show: i32,
+    ) -> *mut c_void;
+}
+
+#[link(name = "user32")]
+extern "system" {
+    fn SendMessageTimeoutW(
+        hwnd: *mut c_void,
+        msg: u32,
+        wparam: usize,
+        lparam: isize,
+        flags: u32,
+        timeout: u32,
+        result: *mut usize,
+    ) -> isize;
+}
+
+#[repr(C)]
+struct OsVersionInfoW {
+    size: u32,
+    major: u32,
+    minor: u32,
+    build: u32,
+    platform: u32,
+    csd: [u16; 128],
+}
+
+#[link(name = "ntdll")]
+extern "system" {
+    fn RtlGetVersion(info: *mut OsVersionInfoW) -> i32;
+}
+
+pub fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+/// Empty value name = the key's (Default) value; pass NULL for that.
+fn name_ptr(w: &[u16], name: &str) -> *const u16 {
+    if name.is_empty() {
+        std::ptr::null()
+    } else {
+        w.as_ptr()
+    }
+}
+
+struct Key(Hkey);
+impl Drop for Key {
+    fn drop(&mut self) {
+        unsafe { RegCloseKey(self.0) };
+    }
+}
+
+fn open_key(key: &str, write: bool, create: bool) -> Result<Option<Key>, String> {
+    let wkey = wide(key);
+    let mut handle: Hkey = std::ptr::null_mut();
+    let rc = unsafe {
+        if create {
+            RegCreateKeyExW(
+                HKEY_CURRENT_USER,
+                wkey.as_ptr(),
+                0,
+                std::ptr::null(),
+                0,
+                KEY_READ | KEY_WRITE,
+                std::ptr::null_mut(),
+                &mut handle,
+                std::ptr::null_mut(),
+            )
+        } else {
+            RegOpenKeyExW(
+                HKEY_CURRENT_USER,
+                wkey.as_ptr(),
+                0,
+                if write {
+                    KEY_READ | KEY_WRITE
+                } else {
+                    KEY_READ
+                },
+                &mut handle,
+            )
+        }
+    };
+    match rc {
+        ERROR_SUCCESS => Ok(Some(Key(handle))),
+        ERROR_FILE_NOT_FOUND => Ok(None),
+        _ => Err(format!("open HKCU\\{key}: Windows error {rc}")),
+    }
+}
+
+pub fn reg_read(key: &str, value_name: &str) -> Result<Option<Value>, String> {
+    let Some(handle) = open_key(key, false, false)? else {
+        return Ok(None);
+    };
+    let wname = wide(value_name);
+    let mut ty: u32 = 0;
+    let mut len: u32 = 0;
+    let rc = unsafe {
+        RegQueryValueExW(
+            handle.0,
+            name_ptr(&wname, value_name),
+            std::ptr::null_mut(),
+            &mut ty,
+            std::ptr::null_mut(),
+            &mut len,
+        )
+    };
+    match rc {
+        ERROR_SUCCESS => {}
+        ERROR_FILE_NOT_FOUND => return Ok(None),
+        _ => {
+            return Err(format!(
+                "query HKCU\\{key}\\{value_name}: Windows error {rc}"
+            ))
+        }
+    }
+    let mut buf = vec![0u8; len as usize];
+    let rc = unsafe {
+        RegQueryValueExW(
+            handle.0,
+            name_ptr(&wname, value_name),
+            std::ptr::null_mut(),
+            &mut ty,
+            buf.as_mut_ptr(),
+            &mut len,
+        )
+    };
+    if rc != ERROR_SUCCESS {
+        return Err(format!(
+            "read HKCU\\{key}\\{value_name}: Windows error {rc}"
+        ));
+    }
+    buf.truncate(len as usize);
+    match ty {
+        REG_DWORD => {
+            if buf.len() < 4 {
+                return Err(format!("HKCU\\{key}\\{value_name}: short DWORD"));
+            }
+            Ok(Some(Value::Dword(u32::from_le_bytes([
+                buf[0], buf[1], buf[2], buf[3],
+            ]))))
+        }
+        REG_SZ => {
+            // chunks_exact keeps compatibility with older stable Rust.
+            #[allow(clippy::chunks_exact_to_as_chunks)]
+            let units: Vec<u16> = buf
+                .chunks_exact(2)
+                .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                .collect();
+            let text = String::from_utf16_lossy(&units);
+            Ok(Some(Value::Text(text.trim_end_matches('\0').to_string())))
+        }
+        other => Err(format!(
+            "HKCU\\{key}\\{value_name}: unsupported registry type {other}"
+        )),
+    }
+}
+
+pub fn reg_write(
+    key: &str,
+    value_name: &str,
+    kind: ValueKind,
+    value: &Value,
+) -> Result<(), String> {
+    let handle =
+        open_key(key, true, true)?.ok_or_else(|| format!("create HKCU\\{key}: key not created"))?;
+    let wname = wide(value_name);
+    let (ty, data): (u32, Vec<u8>) = match (kind, value) {
+        (ValueKind::Dword, Value::Dword(n)) => (REG_DWORD, n.to_le_bytes().to_vec()),
+        (ValueKind::String, Value::Text(s)) => {
+            let w = wide(s);
+            let mut bytes = Vec::with_capacity(w.len() * 2);
+            for unit in w {
+                bytes.extend_from_slice(&unit.to_le_bytes());
+            }
+            (REG_SZ, bytes)
+        }
+        _ => return Err(format!("value {value} does not match kind {kind:?}")),
+    };
+    let rc = unsafe {
+        RegSetValueExW(
+            handle.0,
+            name_ptr(&wname, value_name),
+            0,
+            ty,
+            data.as_ptr(),
+            data.len() as u32,
+        )
+    };
+    if rc != ERROR_SUCCESS {
+        return Err(format!(
+            "write HKCU\\{key}\\{value_name}: Windows error {rc}"
+        ));
+    }
+    Ok(())
+}
+
+pub fn reg_delete(key: &str, value_name: &str) -> Result<(), String> {
+    let Some(handle) = open_key(key, true, false)? else {
+        return Ok(()); // key absent => value absent
+    };
+    let wname = wide(value_name);
+    let rc = unsafe { RegDeleteValueW(handle.0, name_ptr(&wname, value_name)) };
+    match rc {
+        ERROR_SUCCESS | ERROR_FILE_NOT_FOUND => Ok(()),
+        _ => Err(format!(
+            "delete HKCU\\{key}\\{value_name}: Windows error {rc}"
+        )),
+    }
+}
+
+/// Real Windows build number (e.g. 22631, 26100) via RtlGetVersion,
+/// which is not subject to compatibility shims.
+pub fn windows_build() -> u32 {
+    let mut info = OsVersionInfoW {
+        size: std::mem::size_of::<OsVersionInfoW>() as u32,
+        major: 0,
+        minor: 0,
+        build: 0,
+        platform: 0,
+        csd: [0; 128],
+    };
+    let rc = unsafe { RtlGetVersion(&mut info) };
+    if rc == 0 && info.build > 0 {
+        info.build
+    } else {
+        0
+    }
+}
+
+/// Open an ms-settings: deep link in the native Settings app.
+pub fn open_uri(uri: &str) -> Result<(), String> {
+    let wop = wide("open");
+    let wuri = wide(uri);
+    let rc = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            wop.as_ptr(),
+            wuri.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            1, // SW_SHOWNORMAL
+        )
+    };
+    if (rc as usize) > 32 {
+        Ok(())
+    } else {
+        Err(format!(
+            "could not open {uri} (ShellExecute code {})",
+            rc as usize
+        ))
+    }
+}
+
+/// Broadcast WM_SETTINGCHANGE so Explorer/apps pick up theme-type changes.
+/// Best-effort; never blocks long (200 ms timeout).
+pub fn notify_setting_change() {
+    const HWND_BROADCAST: *mut c_void = 0xffffusize as *mut c_void;
+    const WM_SETTINGCHANGE: u32 = 0x001A;
+    const SMTO_ABORTIFHUNG: u32 = 0x0002;
+    let area = wide("ImmersiveColorSet");
+    let mut result: usize = 0;
+    unsafe {
+        SendMessageTimeoutW(
+            HWND_BROADCAST,
+            WM_SETTINGCHANGE,
+            0,
+            area.as_ptr() as isize,
+            SMTO_ABORTIFHUNG,
+            200,
+            &mut result,
+        );
+    }
+}

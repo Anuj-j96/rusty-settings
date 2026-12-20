@@ -1,0 +1,33 @@
+[package]
+name = "rusty-settings"
+version = "0.1.0"
+edition = "2021"
+description = "Rusty Settings: lightweight native Rust Windows settings hub — declarative HKCU catalog, snapshot/undo, ms-settings deep links"
+license = "MIT"
+
+[lib]
+name = "rusty_settings"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rusty-settings"
+path = "src/bin/rusty-settings.rs"
+
+[[bin]]
+name = "rusty-settings-cli"
+path = "src/bin/rusty-settings-cli.rs"
+
+# Deliberately tiny dependency set for low RAM / small binary:
+# serde+toml parse the declarative catalog, serde_json stores history.
+# No WebView/Tauri, no SQLite, no search engine crate in v1.
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
