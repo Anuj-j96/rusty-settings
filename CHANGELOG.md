@@ -36,6 +36,21 @@ Fixes from the first real-Windows test of v1.0.0:
   destructive action — presets keep Preview confirm), skeleton
   handoff (no loading state), velocity tilt (hurts readability),
   liquid heart (no favourite button).
+- **Apple-style design pass** (principles adapted originally, Rusty
+  identity kept — burnt-orange accent, warm dark palette, same logo;
+  no Apple assets/trademarks): grouped inset list like iOS Settings —
+  one large rounded container per category with hairline separators
+  inset from the left and letterspaced small-caps section headers
+  (search results group by category too); frosted-look header/sidebar
+  simulated with gradients + light top edge + soft shadow (no real
+  blur, zero memory cost); iOS/macOS Settings sidebar with coloured
+  rounded-square icon tiles and a soft sliding selection pill;
+  typography hierarchy with generous whitespace on an 8pt grid;
+  iOS-proportioned switches (orange ON, neutral grey OFF, squash
+  spring kept); pill buttons, frosted enum menu with hairline
+  separators; accent used sparingly (selection, ON toggles, focus).
+  All animation/micro-interaction and blink/lag fixes intact, same
+  single timer, idle CPU zero.
 - **Dark title bar** actually applied (DWM attribute 20, fallback 19,
   plus Windows 11 caption/border colours matching the palette).
 - **No clipped descriptions:** row text is painted by the panel with

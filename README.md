@@ -44,10 +44,14 @@ Fonts/rendering on real Windows will differ slightly.*
   `wifi`, `right click menu`).
 - **Windows build gating**: settings that need a newer build are marked
   and refused (CLI `--force` overrides; presets skip them).
-- **Native Win32 GUI** (direct FFI, no WebView/Tauri): dark theme in the
-  official palette — background `#1C1A17`, accent `#E8683A`, cream
-  `#F6F1E9` — search box, category sidebar, owner-drawn toggle pills,
-  Undo button, status line with restart-needed notes. Explorer is never
+- **Native Win32 GUI** (direct FFI, no WebView/Tauri): Apple-style
+  grouped inset list (one rounded container per category, hairline
+  separators, section headers), frosted-look header/sidebar with
+  coloured icon tiles, iOS-proportioned squash toggles and smooth
+  micro-interactions — all in the official palette (background
+  `#1C1A17`, accent `#E8683A`, cream `#F6F1E9`), one shared animation
+  timer that stops at idle (zero idle CPU). Undo button, status line
+  with restart-needed notes. Explorer is never
   force-restarted silently; the app tells you when a restart/sign-out is
   needed.
 - **CLI** with the same engine: `list`, `search`, `get`, `set`, `open`,
