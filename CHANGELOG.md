@@ -14,6 +14,15 @@ Fixes from the first real-Windows test of v1.0.0:
   with hover/pressed/focus states, owner-drawn sidebar with orange
   selection (no default blue), header accent line, search cue banner,
   outlined Undo button.
+- **Smooth animation, zero idle cost:** toggle knobs slide (~140 ms,
+  ease-out) with track colour blend, hover fades, sliding sidebar
+  selection pill with category glyphs + counts, staggered list
+  fade/slide-in, eased mouse-wheel scroll, status fade-in, gradient
+  cards, gear logo mark + rounded search pill in the header. One
+  shared 16 ms timer runs only while an animation is in flight and is
+  killed when settled — no timer, thread, or repaint at idle, a few
+  floats of state per button, no new dependencies. Respects the
+  Windows "show animations" setting (snaps instantly when off).
 - **Dark title bar** actually applied (DWM attribute 20, fallback 19,
   plus Windows 11 caption/border colours matching the palette).
 - **No clipped descriptions:** row text is painted by the panel with

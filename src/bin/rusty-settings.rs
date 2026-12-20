@@ -9,6 +9,14 @@
 //!   WM_ERASEBKGND suppressed, InvalidateRect always erase=0.
 //! - WM_SETTINGCHANGE is broadcast only for theme settings
 //!   (see rusty_settings::is_theme_setting), never for ordinary toggles.
+//!
+//! Animation (still v1.1.0, Anuj's request): smooth toggle slide, hover
+//! fades, sliding sidebar pill, list intro, eased wheel scroll, status
+//! fade. Memory/CPU honesty: ONE 16 ms timer exists only while an
+//! animation is in flight and is killed the moment everything settles,
+//! so idle cost is exactly zero (no timer, no thread, no repaint).
+//! Animation state is a few f32s per pooled button; no per-row bitmaps.
+//! If Windows client-area animation is disabled, everything snaps.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 #[cfg(not(windows))]
@@ -47,7 +55,6 @@ mod gui {
     const WS_VISIBLE: u32 = 0x1000_0000;
     const WS_CHILD: u32 = 0x4000_0000;
     const WS_VSCROLL: u32 = 0x0020_0000;
-    const WS_BORDER: u32 = 0x0080_0000;
     const WS_TABSTOP: u32 = 0x0001_0000;
     const WS_CLIPCHILDREN: u32 = 0x0200_0000;
     const WS_CLIPSIBLINGS: u32 = 0x0400_0000;
@@ -58,6 +65,7 @@ mod gui {
     const LBS_HASSTRINGS: u32 = 0x0040;
     const LBS_NOINTEGRALHEIGHT: u32 = 0x0100;
     const SS_LEFT: u32 = 0;
+    const SS_NOPREFIX: u32 = 0x0080;
     const WM_DESTROY: u32 = 0x0002;
     const WM_SIZE: u32 = 0x0005;
     const WM_PAINT: u32 = 0x000F;
@@ -67,6 +75,9 @@ mod gui {
     const WM_MOUSEMOVE: u32 = 0x0200;
     const WM_MOUSEWHEEL: u32 = 0x020A;
     const WM_MOUSELEAVE: u32 = 0x02A3;
+    const WM_TIMER: u32 = 0x0113;
+    const ANIM_TIMER_ID: usize = 1;
+    const SPI_GETCLIENTAREAANIMATION: u32 = 0x1042;
     const WM_CTLCOLOREDIT: u32 = 0x0133;
     const WM_CTLCOLORLISTBOX: u32 = 0x0134;
     const WM_CTLCOLORSTATIC: u32 = 0x0138;
@@ -146,6 +157,30 @@ mod gui {
     }
     fn col_btn_hover() -> u32 {
         rgb(74, 68, 60)
+    }
+    fn col_card_top() -> u32 {
+        rgb(48, 43, 37)
+    }
+    fn col_shadow() -> u32 {
+        rgb(18, 16, 14)
+    }
+
+    /// Linear interpolation between two COLORREFs, t in 0..=1.
+    fn lerp_color(a: u32, b: u32, t: f32) -> u32 {
+        let t = t.clamp(0.0, 1.0);
+        let ch = |shift: u32| {
+            let (x, y) = (((a >> shift) & 0xff) as f32, ((b >> shift) & 0xff) as f32);
+            (x + (y - x) * t).round() as u32
+        };
+        ch(0) | (ch(8) << 8) | (ch(16) << 16)
+    }
+    fn ease_out_cubic(t: f32) -> f32 {
+        let t = t.clamp(0.0, 1.0);
+        1.0 - (1.0 - t).powi(3)
+    }
+    /// Frame-rate independent approach factor for a time constant (ms).
+    fn approach(dt_ms: f32, tau_ms: f32) -> f32 {
+        1.0 - (-dt_ms / tau_ms).exp()
     }
 
     #[repr(C)]
@@ -277,12 +312,14 @@ mod gui {
         fn SetTextColor(hdc: Hdc, color: u32) -> u32;
         fn SetBkColor(hdc: Hdc, color: u32) -> u32;
         fn DrawTextW(hdc: Hdc, text: *const u16, len: i32, rect: *mut Rect, format: u32) -> i32;
-        fn DrawFocusRect(hdc: Hdc, rect: *const Rect) -> i32;
         fn BeginPaint(hwnd: Hwnd, ps: *mut PaintStruct) -> Hdc;
         fn EndPaint(hwnd: Hwnd, ps: *const PaintStruct) -> i32;
         fn TrackMouseEvent(tme: *mut TrackMouseEvent) -> i32;
         fn GetDlgCtrlID(hwnd: Hwnd) -> i32;
         fn GetDpiForWindow(hwnd: Hwnd) -> u32;
+        fn SetTimer(hwnd: Hwnd, id: usize, elapse: u32, proc: *mut c_void) -> usize;
+        fn KillTimer(hwnd: Hwnd, id: usize) -> i32;
+        fn SystemParametersInfoW(action: u32, param: u32, pv: *mut c_void, winini: u32) -> i32;
     }
 
     #[link(name = "gdi32")]
@@ -311,6 +348,11 @@ mod gui {
         fn DeleteObject(obj: *mut c_void) -> i32;
         fn CreateCompatibleDC(hdc: Hdc) -> Hdc;
         fn CreateCompatibleBitmap(hdc: Hdc, w: i32, h: i32) -> *mut c_void;
+        fn GetStockObject(index: i32) -> *mut c_void;
+        fn CreateRoundRectRgn(l: i32, t: i32, r: i32, b: i32, w: i32, h: i32) -> *mut c_void;
+        fn SelectClipRgn(hdc: Hdc, rgn: *mut c_void) -> i32;
+        fn MoveToEx(hdc: Hdc, x: i32, y: i32, prev: *mut c_void) -> i32;
+        fn LineTo(hdc: Hdc, x: i32, y: i32) -> i32;
         fn BitBlt(
             dst: Hdc,
             x: i32,
@@ -328,6 +370,24 @@ mod gui {
     #[link(name = "kernel32")]
     extern "system" {
         fn GetModuleHandleW(name: *const u16) -> Hinstance;
+        fn GetTickCount64() -> u64;
+    }
+
+    fn now_ms() -> u64 {
+        unsafe { GetTickCount64() }
+    }
+    /// Respect the Windows "show animations" setting; default on.
+    fn animations_enabled() -> bool {
+        let mut on: i32 = 1;
+        let ok = unsafe {
+            SystemParametersInfoW(
+                SPI_GETCLIENTAREAANIMATION,
+                0,
+                &mut on as *mut i32 as *mut c_void,
+                0,
+            )
+        };
+        ok == 0 || on != 0
     }
 
     #[link(name = "dwmapi")]
@@ -349,6 +409,7 @@ mod gui {
     struct Row {
         kind: RowKind,
         title: String,
+        eyebrow: String, // category (or PRESET), shown small above title
         subtitle: String,
         action_label: String,
         secondary_label: Option<String>,
@@ -372,7 +433,11 @@ mod gui {
         sidebar: Hwnd,
         status: Hwnd,
         undo_btn: Hwnd,
+        title_ctl: Hwnd,
+        subtitle_ctl: Hwnd,
+        footer_ctl: Hwnd,
         categories: Vec<String>,
+        category_counts: Vec<usize>,
         rows: Vec<Row>,
         buttons: Vec<RowButtons>,
         scroll: i32,
@@ -382,8 +447,23 @@ mod gui {
         font: Hfont,
         font_bold: Hfont,
         font_small: Hfont,
+        font_eyebrow: Hfont,
         brush_bg: Hbrush,
         brush_card: Hbrush,
+        // --- animation state: a few f32s, one shared timer, idle = off ---
+        animations: bool,
+        timer_on: bool,
+        last_tick: u64,
+        toggle_pos: Vec<f32>, // per pooled button, 0=off 1=on (eased in draw)
+        hover_pos: Vec<f32>,  // per pooled button hover fade 0..1
+        undo_hover: f32,
+        sidebar_pos: f32, // selected item index as float (pill slides)
+        sidebar_hover: i32,
+        sidebar_hover_a: f32,
+        intro_start: u64, // tick when list intro began; 0 = no intro
+        status_a: f32,    // status text fade-in 0..1
+        scroll_pos: f32,
+        scroll_target: i32,
     }
 
     impl App {
@@ -391,15 +471,228 @@ mod gui {
             (v as f32 * self.scale).round() as i32
         }
         fn row_h(&self) -> i32 {
-            self.s(88)
+            self.s(96)
         }
         fn row_gap(&self) -> i32 {
             self.s(10)
         }
 
-        fn set_status(&self, text: &str) {
+        fn set_status(&mut self, text: &str) {
             let w = win::wide(text);
             unsafe { SetWindowTextW(self.status, w.as_ptr()) };
+            self.status_a = if self.animations { 0.0 } else { 1.0 };
+            unsafe { InvalidateRect(self.status, std::ptr::null(), 0) };
+            self.ensure_timer();
+        }
+
+        /// Intro progress for row i: staggered fade/slide, capped stagger.
+        fn intro_p(&self, i: usize) -> f32 {
+            if self.intro_start == 0 || !self.animations {
+                return 1.0;
+            }
+            let elapsed = now_ms().saturating_sub(self.intro_start) as f32;
+            let delay = (i.min(8) as f32) * 14.0;
+            ease_out_cubic((elapsed - delay) / 190.0)
+        }
+        fn intro_done(&self) -> bool {
+            self.intro_start == 0 || now_ms().saturating_sub(self.intro_start) > 190 + 8 * 14 + 20
+        }
+
+        fn toggle_target(&self, i: usize) -> Option<f32> {
+            self.rows
+                .get(i)
+                .and_then(|r| r.toggle_on)
+                .map(|on| if on { 1.0 } else { 0.0 })
+        }
+        fn hover_target(&self, i: usize) -> f32 {
+            if self.hover_id == ID_ACTION_BASE + i || self.hover_id == ID_SECONDARY_BASE + i {
+                1.0
+            } else {
+                0.0
+            }
+        }
+        fn sidebar_target(&self) -> f32 {
+            let sel = unsafe { SendMessageW(self.sidebar, LB_GETCURSEL, 0, 0) };
+            if sel < 0 {
+                0.0
+            } else {
+                sel as f32
+            }
+        }
+
+        /// True while any animated value is still moving.
+        fn animating(&self) -> bool {
+            if !self.animations {
+                return false;
+            }
+            if !self.intro_done() || self.status_a < 0.99 {
+                return true;
+            }
+            if (self.sidebar_pos - self.sidebar_target()).abs() > 0.01 {
+                return true;
+            }
+            let sb_hover_t = if self.sidebar_hover >= 0 { 1.0 } else { 0.0 };
+            if (self.sidebar_hover_a - sb_hover_t).abs() > 0.02 {
+                return true;
+            }
+            let undo_t = if self.hover_id == ID_UNDO { 1.0 } else { 0.0 };
+            if (self.undo_hover - undo_t).abs() > 0.02 {
+                return true;
+            }
+            if (self.scroll_pos - self.scroll_target as f32).abs() > 0.5 {
+                return true;
+            }
+            for i in 0..self.buttons.len() {
+                if let Some(t) = self.toggle_target(i) {
+                    if (self.toggle_pos[i] - t).abs() > 0.005 {
+                        return true;
+                    }
+                }
+                if (self.hover_pos[i] - self.hover_target(i)).abs() > 0.02 {
+                    return true;
+                }
+            }
+            false
+        }
+
+        /// Start the single shared timer if needed; snap if reduced-motion.
+        fn ensure_timer(&mut self) {
+            if !self.animations {
+                self.snap_animations();
+                return;
+            }
+            if self.animating() && !self.timer_on {
+                self.last_tick = now_ms();
+                unsafe { SetTimer(self.hwnd, ANIM_TIMER_ID, 16, std::ptr::null_mut()) };
+                self.timer_on = true;
+            }
+        }
+
+        fn snap_animations(&mut self) {
+            for i in 0..self.buttons.len() {
+                if let Some(t) = self.toggle_target(i) {
+                    self.toggle_pos[i] = t;
+                }
+                self.hover_pos[i] = self.hover_target(i);
+            }
+            self.undo_hover = if self.hover_id == ID_UNDO { 1.0 } else { 0.0 };
+            self.sidebar_pos = self.sidebar_target();
+            self.sidebar_hover_a = if self.sidebar_hover >= 0 { 1.0 } else { 0.0 };
+            self.status_a = 1.0;
+            self.intro_start = 0;
+            self.scroll_pos = self.scroll_target as f32;
+            self.scroll = self.scroll_target;
+        }
+
+        /// One animation frame. Repaints only what moved; kills the timer
+        /// when settled so idle CPU/memory cost is zero.
+        fn on_anim_tick(&mut self) {
+            let now = now_ms();
+            let dt = (now.saturating_sub(self.last_tick) as f32).clamp(1.0, 50.0);
+            self.last_tick = now;
+            let mut panel_dirty = false;
+            let mut sidebar_dirty = false;
+
+            for i in 0..self.buttons.len() {
+                let mut dirty = false;
+                if let Some(t) = self.toggle_target(i) {
+                    let d = t - self.toggle_pos[i];
+                    if d.abs() > 0.005 {
+                        self.toggle_pos[i] += d * approach(dt, 42.0); // ~140ms slide
+                        if (t - self.toggle_pos[i]).abs() <= 0.005 {
+                            self.toggle_pos[i] = t;
+                        }
+                        dirty = true;
+                    }
+                }
+                let ht = self.hover_target(i);
+                let hd = ht - self.hover_pos[i];
+                if hd.abs() > 0.02 {
+                    self.hover_pos[i] += hd * approach(dt, 34.0); // ~100ms fade
+                    if (ht - self.hover_pos[i]).abs() <= 0.02 {
+                        self.hover_pos[i] = ht;
+                    }
+                    dirty = true;
+                    panel_dirty = true; // card hover shade follows
+                }
+                if dirty && i < self.rows.len() {
+                    unsafe {
+                        InvalidateRect(self.buttons[i].action, std::ptr::null(), 0);
+                        if self.rows[i].secondary_label.is_some() {
+                            InvalidateRect(self.buttons[i].secondary, std::ptr::null(), 0);
+                        }
+                    }
+                }
+            }
+            let undo_t = if self.hover_id == ID_UNDO { 1.0 } else { 0.0 };
+            if (undo_t - self.undo_hover).abs() > 0.02 {
+                self.undo_hover += (undo_t - self.undo_hover) * approach(dt, 34.0);
+                unsafe { InvalidateRect(self.undo_btn, std::ptr::null(), 0) };
+            }
+            let sb_t = self.sidebar_target();
+            if (sb_t - self.sidebar_pos).abs() > 0.01 {
+                self.sidebar_pos += (sb_t - self.sidebar_pos) * approach(dt, 52.0);
+                if (sb_t - self.sidebar_pos).abs() <= 0.01 {
+                    self.sidebar_pos = sb_t;
+                }
+                sidebar_dirty = true;
+            }
+            let sbh_t = if self.sidebar_hover >= 0 { 1.0 } else { 0.0 };
+            if (sbh_t - self.sidebar_hover_a).abs() > 0.02 {
+                self.sidebar_hover_a += (sbh_t - self.sidebar_hover_a) * approach(dt, 34.0);
+                sidebar_dirty = true;
+            }
+            if sidebar_dirty {
+                unsafe { InvalidateRect(self.sidebar, std::ptr::null(), 0) };
+            }
+            if self.status_a < 0.99 {
+                self.status_a += (1.0 - self.status_a) * approach(dt, 70.0);
+                if self.status_a >= 0.99 {
+                    self.status_a = 1.0;
+                }
+                unsafe { InvalidateRect(self.status, std::ptr::null(), 0) };
+            }
+            if !self.intro_done() {
+                panel_dirty = true;
+                self.layout_rows(); // buttons slide with their cards
+                for (i, b) in self.buttons.iter().enumerate() {
+                    if i < self.rows.len() {
+                        unsafe {
+                            InvalidateRect(b.action, std::ptr::null(), 0);
+                            if self.rows[i].secondary_label.is_some() {
+                                InvalidateRect(b.secondary, std::ptr::null(), 0);
+                            }
+                        }
+                    }
+                }
+            } else if self.intro_start != 0 {
+                self.intro_start = 0;
+                panel_dirty = true;
+                self.layout_rows();
+                for (i, b) in self.buttons.iter().enumerate() {
+                    if i < self.rows.len() {
+                        unsafe { InvalidateRect(b.action, std::ptr::null(), 0) };
+                    }
+                }
+            }
+            if (self.scroll_target as f32 - self.scroll_pos).abs() > 0.5 {
+                self.scroll_pos +=
+                    (self.scroll_target as f32 - self.scroll_pos) * approach(dt, 58.0);
+                if (self.scroll_target as f32 - self.scroll_pos).abs() <= 0.5 {
+                    self.scroll_pos = self.scroll_target as f32;
+                }
+                self.scroll = self.scroll_pos.round() as i32;
+                self.update_scroll();
+                self.layout_rows();
+                panel_dirty = true;
+            }
+            if panel_dirty {
+                unsafe { InvalidateRect(self.panel, std::ptr::null(), 0) };
+            }
+            if !self.animating() && self.timer_on {
+                unsafe { KillTimer(self.hwnd, ANIM_TIMER_ID) };
+                self.timer_on = false;
+            }
         }
 
         fn current_category(&self) -> String {
@@ -465,6 +758,7 @@ mod gui {
                     rows.push(Row {
                         kind: RowKind::Preset(p.id.clone()),
                         title: p.title.clone(),
+                        eyebrow: "PRESET".to_string(),
                         subtitle: p.description.clone(),
                         action_label: "Apply".to_string(),
                         secondary_label: Some("Preview".to_string()),
@@ -485,13 +779,14 @@ mod gui {
                     }
                     let applies = s.applies_to_build(self.engine.windows_build);
                     let (action_label, toggle_on) = self.setting_face(s);
-                    let mut subtitle = format!("{} · {}", s.category, s.description);
+                    let mut subtitle = s.description.clone();
                     if s.risk != rusty_settings::model::Risk::Safe {
                         subtitle.push_str(&format!(" [{}]", s.risk));
                     }
                     rows.push(Row {
                         kind: RowKind::Setting(s.id.clone()),
                         title: s.title.clone(),
+                        eyebrow: s.category.to_uppercase(),
                         subtitle,
                         action_label,
                         secondary_label: None,
@@ -502,10 +797,26 @@ mod gui {
                 }
             }
             self.rows = rows;
+            self.scroll = 0;
+            self.scroll_pos = 0.0;
+            self.scroll_target = 0;
             self.sync_buttons();
+            // New row set: toggles snap to their state (no fake flipping),
+            // the list itself fades/slides in once.
+            for i in 0..self.buttons.len() {
+                if let Some(t) = self.toggle_target(i) {
+                    self.toggle_pos[i] = t;
+                }
+            }
+            self.intro_start = if self.animations && !self.rows.is_empty() {
+                now_ms()
+            } else {
+                0
+            };
             self.update_scroll();
             self.layout_rows();
             unsafe { InvalidateRect(self.panel, std::ptr::null(), 0) };
+            self.ensure_timer();
         }
 
         /// Grow the button pool if needed, then show/hide/label in place.
@@ -534,6 +845,8 @@ mod gui {
                     subclass_button(secondary);
                 }
                 self.buttons.push(RowButtons { action, secondary });
+                self.toggle_pos.push(0.0);
+                self.hover_pos.push(0.0);
             }
             for (i, b) in self.buttons.iter().enumerate() {
                 unsafe {
@@ -586,6 +899,8 @@ mod gui {
                     InvalidateRect(b.action, std::ptr::null(), 0);
                 }
             }
+            // toggle_pos still holds the old value: timer slides it across.
+            self.ensure_timer();
         }
 
         /// Preset/undo: refresh every visible row face in place; only
@@ -615,6 +930,7 @@ mod gui {
             let (_, h) = self.panel_size();
             let max_scroll = (self.content_height() - h).max(0);
             self.scroll = self.scroll.clamp(0, max_scroll);
+            self.scroll_target = self.scroll_target.clamp(0, max_scroll);
             let info = ScrollInfo {
                 size: std::mem::size_of::<ScrollInfo>() as u32,
                 mask: SIF_RANGE | SIF_PAGE | SIF_POS,
@@ -628,7 +944,8 @@ mod gui {
         }
 
         fn row_top(&self, i: usize) -> i32 {
-            self.s(8) + i as i32 * (self.row_h() + self.row_gap()) - self.scroll
+            let intro_off = ((1.0 - self.intro_p(i)) * self.s(16) as f32).round() as i32;
+            self.s(8) + i as i32 * (self.row_h() + self.row_gap()) - self.scroll + intro_off
         }
 
         fn layout_rows(&self) {
@@ -665,20 +982,22 @@ mod gui {
             let side_w = self.s(204);
             let top = self.s(88);
             unsafe {
+                // Edit sits inside the rounded pill painted by WM_PAINT,
+                // leaving room for the drawn magnifier on its left.
                 MoveWindow(
                     self.search_edit,
-                    w - self.s(392),
+                    w - self.s(392) + self.s(36),
+                    self.s(27),
+                    self.s(248) - self.s(48),
                     self.s(22),
-                    self.s(248),
-                    self.s(32),
                     1,
                 );
                 MoveWindow(
                     self.undo_btn,
                     w - self.s(132),
-                    self.s(22),
+                    self.s(20),
                     self.s(116),
-                    self.s(32),
+                    self.s(36),
                     1,
                 );
                 MoveWindow(
@@ -686,7 +1005,15 @@ mod gui {
                     self.s(16),
                     top,
                     side_w,
-                    (h - top - self.s(56)).max(50),
+                    (h - top - self.s(88)).max(50),
+                    1,
+                );
+                MoveWindow(
+                    self.footer_ctl,
+                    self.s(20),
+                    h - self.s(74),
+                    side_w,
+                    self.s(20),
                     1,
                 );
                 MoveWindow(
@@ -866,47 +1193,79 @@ mod gui {
                     if top + self.row_h() < 0 || top > h {
                         continue;
                     }
+                    let p = self.intro_p(i); // intro fade 0..1
+                    let fade = |c: u32| lerp_color(col_bg(), c, p);
                     let card = Rect {
                         left: self.s(8),
                         top,
                         right: w - self.s(8),
                         bottom: top + self.row_h(),
                     };
-                    let hovered = self.hover_id == ID_ACTION_BASE + i
-                        || self.hover_id == ID_SECONDARY_BASE + i;
-                    let fill = if hovered && row.enabled {
-                        col_card_hover()
-                    } else {
-                        col_card()
-                    };
-                    let brush = CreateSolidBrush(fill);
-                    let pen = CreatePen(0, 1, col_border());
-                    let old_brush = SelectObject(mem, brush);
+                    let hover_a = self.hover_pos.get(i).copied().unwrap_or(0.0);
+                    // Card: soft vertical gradient (12 strips, visible
+                    // cards only, double-buffered, clipped to rounded
+                    // corners) + 1px border. Hover fades it lighter.
+                    let corner = self.s(14);
+                    let rgn = CreateRoundRectRgn(
+                        card.left,
+                        card.top,
+                        card.right + 1,
+                        card.bottom + 1,
+                        corner,
+                        corner,
+                    );
+                    SelectClipRgn(mem, rgn);
+                    let base_top = lerp_color(col_card_top(), col_card_hover(), hover_a);
+                    let base_bot = lerp_color(col_card(), col_card_hover(), hover_a * 0.7);
+                    let strips = 12;
+                    let card_h = card.bottom - card.top;
+                    for s_i in 0..strips {
+                        let t = s_i as f32 / (strips - 1) as f32;
+                        let col = fade(lerp_color(base_top, base_bot, t));
+                        let strip = Rect {
+                            left: card.left,
+                            top: card.top + card_h * s_i / strips,
+                            right: card.right,
+                            bottom: card.top + card_h * (s_i + 1) / strips,
+                        };
+                        let b = CreateSolidBrush(col);
+                        FillRect(mem, &strip, b);
+                        DeleteObject(b);
+                    }
+                    SelectClipRgn(mem, std::ptr::null_mut());
+                    DeleteObject(rgn);
+                    let pen_col = fade(lerp_color(col_border(), col_accent(), hover_a * 0.55));
+                    let pen = CreatePen(0, 1, pen_col);
+                    let hollow = GetStockObject(5); // HOLLOW_BRUSH
+                    let old_brush = SelectObject(mem, hollow);
                     let old_pen = SelectObject(mem, pen);
-                    let radius = self.s(14);
                     RoundRect(
                         mem,
                         card.left,
                         card.top,
                         card.right,
                         card.bottom,
-                        radius,
-                        radius,
+                        corner,
+                        corner,
                     );
                     SelectObject(mem, old_brush);
                     SelectObject(mem, old_pen);
-                    DeleteObject(brush);
                     DeleteObject(pen);
 
-                    // Accent bar on the left edge of enabled cards.
+                    // Accent bar: faint at rest, full accent on hover.
                     if row.enabled {
+                        let bar_col = fade(lerp_color(
+                            col_border(),
+                            col_accent(),
+                            0.35 + 0.65 * hover_a,
+                        ));
                         let bar = Rect {
                             left: card.left + self.s(10),
-                            top: card.top + self.s(16),
+                            top: card.top + self.s(18),
                             right: card.left + self.s(14),
-                            bottom: card.bottom - self.s(16),
+                            bottom: card.bottom - self.s(18),
                         };
-                        let b = CreateSolidBrush(col_accent());
+                        let b = CreateSolidBrush(bar_col);
                         FillRect(mem, &bar, b);
                         DeleteObject(b);
                     }
@@ -916,15 +1275,43 @@ mod gui {
                         w - btn_w - self.s(36) - if has_secondary { self.s(104) } else { 0 };
                     let text_left = card.left + self.s(28);
 
+                    // Eyebrow: category, small accent caps
+                    SelectObject(mem, self.font_eyebrow);
+                    SetTextColor(
+                        mem,
+                        fade(if row.enabled {
+                            col_accent()
+                        } else {
+                            col_muted()
+                        }),
+                    );
+                    let weye = win::wide(&row.eyebrow);
+                    let mut er = Rect {
+                        left: text_left,
+                        top: card.top + self.s(10),
+                        right: text_right,
+                        bottom: card.top + self.s(28),
+                    };
+                    DrawTextW(
+                        mem,
+                        weye.as_ptr(),
+                        -1,
+                        &mut er,
+                        DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX,
+                    );
+
                     // Title (single line, ellipsis)
                     SelectObject(mem, self.font_bold);
-                    SetTextColor(mem, if row.enabled { col_text() } else { col_muted() });
+                    SetTextColor(
+                        mem,
+                        fade(if row.enabled { col_text() } else { col_muted() }),
+                    );
                     let wtitle = win::wide(&row.title);
                     let mut tr = Rect {
                         left: text_left,
-                        top: card.top + self.s(12),
+                        top: card.top + self.s(28),
                         right: text_right,
-                        bottom: card.top + self.s(38),
+                        bottom: card.top + self.s(54),
                     };
                     DrawTextW(
                         mem,
@@ -936,11 +1323,11 @@ mod gui {
 
                     // Subtitle (wraps, two lines fit inside the card)
                     SelectObject(mem, self.font_small);
-                    SetTextColor(mem, col_muted());
+                    SetTextColor(mem, fade(col_muted()));
                     let wsub = win::wide(&row.subtitle);
                     let mut sr = Rect {
                         left: text_left,
-                        top: card.top + self.s(40),
+                        top: card.top + self.s(56),
                         right: text_right,
                         bottom: card.bottom - self.s(8),
                     };
@@ -952,19 +1339,19 @@ mod gui {
                         DT_LEFT | DT_WORDBREAK | DT_NOPREFIX,
                     );
 
-                    // Build-gated badge
+                    // Build-gated badge as a proper pill chip
                     if row.gated {
                         let badge = win::wide("WINDOWS 11 ONLY");
-                        SelectObject(mem, self.font_small);
-                        let bw = self.s(148);
+                        SelectObject(mem, self.font_eyebrow);
+                        let bw = self.s(132);
                         let br = Rect {
                             left: text_right - bw,
                             top: card.top + self.s(10),
                             right: text_right,
-                            bottom: card.top + self.s(30),
+                            bottom: card.top + self.s(32),
                         };
-                        let bb = CreateSolidBrush(col_btn());
-                        let bp = CreatePen(0, 1, col_border());
+                        let bb = CreateSolidBrush(fade(col_btn()));
+                        let bp = CreatePen(0, 1, fade(col_accent()));
                         let ob = SelectObject(mem, bb);
                         let op = SelectObject(mem, bp);
                         RoundRect(
@@ -973,14 +1360,14 @@ mod gui {
                             br.top,
                             br.right,
                             br.bottom,
-                            self.s(10),
-                            self.s(10),
+                            self.s(22),
+                            self.s(22),
                         );
                         SelectObject(mem, ob);
                         SelectObject(mem, op);
                         DeleteObject(bb);
                         DeleteObject(bp);
-                        SetTextColor(mem, col_accent());
+                        SetTextColor(mem, fade(col_accent()));
                         let mut btr = br;
                         DrawTextW(
                             mem,
@@ -993,21 +1380,39 @@ mod gui {
                 }
 
                 if self.rows.is_empty() {
-                    SelectObject(mem, self.font);
-                    SetTextColor(mem, col_muted());
-                    let msg = win::wide("No settings match your search.");
+                    // Empty state: gear mark + two lines, centered.
+                    draw_gear(mem, w / 2, self.s(120), self.s(34), col_border(), col_bg());
+                    SelectObject(mem, self.font_bold);
+                    SetTextColor(mem, col_text());
+                    let msg = win::wide("No settings match your search");
                     let mut r = Rect {
                         left: self.s(24),
-                        top: self.s(24),
+                        top: self.s(172),
                         right: w - self.s(24),
-                        bottom: self.s(60),
+                        bottom: self.s(202),
                     };
                     DrawTextW(
                         mem,
                         msg.as_ptr(),
                         -1,
                         &mut r,
-                        DT_LEFT | DT_SINGLELINE | DT_NOPREFIX,
+                        DT_CENTER | DT_SINGLELINE | DT_NOPREFIX,
+                    );
+                    SelectObject(mem, self.font_small);
+                    SetTextColor(mem, col_muted());
+                    let msg2 = win::wide("Try “dark”, “wifi”, or “right click menu”.");
+                    let mut r2 = Rect {
+                        left: self.s(24),
+                        top: self.s(204),
+                        right: w - self.s(24),
+                        bottom: self.s(230),
+                    };
+                    DrawTextW(
+                        mem,
+                        msg2.as_ptr(),
+                        -1,
+                        &mut r2,
+                        DT_CENTER | DT_SINGLELINE | DT_NOPREFIX,
                     );
                 }
 
@@ -1109,16 +1514,16 @@ mod gui {
                             hover_time: 0,
                         };
                         TrackMouseEvent(&mut tme);
-                        InvalidateRect(hwnd, std::ptr::null(), 0);
                         if old != 0 {
                             invalidate_hover(app, old);
                         }
-                        InvalidateRect(app.panel, std::ptr::null(), 0);
+                        // Hover fade runs on the shared animation timer;
+                        // it repaints this button + its card each frame.
+                        app.ensure_timer();
                     }
                 } else if app.hover_id == id {
                     app.hover_id = 0;
-                    InvalidateRect(hwnd, std::ptr::null(), 0);
-                    InvalidateRect(app.panel, std::ptr::null(), 0);
+                    app.ensure_timer();
                 }
             }
         }
@@ -1139,6 +1544,44 @@ mod gui {
                 }
             }
         }
+    }
+
+    /// Subclass sidebar only to track hover item for the fade.
+    unsafe fn subclass_sidebar(hwnd: Hwnd) {
+        let orig = SetWindowLongPtrW(
+            hwnd,
+            GWLP_WNDPROC,
+            sidebar_proc as *const () as usize as isize,
+        );
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, orig);
+    }
+
+    unsafe extern "system" fn sidebar_proc(hwnd: Hwnd, msg: u32, w: Wparam, l: Lparam) -> Lresult {
+        let orig = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut c_void;
+        if msg == WM_MOUSEMOVE || msg == WM_MOUSELEAVE {
+            if let Some(app) = app_from(GetParent(hwnd)) {
+                if msg == WM_MOUSEMOVE {
+                    let y = ((l >> 16) & 0xffff) as i16 as i32;
+                    let item_h = app.s(40).max(1);
+                    let idx = y / item_h;
+                    if app.sidebar_hover != idx {
+                        app.sidebar_hover = idx;
+                        let mut tme = TrackMouseEvent {
+                            size: std::mem::size_of::<TrackMouseEvent>() as u32,
+                            flags: 0x0000_0002, // TME_LEAVE
+                            hwnd_track: hwnd,
+                            hover_time: 0,
+                        };
+                        TrackMouseEvent(&mut tme);
+                        app.ensure_timer();
+                    }
+                } else if app.sidebar_hover >= 0 {
+                    app.sidebar_hover = -1;
+                    app.ensure_timer();
+                }
+            }
+        }
+        CallWindowProcW(orig, hwnd, msg, w, l)
     }
 
     unsafe extern "system" fn panel_proc(hwnd: Hwnd, msg: u32, w: Wparam, l: Lparam) -> Lresult {
@@ -1169,25 +1612,44 @@ mod gui {
                 let parent = GetParent(hwnd);
                 if let Some(app) = app_from(parent) {
                     let (_, page_h) = app.panel_size();
-                    let delta = match msg {
-                        WM_MOUSEWHEEL => {
-                            let d = ((w >> 16) & 0xffff) as i16 as i32;
-                            -d / 120 * app.s(72)
-                        }
-                        _ => match (w & 0xffff) as u32 {
-                            0 => -app.s(72),
-                            1 => app.s(72),
-                            2 => -page_h,
-                            3 => page_h,
-                            5 => ((w >> 16) & 0xffff) as i16 as i32 - app.scroll,
-                            _ => 0,
-                        },
-                    };
-                    if delta != 0 {
-                        app.scroll += delta;
+                    if msg == WM_VSCROLL && (w & 0xffff) == 5 {
+                        // Scrollbar thumb drag: instant, follows the thumb.
+                        let pos = ((w >> 16) & 0xffff) as i16 as i32;
+                        app.scroll = pos;
+                        app.scroll_pos = pos as f32;
+                        app.scroll_target = pos;
                         app.update_scroll();
                         app.layout_rows();
                         InvalidateRect(hwnd, std::ptr::null(), 0);
+                    } else {
+                        // Wheel / line / page: eased toward the target on
+                        // the shared timer (snaps if reduced-motion).
+                        let delta = match msg {
+                            WM_MOUSEWHEEL => {
+                                let d = ((w >> 16) & 0xffff) as i16 as i32;
+                                -d / 120 * app.s(96)
+                            }
+                            _ => match (w & 0xffff) as u32 {
+                                0 => -app.s(96),
+                                1 => app.s(96),
+                                2 => -page_h,
+                                3 => page_h,
+                                _ => 0,
+                            },
+                        };
+                        if delta != 0 {
+                            app.scroll_target += delta;
+                            app.update_scroll(); // clamps target
+                            if app.animations {
+                                app.ensure_timer();
+                            } else {
+                                app.scroll = app.scroll_target;
+                                app.scroll_pos = app.scroll as f32;
+                                app.update_scroll();
+                                app.layout_rows();
+                                InvalidateRect(hwnd, std::ptr::null(), 0);
+                            }
+                        }
                     }
                 }
                 0
@@ -1202,6 +1664,142 @@ mod gui {
                 0
             }
             _ => DefWindowProcW(hwnd, msg, w, l),
+        }
+    }
+
+    /// Anuj's logo mark drawn in pure GDI (no bitmap loaded): flat gear
+    /// with toggle cutout. `bg` is the colour behind it (cutout colour).
+    fn draw_gear(hdc: Hdc, cx: i32, cy: i32, r: i32, color: u32, bg: u32) {
+        unsafe {
+            let brush = CreateSolidBrush(color);
+            let pen = CreatePen(0, 1, color);
+            let ob = SelectObject(hdc, brush);
+            let op = SelectObject(hdc, pen);
+            // 8 teeth
+            let tooth_w = (r as f32 * 0.34) as i32;
+            for k in 0..8 {
+                let ang = k as f32 * std::f32::consts::PI / 4.0;
+                let tx = cx + (ang.cos() * r as f32 * 0.92) as i32;
+                let ty = cy + (ang.sin() * r as f32 * 0.92) as i32;
+                RoundRect(
+                    hdc,
+                    tx - tooth_w / 2,
+                    ty - tooth_w / 2,
+                    tx + tooth_w / 2,
+                    ty + tooth_w / 2,
+                    tooth_w / 2,
+                    tooth_w / 2,
+                );
+            }
+            // Body
+            let br = (r as f32 * 0.82) as i32;
+            Ellipse(hdc, cx - br, cy - br, cx + br, cy + br);
+            // Toggle cutout
+            let bg_brush = CreateSolidBrush(bg);
+            let bg_pen = CreatePen(0, 1, bg);
+            SelectObject(hdc, bg_brush);
+            SelectObject(hdc, bg_pen);
+            let tw = (r as f32 * 1.05) as i32;
+            let th = (r as f32 * 0.52) as i32;
+            RoundRect(
+                hdc,
+                cx - tw / 2,
+                cy - th / 2,
+                cx + tw / 2,
+                cy + th / 2,
+                th,
+                th,
+            );
+            // Knob (on, right)
+            SelectObject(hdc, brush);
+            SelectObject(hdc, pen);
+            let kd = th - (r as f32 * 0.14) as i32;
+            let kx = cx + tw / 2 - kd - (r as f32 * 0.07) as i32;
+            Ellipse(hdc, kx, cy - kd / 2, kx + kd, cy + kd / 2);
+            SelectObject(hdc, ob);
+            SelectObject(hdc, op);
+            DeleteObject(brush);
+            DeleteObject(pen);
+            DeleteObject(bg_brush);
+            DeleteObject(bg_pen);
+        }
+    }
+
+    /// Small geometric category glyph (font-independent, no tofu risk).
+    fn draw_category_glyph(hdc: Hdc, category: &str, cx: i32, cy: i32, r: i32, color: u32) {
+        unsafe {
+            let pen = CreatePen(0, 2, color);
+            let brush = CreateSolidBrush(color);
+            let hollow = GetStockObject(5);
+            let ob = SelectObject(hdc, hollow);
+            let op = SelectObject(hdc, pen);
+            match category {
+                "All" => {
+                    SelectObject(hdc, brush);
+                    let d = r / 2;
+                    for (dx, dy) in [(-d, -d), (d, -d), (-d, d), (d, d)] {
+                        Ellipse(hdc, cx + dx - 2, cy + dy - 2, cx + dx + 3, cy + dy + 3);
+                    }
+                }
+                "Personalization" => {
+                    Ellipse(hdc, cx - r, cy - r, cx + r, cy + r);
+                    SelectObject(hdc, brush);
+                    Ellipse(hdc, cx - 2, cy - 2, cx + 3, cy + 3);
+                }
+                "Taskbar" => {
+                    RoundRect(hdc, cx - r, cy + r / 3, cx + r, cy + r, 3, 3);
+                    SelectObject(hdc, brush);
+                    Ellipse(hdc, cx - 2, cy - r, cx + 3, cy - r + 5);
+                }
+                "Explorer" => {
+                    // folder
+                    MoveToEx(hdc, cx - r, cy + r, std::ptr::null_mut());
+                    LineTo(hdc, cx - r, cy - r / 2);
+                    LineTo(hdc, cx - r / 3, cy - r / 2);
+                    LineTo(hdc, cx, cy - r);
+                    LineTo(hdc, cx + r, cy - r);
+                    LineTo(hdc, cx + r, cy + r);
+                    LineTo(hdc, cx - r, cy + r);
+                }
+                "Privacy" => {
+                    // shield
+                    MoveToEx(hdc, cx, cy - r, std::ptr::null_mut());
+                    LineTo(hdc, cx + r, cy - r / 2);
+                    LineTo(hdc, cx + r, cy + r / 3);
+                    LineTo(hdc, cx, cy + r);
+                    LineTo(hdc, cx - r, cy + r / 3);
+                    LineTo(hdc, cx - r, cy - r / 2);
+                    LineTo(hdc, cx, cy - r);
+                }
+                "System" => {
+                    draw_gear(hdc, cx, cy, r, color, col_bg());
+                }
+                "Windows Settings" => {
+                    RoundRect(hdc, cx - r, cy - r, cx + r, cy + r, 3, 3);
+                    MoveToEx(hdc, cx, cy - r, std::ptr::null_mut());
+                    LineTo(hdc, cx, cy + r);
+                    MoveToEx(hdc, cx - r, cy, std::ptr::null_mut());
+                    LineTo(hdc, cx + r, cy);
+                }
+                "Presets" => {
+                    // sliders
+                    for (dy, dx) in [(-r / 2, -r / 3), (0, r / 3), (r / 2, 0)] {
+                        MoveToEx(hdc, cx - r, cy + dy, std::ptr::null_mut());
+                        LineTo(hdc, cx + r, cy + dy);
+                        SelectObject(hdc, brush);
+                        Ellipse(hdc, cx + dx - 3, cy + dy - 3, cx + dx + 4, cy + dy + 4);
+                        SelectObject(hdc, hollow);
+                    }
+                }
+                _ => {
+                    SelectObject(hdc, brush);
+                    Ellipse(hdc, cx - 3, cy - 3, cx + 4, cy + 4);
+                }
+            }
+            SelectObject(hdc, ob);
+            SelectObject(hdc, op);
+            DeleteObject(pen);
+            DeleteObject(brush);
         }
     }
 
@@ -1230,10 +1828,37 @@ mod gui {
         let rc = item.rc_item;
         let pressed = item.item_state & ODS_SELECTED != 0;
         let focused = item.item_state & ODS_FOCUS != 0;
-        let hovered = app.hover_id == id && enabled;
+        let row_idx = if id >= ID_SECONDARY_BASE {
+            Some(id - ID_SECONDARY_BASE)
+        } else if id >= ID_ACTION_BASE {
+            Some(id - ID_ACTION_BASE)
+        } else {
+            None
+        };
+        let hover_a = if id == ID_UNDO {
+            app.undo_hover
+        } else {
+            row_idx
+                .and_then(|i| app.hover_pos.get(i).copied())
+                .unwrap_or(0.0)
+        };
+        let intro = row_idx.map(|i| app.intro_p(i)).unwrap_or(1.0);
+        let fade = |c: u32| lerp_color(col_bg(), c, intro);
         unsafe {
-            // Card-coloured backdrop so rounded corners blend into the card.
-            FillRect(hdc, &rc, app.brush_card);
+            // Backdrop matching the card gradient mid-tone (incl. hover
+            // fade) so the button blends into its card seamlessly.
+            let card_mid = lerp_color(
+                lerp_color(col_card_top(), col_card(), 0.5),
+                col_card_hover(),
+                hover_a * 0.85,
+            );
+            let backdrop = CreateSolidBrush(if id == ID_UNDO {
+                col_bg()
+            } else {
+                fade(card_mid)
+            });
+            FillRect(hdc, &rc, backdrop);
+            DeleteObject(backdrop);
             SetBkMode(hdc, 1);
 
             if let Some(on) = toggle_on {
@@ -1242,21 +1867,20 @@ mod gui {
                 let track_h = app.s(32);
                 let track_x = rc.right - track_w - app.s(4);
                 let track_y = rc.top + (rc.bottom - rc.top - track_h) / 2;
+                // Animated position 0..1 drives knob x + track colour.
+                let pos = row_idx
+                    .and_then(|i| app.toggle_pos.get(i).copied())
+                    .unwrap_or(if on { 1.0 } else { 0.0 });
+                let eased = ease_out_cubic(pos);
+                let off_col = lerp_color(col_btn(), col_btn_hover(), hover_a);
+                let on_col = lerp_color(col_accent(), col_accent_hover(), hover_a);
                 let fill = if !enabled {
-                    col_off()
-                } else if on {
-                    if hovered {
-                        col_accent_hover()
-                    } else {
-                        col_accent()
-                    }
-                } else if hovered || pressed {
-                    col_btn_hover()
+                    fade(col_off())
                 } else {
-                    col_btn()
+                    fade(lerp_color(off_col, on_col, eased))
                 };
                 let brush = CreateSolidBrush(fill);
-                let pen = CreatePen(0, 1, if enabled { fill } else { col_border() });
+                let pen = CreatePen(0, 1, if enabled { fill } else { fade(col_border()) });
                 let old_brush = SelectObject(hdc, brush);
                 let old_pen = SelectObject(hdc, pen);
                 RoundRect(
@@ -1268,24 +1892,31 @@ mod gui {
                     track_h,
                     track_h,
                 );
-                // Knob with subtle ring
-                let knob_d = track_h - app.s(8);
-                let knob_x = if on {
-                    track_x + track_w - knob_d - app.s(4)
-                } else {
-                    track_x + app.s(4)
-                };
-                let knob_brush = CreateSolidBrush(rgb(255, 255, 255));
-                let knob_pen = CreatePen(0, 1, rgb(210, 202, 190));
-                SelectObject(hdc, knob_brush);
-                SelectObject(hdc, knob_pen);
+                // Knob slides with eased position; soft shadow under it,
+                // slight shrink while pressed.
+                let shrink = if pressed && enabled { app.s(3) } else { 0 };
+                let knob_d = track_h - app.s(8) - shrink;
+                let travel = track_w - knob_d - app.s(8);
+                let knob_x = track_x + app.s(4) + (travel as f32 * eased).round() as i32;
+                let knob_y = track_y + (track_h - knob_d) / 2;
+                let shadow = CreateSolidBrush(fade(col_shadow()));
+                let shadow_pen = CreatePen(0, 1, fade(col_shadow()));
+                SelectObject(hdc, shadow);
+                SelectObject(hdc, shadow_pen);
                 Ellipse(
                     hdc,
                     knob_x,
-                    track_y + app.s(4),
+                    knob_y + app.s(2),
                     knob_x + knob_d,
-                    track_y + app.s(4) + knob_d,
+                    knob_y + app.s(2) + knob_d,
                 );
+                DeleteObject(shadow);
+                DeleteObject(shadow_pen);
+                let knob_brush = CreateSolidBrush(fade(rgb(255, 255, 255)));
+                let knob_pen = CreatePen(0, 1, fade(rgb(210, 202, 190)));
+                SelectObject(hdc, knob_brush);
+                SelectObject(hdc, knob_pen);
+                Ellipse(hdc, knob_x, knob_y, knob_x + knob_d, knob_y + knob_d);
                 SelectObject(hdc, old_brush);
                 SelectObject(hdc, old_pen);
                 DeleteObject(brush);
@@ -1297,11 +1928,9 @@ mod gui {
                 SetTextColor(
                     hdc,
                     if !enabled {
-                        col_muted()
-                    } else if on {
-                        col_accent()
+                        fade(col_muted())
                     } else {
-                        col_muted()
+                        fade(lerp_color(col_muted(), col_accent(), eased))
                     },
                 );
                 let wlabel = win::wide(&label);
@@ -1318,23 +1947,43 @@ mod gui {
                     &mut text_rc,
                     DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
                 );
+                if focused {
+                    let pen = CreatePen(0, 2, fade(col_accent()));
+                    let hollow = GetStockObject(5);
+                    let ob = SelectObject(hdc, hollow);
+                    let op = SelectObject(hdc, pen);
+                    RoundRect(
+                        hdc,
+                        track_x - app.s(3),
+                        track_y - app.s(3),
+                        track_x + track_w + app.s(3),
+                        track_y + track_h + app.s(3),
+                        track_h + app.s(6),
+                        track_h + app.s(6),
+                    );
+                    SelectObject(hdc, ob);
+                    SelectObject(hdc, op);
+                    DeleteObject(pen);
+                }
             } else {
                 // Rounded action button (enum / Open / Apply / Preview / Undo)
                 let is_undo = id == ID_UNDO;
                 let fill = if !enabled {
-                    col_btn()
+                    fade(col_btn())
                 } else if pressed {
-                    col_accent()
-                } else if hovered {
-                    col_btn_hover()
+                    fade(col_accent())
                 } else {
-                    col_btn()
+                    fade(lerp_color(col_btn(), col_btn_hover(), hover_a))
                 };
-                let border = if is_undo || hovered {
-                    col_accent()
-                } else {
-                    col_border()
-                };
+                let border = fade(lerp_color(
+                    col_border(),
+                    col_accent(),
+                    if is_undo {
+                        0.65 + 0.35 * hover_a
+                    } else {
+                        hover_a
+                    },
+                ));
                 let brush = CreateSolidBrush(fill);
                 let pen = CreatePen(0, if is_undo { 2 } else { 1 }, border);
                 let old_brush = SelectObject(hdc, brush);
@@ -1354,7 +2003,7 @@ mod gui {
                 DeleteObject(brush);
                 DeleteObject(pen);
                 SelectObject(hdc, if is_undo { app.font_bold } else { app.font });
-                SetTextColor(hdc, if enabled { col_text() } else { col_muted() });
+                SetTextColor(hdc, fade(if enabled { col_text() } else { col_muted() }));
                 let wlabel = win::wide(&label);
                 let mut text_rc = Rect {
                     left: rc.left + app.s(6),
@@ -1370,14 +2019,24 @@ mod gui {
                     DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX,
                 );
             }
-            if focused {
-                let fr = Rect {
-                    left: rc.left + 2,
-                    top: rc.top + 2,
-                    right: rc.right - 2,
-                    bottom: rc.bottom - 2,
-                };
-                DrawFocusRect(hdc, &fr);
+            if focused && toggle_on.is_none() {
+                // Keyboard-visible accent ring (not the dotted default).
+                let pen = CreatePen(0, 2, fade(col_accent()));
+                let hollow = GetStockObject(5);
+                let ob = SelectObject(hdc, hollow);
+                let op = SelectObject(hdc, pen);
+                RoundRect(
+                    hdc,
+                    rc.left + 1,
+                    rc.top + 1,
+                    rc.right - 1,
+                    rc.bottom - 1,
+                    app.s(12),
+                    app.s(12),
+                );
+                SelectObject(hdc, ob);
+                SelectObject(hdc, op);
+                DeleteObject(pen);
             }
         }
     }
@@ -1388,7 +2047,7 @@ mod gui {
         }
         let hdc = item.hdc;
         let rc = item.rc_item;
-        let selected = item.item_state & ODS_SELECTED != 0;
+        let idx = item.item_id as usize;
         unsafe {
             FillRect(hdc, &rc, app.brush_bg);
             let mut buf = vec![0u16; 128];
@@ -1402,40 +2061,78 @@ mod gui {
                 return;
             }
             let label = String::from_utf16_lossy(&buf[..n as usize]);
-            if selected {
+            let item_h = rc.bottom - rc.top;
+            // Sliding selection pill: its top follows sidebar_pos (float),
+            // drawn in whichever item rects it currently overlaps (the
+            // owner-draw DC clips to this item).
+            let pill_top = (app.sidebar_pos * item_h as f32).round() as i32 - idx as i32 * item_h;
+            let pill = Rect {
+                left: rc.left + app.s(2),
+                top: rc.top + pill_top + app.s(2),
+                right: rc.right - app.s(2),
+                bottom: rc.top + pill_top + item_h - app.s(2),
+            };
+            if pill.bottom > rc.top && pill.top < rc.bottom {
                 let brush = CreateSolidBrush(col_accent());
                 let pen = CreatePen(0, 1, col_accent());
                 let ob = SelectObject(hdc, brush);
                 let op = SelectObject(hdc, pen);
                 RoundRect(
                     hdc,
-                    rc.left + app.s(2),
-                    rc.top + app.s(2),
-                    rc.right - app.s(2),
-                    rc.bottom - app.s(2),
-                    app.s(10),
-                    app.s(10),
+                    pill.left,
+                    pill.top,
+                    pill.right,
+                    pill.bottom,
+                    app.s(12),
+                    app.s(12),
                 );
                 SelectObject(hdc, ob);
                 SelectObject(hdc, op);
                 DeleteObject(brush);
                 DeleteObject(pen);
             }
+            // Hover shade (fades in/out)
+            if app.sidebar_hover == idx as i32 && app.sidebar_hover_a > 0.02 {
+                let dist = (app.sidebar_pos - idx as f32).abs();
+                if dist > 0.6 {
+                    let col = lerp_color(col_bg(), col_card_hover(), app.sidebar_hover_a);
+                    let brush = CreateSolidBrush(col);
+                    let pen = CreatePen(0, 1, col);
+                    let ob = SelectObject(hdc, brush);
+                    let op = SelectObject(hdc, pen);
+                    RoundRect(
+                        hdc,
+                        rc.left + app.s(2),
+                        rc.top + app.s(2),
+                        rc.right - app.s(2),
+                        rc.bottom - app.s(2),
+                        app.s(12),
+                        app.s(12),
+                    );
+                    SelectObject(hdc, ob);
+                    SelectObject(hdc, op);
+                    DeleteObject(brush);
+                    DeleteObject(pen);
+                }
+            }
+            // How "selected" this item looks right now (pill proximity)
+            let sel_a = (1.0 - (app.sidebar_pos - idx as f32).abs()).clamp(0.0, 1.0);
             SetBkMode(hdc, 1);
-            SelectObject(hdc, if selected { app.font_bold } else { app.font });
-            SetTextColor(
+            draw_category_glyph(
                 hdc,
-                if selected {
-                    rgb(255, 255, 255)
-                } else {
-                    col_text()
-                },
+                &label,
+                rc.left + app.s(22),
+                (rc.top + rc.bottom) / 2,
+                app.s(8),
+                lerp_color(col_muted(), rgb(255, 255, 255), sel_a),
             );
+            SelectObject(hdc, if sel_a > 0.5 { app.font_bold } else { app.font });
+            SetTextColor(hdc, lerp_color(col_text(), rgb(255, 255, 255), sel_a));
             let wlabel = win::wide(&label);
             let mut tr = Rect {
-                left: rc.left + app.s(16),
+                left: rc.left + app.s(42),
                 top: rc.top,
-                right: rc.right - app.s(8),
+                right: rc.right - app.s(44),
                 bottom: rc.bottom,
             };
             DrawTextW(
@@ -1445,13 +2142,43 @@ mod gui {
                 &mut tr,
                 DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX,
             );
+            // Category count, right-aligned muted chip text
+            if let Some(count) = app.category_counts.get(idx) {
+                SelectObject(hdc, app.font_small);
+                SetTextColor(
+                    hdc,
+                    lerp_color(col_muted(), rgb(255, 255, 255), sel_a * 0.85),
+                );
+                let wcount = win::wide(&count.to_string());
+                let mut cr = Rect {
+                    left: rc.right - app.s(44),
+                    top: rc.top,
+                    right: rc.right - app.s(14),
+                    bottom: rc.bottom,
+                };
+                DrawTextW(
+                    hdc,
+                    wcount.as_ptr(),
+                    -1,
+                    &mut cr,
+                    DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
+                );
+            }
         }
     }
-
     unsafe extern "system" fn wnd_proc(hwnd: Hwnd, msg: u32, w: Wparam, l: Lparam) -> Lresult {
         match msg {
             WM_DESTROY => {
+                KillTimer(hwnd, ANIM_TIMER_ID);
                 PostQuitMessage(0);
+                0
+            }
+            WM_TIMER => {
+                if w == ANIM_TIMER_ID {
+                    if let Some(app) = app_from(hwnd) {
+                        app.on_anim_tick();
+                    }
+                }
                 0
             }
             WM_ERASEBKGND => 1,
@@ -1469,16 +2196,65 @@ mod gui {
                     let mut r = Rect::default();
                     GetClientRect(hwnd, &mut r);
                     FillRect(hdc, &r, app.brush_bg);
-                    // Accent line under the header
-                    let line = Rect {
-                        left: app.s(16),
-                        top: app.s(76),
-                        right: r.right - app.s(16),
-                        bottom: app.s(78),
+                    // Logo mark: Anuj's gear+toggle, drawn in GDI
+                    draw_gear(hdc, app.s(40), app.s(40), app.s(24), col_accent(), col_bg());
+                    // Search pill behind the borderless edit + magnifier
+                    let pill = Rect {
+                        left: r.right - app.s(392),
+                        top: app.s(20),
+                        right: r.right - app.s(144),
+                        bottom: app.s(56),
                     };
-                    let b = CreateSolidBrush(col_accent());
-                    FillRect(hdc, &line, b);
-                    DeleteObject(b);
+                    let pb = CreateSolidBrush(col_card());
+                    let pp = CreatePen(0, 1, col_border());
+                    let ob = SelectObject(hdc, pb);
+                    let op = SelectObject(hdc, pp);
+                    RoundRect(
+                        hdc,
+                        pill.left,
+                        pill.top,
+                        pill.right,
+                        pill.bottom,
+                        app.s(36),
+                        app.s(36),
+                    );
+                    SelectObject(hdc, ob);
+                    SelectObject(hdc, op);
+                    DeleteObject(pb);
+                    DeleteObject(pp);
+                    // Magnifier: circle + handle
+                    let mg_pen = CreatePen(0, 2, col_muted());
+                    let hollow = GetStockObject(5);
+                    let ob2 = SelectObject(hdc, hollow);
+                    let op2 = SelectObject(hdc, mg_pen);
+                    let (mx, my, mr) = (pill.left + app.s(18), app.s(36), app.s(7));
+                    Ellipse(hdc, mx - mr, my - mr, mx + mr, my + mr);
+                    MoveToEx(
+                        hdc,
+                        mx + mr - app.s(2),
+                        my + mr - app.s(2),
+                        std::ptr::null_mut(),
+                    );
+                    LineTo(hdc, mx + mr + app.s(5), my + mr + app.s(5));
+                    SelectObject(hdc, ob2);
+                    SelectObject(hdc, op2);
+                    DeleteObject(mg_pen);
+                    // Accent gradient line under the header
+                    let line_w = (r.right - app.s(32)).max(1);
+                    let segs = 24;
+                    for i in 0..segs {
+                        let t = i as f32 / (segs - 1) as f32;
+                        let col = lerp_color(col_accent(), col_bg(), t * t);
+                        let seg = Rect {
+                            left: app.s(16) + line_w * i / segs,
+                            top: app.s(76),
+                            right: app.s(16) + line_w * (i + 1) / segs,
+                            bottom: app.s(78),
+                        };
+                        let b = CreateSolidBrush(col);
+                        FillRect(hdc, &seg, b);
+                        DeleteObject(b);
+                    }
                 }
                 EndPaint(hwnd, &ps);
                 0
@@ -1518,8 +2294,19 @@ mod gui {
             WM_CTLCOLORSTATIC | WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX => {
                 if let Some(app) = app_from(hwnd) {
                     let hdc = w as Hdc;
+                    let ctl = l as Hwnd;
                     SetBkMode(hdc, 1);
-                    SetTextColor(hdc, col_text());
+                    let color = if ctl == app.subtitle_ctl || ctl == app.footer_ctl {
+                        col_muted()
+                    } else if ctl == app.title_ctl {
+                        col_text()
+                    } else if ctl == app.status {
+                        // Status text fades in on every new message
+                        lerp_color(col_bg(), col_muted(), ease_out_cubic(app.status_a))
+                    } else {
+                        col_text()
+                    };
+                    SetTextColor(hdc, color);
                     SetBkColor(hdc, col_card());
                     if msg == WM_CTLCOLOREDIT {
                         return app.brush_card as Lresult;
@@ -1677,6 +2464,7 @@ mod gui {
             let font = make_font(15, 400, scale);
             let font_bold = make_font(16, 600, scale);
             let font_small = make_font(13, 400, scale);
+            let font_eyebrow = make_font(11, 700, scale);
             let font_title = make_font(27, 700, scale);
             let s = |v: i32| (v as f32 * scale).round() as i32;
 
@@ -1688,29 +2476,29 @@ mod gui {
             let title_ctl = create_control(
                 &static_class,
                 "Rusty Settings",
-                WS_CHILD | WS_VISIBLE | SS_LEFT,
+                WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX,
                 hwnd,
                 0,
                 instance,
             );
-            MoveWindow(title_ctl, s(16), s(10), s(320), s(38), 1);
+            MoveWindow(title_ctl, s(76), s(10), s(320), s(38), 1);
             SendMessageW(title_ctl, WM_SETFONT, font_title as Wparam, 1);
 
             let subtitle_ctl = create_control(
                 &static_class,
                 "Fast, safe Windows tweaks — every change is undoable. HKCU only, no admin.",
-                WS_CHILD | WS_VISIBLE | SS_LEFT,
+                WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX,
                 hwnd,
                 0,
                 instance,
             );
-            MoveWindow(subtitle_ctl, s(16), s(50), s(560), s(22), 1);
+            MoveWindow(subtitle_ctl, s(78), s(50), s(520), s(22), 1);
             SendMessageW(subtitle_ctl, WM_SETFONT, font_small as Wparam, 1);
 
             let search_edit = create_control(
                 &edit_class,
                 "",
-                WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP | ES_AUTOHSCROLL,
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
                 hwnd,
                 ID_SEARCH,
                 instance,
@@ -1747,8 +2535,19 @@ mod gui {
                 instance,
             );
             SendMessageW(sidebar, WM_SETFONT, font as Wparam, 1);
-            SendMessageW(sidebar, LB_SETITEMHEIGHT, 0, s(38) as Lparam);
+            SendMessageW(sidebar, LB_SETITEMHEIGHT, 0, s(40) as Lparam);
             SetWindowTheme(sidebar, dark_theme.as_ptr(), std::ptr::null());
+            subclass_sidebar(sidebar);
+
+            let footer_ctl = create_control(
+                &static_class,
+                "Rusty Settings v1.1.0",
+                WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX,
+                hwnd,
+                0,
+                instance,
+            );
+            SendMessageW(footer_ctl, WM_SETFONT, font_small as Wparam, 1);
 
             let panel = CreateWindowExW(
                 0,
@@ -1769,7 +2568,7 @@ mod gui {
             let status = create_control(
                 &static_class,
                 "Ready. Toggle a setting, or pick a preset. Undo reverses the last change exactly.",
-                WS_CHILD | WS_VISIBLE | SS_LEFT,
+                WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX,
                 hwnd,
                 0,
                 instance,
@@ -1785,6 +2584,20 @@ mod gui {
             }
             SendMessageW(sidebar, LB_SETCURSEL, 0, 0);
 
+            let category_counts: Vec<usize> = categories
+                .iter()
+                .map(|c| match c.as_str() {
+                    "All" => engine.catalog.settings.len(),
+                    "Presets" => engine.catalog.presets.len(),
+                    _ => engine
+                        .catalog
+                        .settings
+                        .iter()
+                        .filter(|st| &st.category == c)
+                        .count(),
+                })
+                .collect();
+
             let mut app = Box::new(App {
                 engine,
                 hwnd,
@@ -1793,7 +2606,11 @@ mod gui {
                 sidebar,
                 status,
                 undo_btn,
+                title_ctl,
+                subtitle_ctl,
+                footer_ctl,
                 categories,
+                category_counts,
                 rows: Vec::new(),
                 buttons: Vec::new(),
                 scroll: 0,
@@ -1803,8 +2620,22 @@ mod gui {
                 font,
                 font_bold,
                 font_small,
+                font_eyebrow,
                 brush_bg,
                 brush_card,
+                animations: animations_enabled(),
+                timer_on: false,
+                last_tick: 0,
+                toggle_pos: Vec::new(),
+                hover_pos: Vec::new(),
+                undo_hover: 0.0,
+                sidebar_pos: 0.0,
+                sidebar_hover: -1,
+                sidebar_hover_a: 0.0,
+                intro_start: 0,
+                status_a: 1.0,
+                scroll_pos: 0.0,
+                scroll_target: 0,
             });
             let app_ptr = &mut *app as *mut App;
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, app_ptr as isize);
