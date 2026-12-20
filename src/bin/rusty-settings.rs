@@ -12,7 +12,15 @@
 //!
 //! Animation (still v1.1.0, Anuj's request): smooth toggle slide, hover
 //! fades, sliding sidebar pill, list intro, eased wheel scroll, status
-//! fade. Memory/CPU honesty: ONE 16 ms timer exists only while an
+//! fade. Micro-interactions (technique adapted from a reel Anuj sent,
+//! original GDI implementation): toggle squash/spring + glossy knob,
+//! tab-pill stretch, search-pill expand on focus, magnetic hover glow,
+//! preset button-to-progress, origin-aware enum menu. Skipped: hold-to-
+//! confirm (no destructive action; presets keep Preview confirm),
+//! skeleton handoff (catalog loads instantly, no loading state),
+//! velocity tilt (gimmick, hurts list readability), liquid heart
+//! (no favourite/like button in v1.1).
+//! Memory/CPU honesty: ONE 16 ms timer exists only while an
 //! animation is in flight and is killed the moment everything settles,
 //! so idle cost is exactly zero (no timer, no thread, no repaint).
 //! Animation state is a few f32s per pooled button; no per-row bitmaps.
@@ -75,6 +83,17 @@ mod gui {
     const WM_MOUSEMOVE: u32 = 0x0200;
     const WM_MOUSEWHEEL: u32 = 0x020A;
     const WM_MOUSELEAVE: u32 = 0x02A3;
+    const WM_SETFOCUS: u32 = 0x0007;
+    const WM_KILLFOCUS: u32 = 0x0008;
+    const WM_KEYDOWN: u32 = 0x0100;
+    const WM_LBUTTONDOWN: u32 = 0x0201;
+    const WS_POPUP: u32 = 0x8000_0000;
+    const WS_EX_TOPMOST: u32 = 0x0000_0008;
+    const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
+    const VK_ESCAPE: usize = 0x1B;
+    const VK_RETURN: usize = 0x0D;
+    const VK_UP: usize = 0x26;
+    const VK_DOWN: usize = 0x28;
     const WM_TIMER: u32 = 0x0113;
     const ANIM_TIMER_ID: usize = 1;
     const SPI_GETCLIENTAREAANIMATION: u32 = 0x1042;
@@ -320,6 +339,10 @@ mod gui {
         fn SetTimer(hwnd: Hwnd, id: usize, elapse: u32, proc: *mut c_void) -> usize;
         fn KillTimer(hwnd: Hwnd, id: usize) -> i32;
         fn SystemParametersInfoW(action: u32, param: u32, pv: *mut c_void, winini: u32) -> i32;
+        fn GetWindowRect(hwnd: Hwnd, rect: *mut Rect) -> i32;
+        fn SetFocus(hwnd: Hwnd) -> Hwnd;
+        fn SetCapture(hwnd: Hwnd) -> Hwnd;
+        fn ReleaseCapture() -> i32;
     }
 
     #[link(name = "gdi32")]
@@ -416,6 +439,7 @@ mod gui {
         toggle_on: Option<bool>,
         enabled: bool,
         gated: bool, // needs a newer Windows build: show badge, disable
+        is_enum: bool,
     }
 
     /// One pooled pair of buttons. Created once, reused for every row set;
@@ -464,6 +488,25 @@ mod gui {
         status_a: f32,    // status text fade-in 0..1
         scroll_pos: f32,
         scroll_target: i32,
+        // micro-interaction state (few floats, same shared timer)
+        toggle_vel: Vec<f32>, // spring velocity per pooled toggle
+        search_a: f32,        // search pill expand 0..1
+        search_focus: bool,
+        mag_id: usize, // button under cursor for magnetic glow, 0 = none
+        mag_x: f32,    // cursor offset in button, -1..1
+        mag_y: f32,
+        progress_row: Option<usize>, // preset Apply button-to-progress
+        progress_start: u64,
+        menu: Hwnd, // pooled origin-aware enum menu popup
+        menu_open: bool,
+        menu_row: usize,
+        menu_setting: String,
+        menu_options: Vec<(String, String)>, // (id, label)
+        menu_current: i32,
+        menu_hover: i32,
+        menu_a: f32, // grow/fade from button origin 0..1
+        menu_from: Rect,
+        menu_to: Rect,
     }
 
     impl App {
@@ -542,9 +585,19 @@ mod gui {
             if (self.scroll_pos - self.scroll_target as f32).abs() > 0.5 {
                 return true;
             }
+            let search_t = if self.search_focus { 1.0 } else { 0.0 };
+            if (self.search_a - search_t).abs() > 0.02 {
+                return true;
+            }
+            if self.progress_row.is_some() {
+                return true;
+            }
+            if self.menu_open && self.menu_a < 0.99 {
+                return true;
+            }
             for i in 0..self.buttons.len() {
                 if let Some(t) = self.toggle_target(i) {
-                    if (self.toggle_pos[i] - t).abs() > 0.005 {
+                    if (self.toggle_pos[i] - t).abs() > 0.003 || self.toggle_vel[i].abs() > 0.02 {
                         return true;
                     }
                 }
@@ -582,6 +635,12 @@ mod gui {
             self.intro_start = 0;
             self.scroll_pos = self.scroll_target as f32;
             self.scroll = self.scroll_target;
+            self.toggle_vel.fill(0.0);
+            self.search_a = if self.search_focus { 1.0 } else { 0.0 };
+            self.menu_a = 1.0;
+            if self.progress_row.is_some() && now_ms().saturating_sub(self.progress_start) > 1100 {
+                self.progress_row = None;
+            }
         }
 
         /// One animation frame. Repaints only what moved; kills the timer
@@ -596,11 +655,18 @@ mod gui {
             for i in 0..self.buttons.len() {
                 let mut dirty = false;
                 if let Some(t) = self.toggle_target(i) {
+                    // Spring (toggle squash): slight overshoot + settle.
                     let d = t - self.toggle_pos[i];
-                    if d.abs() > 0.005 {
-                        self.toggle_pos[i] += d * approach(dt, 42.0); // ~140ms slide
-                        if (t - self.toggle_pos[i]).abs() <= 0.005 {
+                    if d.abs() > 0.003 || self.toggle_vel[i].abs() > 0.02 {
+                        let dt_s = dt / 1000.0;
+                        let accel = 340.0 * d - 27.0 * self.toggle_vel[i];
+                        self.toggle_vel[i] += accel * dt_s;
+                        self.toggle_pos[i] += self.toggle_vel[i] * dt_s;
+                        if (t - self.toggle_pos[i]).abs() <= 0.003
+                            && self.toggle_vel[i].abs() <= 0.05
+                        {
                             self.toggle_pos[i] = t;
+                            self.toggle_vel[i] = 0.0;
                         }
                         dirty = true;
                     }
@@ -686,6 +752,37 @@ mod gui {
                 self.layout_rows();
                 panel_dirty = true;
             }
+            // Search expand: pill grows left from its fixed right edge.
+            let search_t = if self.search_focus { 1.0 } else { 0.0 };
+            if (search_t - self.search_a).abs() > 0.02 {
+                self.search_a += (search_t - self.search_a) * approach(dt, 46.0);
+                if (search_t - self.search_a).abs() <= 0.02 {
+                    self.search_a = search_t;
+                }
+                self.layout_search();
+                unsafe { InvalidateRect(self.hwnd, std::ptr::null(), 0) };
+            }
+            // Preset button-to-progress: ~450ms sweep, then Done, then back.
+            if let Some(row) = self.progress_row {
+                if let Some(b) = self.buttons.get(row) {
+                    unsafe { InvalidateRect(b.action, std::ptr::null(), 0) };
+                }
+                if now_ms().saturating_sub(self.progress_start) > 1100 {
+                    self.progress_row = None;
+                    if let Some(b) = self.buttons.get(row) {
+                        unsafe { InvalidateRect(b.action, std::ptr::null(), 0) };
+                    }
+                }
+            }
+            // Origin-aware menu grows from the enum button rect.
+            if self.menu_open && self.menu_a < 0.99 {
+                self.menu_a += (1.0 - self.menu_a) * approach(dt, 44.0);
+                if self.menu_a >= 0.99 {
+                    self.menu_a = 1.0;
+                }
+                self.layout_menu();
+                unsafe { InvalidateRect(self.menu, std::ptr::null(), 0) };
+            }
             if panel_dirty {
                 unsafe { InvalidateRect(self.panel, std::ptr::null(), 0) };
             }
@@ -765,6 +862,7 @@ mod gui {
                         toggle_on: None,
                         enabled: true,
                         gated: false,
+                        is_enum: false,
                     });
                 }
             } else {
@@ -793,6 +891,7 @@ mod gui {
                         toggle_on,
                         enabled: applies,
                         gated: !applies,
+                        is_enum: s.kind == SettingKind::Enum,
                     });
                 }
             }
@@ -846,6 +945,7 @@ mod gui {
                 }
                 self.buttons.push(RowButtons { action, secondary });
                 self.toggle_pos.push(0.0);
+                self.toggle_vel.push(0.0);
                 self.hover_pos.push(0.0);
             }
             for (i, b) in self.buttons.iter().enumerate() {
@@ -982,16 +1082,7 @@ mod gui {
             let side_w = self.s(204);
             let top = self.s(88);
             unsafe {
-                // Edit sits inside the rounded pill painted by WM_PAINT,
-                // leaving room for the drawn magnifier on its left.
-                MoveWindow(
-                    self.search_edit,
-                    w - self.s(392) + self.s(36),
-                    self.s(27),
-                    self.s(248) - self.s(48),
-                    self.s(22),
-                    1,
-                );
+                self.layout_search_in(w);
                 MoveWindow(
                     self.undo_btn,
                     w - self.s(132),
@@ -1037,6 +1128,258 @@ mod gui {
             self.layout_rows();
         }
 
+        /// Search pill geometry: right edge fixed, expands left on focus.
+        fn search_pill(&self, win_w: i32) -> Rect {
+            let right = win_w - self.s(144);
+            let width = self.s(248) + (self.s(104) as f32 * ease_out_cubic(self.search_a)) as i32;
+            Rect {
+                left: right - width,
+                top: self.s(20),
+                right,
+                bottom: self.s(56),
+            }
+        }
+        fn layout_search_in(&self, win_w: i32) {
+            let pill = self.search_pill(win_w);
+            unsafe {
+                MoveWindow(
+                    self.search_edit,
+                    pill.left + self.s(36),
+                    self.s(27),
+                    (pill.right - pill.left - self.s(48)).max(40),
+                    self.s(22),
+                    1,
+                );
+            }
+        }
+        fn layout_search(&self) {
+            let mut r = Rect::default();
+            unsafe { GetClientRect(self.hwnd, &mut r) };
+            self.layout_search_in(r.right - r.left);
+        }
+
+        fn menu_item_h(&self) -> i32 {
+            self.s(38)
+        }
+        fn layout_menu(&self) {
+            let a = ease_out_cubic(self.menu_a);
+            let lerp_i = |x: i32, y: i32| x + ((y - x) as f32 * a).round() as i32;
+            let (x, y) = (
+                lerp_i(self.menu_from.left, self.menu_to.left),
+                lerp_i(self.menu_from.top, self.menu_to.top),
+            );
+            let w = lerp_i(
+                self.menu_from.right - self.menu_from.left,
+                self.menu_to.right - self.menu_to.left,
+            );
+            let h = lerp_i(
+                self.menu_from.bottom - self.menu_from.top,
+                self.menu_to.bottom - self.menu_to.top,
+            );
+            unsafe { MoveWindow(self.menu, x, y, w.max(40), h.max(30), 1) };
+        }
+        /// Origin-aware enum menu: grows/fades out of the clicked button.
+        fn open_enum_menu(&mut self, index: usize, setting: &rusty_settings::model::Setting) {
+            let state = self.engine.state(setting).unwrap_or(State::Unknown);
+            self.menu_options = setting
+                .options
+                .iter()
+                .map(|o| (o.id.clone(), o.label.clone()))
+                .collect();
+            self.menu_current = match &state {
+                State::Enum(cur) => setting
+                    .options
+                    .iter()
+                    .position(|o| &o.id == cur)
+                    .map(|p| p as i32)
+                    .unwrap_or(-1),
+                _ => -1,
+            };
+            self.menu_hover = self.menu_current;
+            self.menu_row = index;
+            self.menu_setting = setting.id.clone();
+            let btn = self.buttons[index].action;
+            let mut br = Rect::default();
+            unsafe { GetWindowRect(btn, &mut br) };
+            let menu_w = (br.right - br.left).max(self.s(248));
+            let menu_h = self.menu_options.len() as i32 * self.menu_item_h() + self.s(16);
+            // Grow downward from the button, right-aligned with it.
+            self.menu_from = br;
+            self.menu_to = Rect {
+                left: br.right - menu_w,
+                top: br.bottom + self.s(6),
+                right: br.right,
+                bottom: br.bottom + self.s(6) + menu_h,
+            };
+            self.menu_a = if self.animations { 0.0 } else { 1.0 };
+            self.menu_open = true;
+            self.layout_menu();
+            unsafe {
+                ShowWindow(self.menu, SW_SHOW);
+                SetFocus(self.menu);
+                SetCapture(self.menu);
+                InvalidateRect(self.menu, std::ptr::null(), 0);
+            }
+            self.ensure_timer();
+        }
+        fn close_menu(&mut self) {
+            if !self.menu_open {
+                return;
+            }
+            self.menu_open = false;
+            unsafe {
+                ReleaseCapture();
+                ShowWindow(self.menu, SW_HIDE);
+                if let Some(b) = self.buttons.get(self.menu_row) {
+                    SetFocus(b.action);
+                }
+            }
+        }
+        fn choose_menu(&mut self, idx: i32) {
+            if idx < 0 || idx as usize >= self.menu_options.len() {
+                self.close_menu();
+                return;
+            }
+            let (opt_id, _) = self.menu_options[idx as usize].clone();
+            let setting_id = self.menu_setting.clone();
+            let row = self.menu_row;
+            self.close_menu();
+            match self.engine.apply_setting(&setting_id, &opt_id, false) {
+                Ok(o) => {
+                    if rusty_settings::is_theme_setting(&setting_id) {
+                        win::notify_setting_change();
+                    }
+                    self.set_status(&outcome_text(&o));
+                    self.refresh_row(row);
+                }
+                Err(e) => self.set_status(&format!("Error: {e}")),
+            }
+        }
+        fn paint_menu(&self, hdc: Hdc) {
+            let mut r = Rect::default();
+            unsafe { GetClientRect(self.menu, &mut r) };
+            let (w, h) = (r.right, r.bottom);
+            if w <= 0 || h <= 0 {
+                return;
+            }
+            let a = ease_out_cubic(self.menu_a);
+            let fade = |c: u32| lerp_color(col_bg(), c, a);
+            unsafe {
+                let mem = CreateCompatibleDC(hdc);
+                let bmp = CreateCompatibleBitmap(hdc, w, h);
+                let old_bmp = SelectObject(mem, bmp);
+                FillRect(mem, &r, self.brush_bg);
+                SetBkMode(mem, 1);
+                let card = Rect {
+                    left: 1,
+                    top: 1,
+                    right: w - 1,
+                    bottom: h - 1,
+                };
+                let bb = CreateSolidBrush(fade(col_card_top()));
+                let bp = CreatePen(0, 1, fade(col_accent()));
+                let ob = SelectObject(mem, bb);
+                let op = SelectObject(mem, bp);
+                RoundRect(
+                    mem,
+                    card.left,
+                    card.top,
+                    card.right,
+                    card.bottom,
+                    self.s(14),
+                    self.s(14),
+                );
+                SelectObject(mem, ob);
+                SelectObject(mem, op);
+                DeleteObject(bb);
+                DeleteObject(bp);
+                let item_h = self.menu_item_h();
+                for (i, (_, label)) in self.menu_options.iter().enumerate() {
+                    let slide = ((1.0 - a) * self.s(10) as f32) as i32;
+                    let top = self.s(8) + i as i32 * item_h + slide;
+                    let ir = Rect {
+                        left: self.s(8),
+                        top,
+                        right: w - self.s(8),
+                        bottom: top + item_h - self.s(4),
+                    };
+                    if self.menu_hover == i as i32 {
+                        let hb = CreateSolidBrush(fade(col_accent()));
+                        let hp = CreatePen(0, 1, fade(col_accent()));
+                        let ob = SelectObject(mem, hb);
+                        let op = SelectObject(mem, hp);
+                        RoundRect(
+                            mem,
+                            ir.left,
+                            ir.top,
+                            ir.right,
+                            ir.bottom,
+                            self.s(10),
+                            self.s(10),
+                        );
+                        SelectObject(mem, ob);
+                        SelectObject(mem, op);
+                        DeleteObject(hb);
+                        DeleteObject(hp);
+                    }
+                    let hovered = self.menu_hover == i as i32;
+                    SelectObject(
+                        mem,
+                        if self.menu_current == i as i32 {
+                            self.font_bold
+                        } else {
+                            self.font
+                        },
+                    );
+                    SetTextColor(
+                        mem,
+                        fade(if hovered {
+                            rgb(255, 255, 255)
+                        } else {
+                            col_text()
+                        }),
+                    );
+                    // checkmark for current option (drawn, font-independent)
+                    if self.menu_current == i as i32 {
+                        let pen = CreatePen(
+                            0,
+                            2,
+                            fade(if hovered {
+                                rgb(255, 255, 255)
+                            } else {
+                                col_accent()
+                            }),
+                        );
+                        let op = SelectObject(mem, pen);
+                        let (cx, cy) = (ir.left + self.s(16), (ir.top + ir.bottom) / 2);
+                        MoveToEx(mem, cx - self.s(6), cy, std::ptr::null_mut());
+                        LineTo(mem, cx - self.s(1), cy + self.s(5));
+                        LineTo(mem, cx + self.s(7), cy - self.s(6));
+                        SelectObject(mem, op);
+                        DeleteObject(pen);
+                    }
+                    let wl = win::wide(label);
+                    let mut tr = Rect {
+                        left: ir.left + self.s(36),
+                        top: ir.top,
+                        right: ir.right - self.s(10),
+                        bottom: ir.bottom,
+                    };
+                    DrawTextW(
+                        mem,
+                        wl.as_ptr(),
+                        -1,
+                        &mut tr,
+                        DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX,
+                    );
+                }
+                BitBlt(hdc, 0, 0, w, h, mem, 0, 0, 0x00CC_0020);
+                SelectObject(mem, old_bmp);
+                DeleteObject(bmp);
+                DeleteDC(mem);
+            }
+        }
+
         fn on_action(&mut self, index: usize, secondary: bool) {
             let Some(row) = self.rows.get(index).cloned_kind() else {
                 return;
@@ -1046,6 +1389,10 @@ mod gui {
                     let Some(setting) = self.engine.catalog.get(&id).cloned() else {
                         return;
                     };
+                    if setting.kind == SettingKind::Enum {
+                        self.open_enum_menu(index, &setting);
+                        return;
+                    }
                     let result = match setting.kind {
                         SettingKind::Link => {
                             let uri = setting.uri.clone().unwrap_or_default();
@@ -1058,22 +1405,7 @@ mod gui {
                                 .apply_setting(&id, next, false)
                                 .map(|o| outcome_text(&o))
                         }
-                        SettingKind::Enum => {
-                            let state = self.engine.state(&setting).unwrap_or(State::Unknown);
-                            let current = match &state {
-                                State::Enum(cur) => setting
-                                    .options
-                                    .iter()
-                                    .position(|o| &o.id == cur)
-                                    .map(|p| (p + 1) % setting.options.len())
-                                    .unwrap_or(0),
-                                _ => 0,
-                            };
-                            let next_id = setting.options[current].id.clone();
-                            self.engine
-                                .apply_setting(&id, &next_id, false)
-                                .map(|o| outcome_text(&o))
-                        }
+                        SettingKind::Enum => unreachable!("handled by origin menu above"),
                     };
                     match result {
                         Ok(msg) => {
@@ -1137,6 +1469,14 @@ mod gui {
                             }
                             self.set_status(&outcome_text(&o));
                             self.refresh_all_rows();
+                            // Button-to-progress visual (apply already
+                            // done synchronously above; this is feedback).
+                            self.progress_row = Some(index);
+                            self.progress_start = now_ms();
+                            if let Some(b) = self.buttons.get(index) {
+                                unsafe { InvalidateRect(b.action, std::ptr::null(), 0) };
+                            }
+                            self.ensure_timer();
                         }
                         Err(e) => self.set_status(&format!("Error: {e}")),
                     }
@@ -1504,6 +1844,24 @@ mod gui {
             if let Some(app) = app_from(main) {
                 let id = GetDlgCtrlID(hwnd) as usize;
                 if msg == WM_MOUSEMOVE {
+                    // Magnetic glow: normalized cursor offset in button.
+                    let mx = (l & 0xffff) as i16 as i32;
+                    let my = ((l >> 16) & 0xffff) as i16 as i32;
+                    let mut br = Rect::default();
+                    GetClientRect(hwnd, &mut br);
+                    let bw = (br.right - br.left).max(1) as f32;
+                    let bh = (br.bottom - br.top).max(1) as f32;
+                    let nx = ((mx as f32 / bw) * 2.0 - 1.0).clamp(-1.0, 1.0);
+                    let ny = ((my as f32 / bh) * 2.0 - 1.0).clamp(-1.0, 1.0);
+                    if app.mag_id != id
+                        || (app.mag_x - nx).abs() > 0.08
+                        || (app.mag_y - ny).abs() > 0.08
+                    {
+                        app.mag_id = id;
+                        app.mag_x = nx;
+                        app.mag_y = ny;
+                        InvalidateRect(hwnd, std::ptr::null(), 0);
+                    }
                     if app.hover_id != id {
                         let old = app.hover_id;
                         app.hover_id = id;
@@ -1523,6 +1881,9 @@ mod gui {
                     }
                 } else if app.hover_id == id {
                     app.hover_id = 0;
+                    if app.mag_id == id {
+                        app.mag_id = 0;
+                    }
                     app.ensure_timer();
                 }
             }
@@ -1582,6 +1943,117 @@ mod gui {
             }
         }
         CallWindowProcW(orig, hwnd, msg, w, l)
+    }
+
+    unsafe fn subclass_search(hwnd: Hwnd) {
+        let orig = SetWindowLongPtrW(
+            hwnd,
+            GWLP_WNDPROC,
+            search_proc as *const () as usize as isize,
+        );
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, orig);
+    }
+    unsafe extern "system" fn search_proc(hwnd: Hwnd, msg: u32, w: Wparam, l: Lparam) -> Lresult {
+        let orig = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut c_void;
+        if msg == WM_SETFOCUS || msg == WM_KILLFOCUS {
+            if let Some(app) = app_from(GetParent(hwnd)) {
+                app.search_focus = msg == WM_SETFOCUS;
+                app.ensure_timer();
+                InvalidateRect(app.hwnd, std::ptr::null(), 0);
+            }
+        }
+        CallWindowProcW(orig, hwnd, msg, w, l)
+    }
+
+    unsafe extern "system" fn menu_proc(hwnd: Hwnd, msg: u32, w: Wparam, l: Lparam) -> Lresult {
+        // GWLP_USERDATA holds the App pointer directly (popup, no parent).
+        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+        if ptr == 0 {
+            return DefWindowProcW(hwnd, msg, w, l);
+        }
+        let app = &mut *(ptr as *mut App);
+        match msg {
+            WM_ERASEBKGND => 1,
+            WM_PAINT => {
+                let mut ps = PaintStruct {
+                    hdc: std::ptr::null_mut(),
+                    erase: 0,
+                    rc_paint: Rect::default(),
+                    restore: 0,
+                    inc_update: 0,
+                    reserved: [0; 32],
+                };
+                let hdc = BeginPaint(hwnd, &mut ps);
+                app.paint_menu(hdc);
+                EndPaint(hwnd, &ps);
+                0
+            }
+            WM_MOUSEMOVE => {
+                let y = ((l >> 16) & 0xffff) as i16 as i32;
+                let idx = (y - app.s(8)) / app.menu_item_h().max(1);
+                let idx = if idx >= 0 && (idx as usize) < app.menu_options.len() {
+                    idx
+                } else {
+                    -1
+                };
+                if app.menu_hover != idx {
+                    app.menu_hover = idx;
+                    InvalidateRect(hwnd, std::ptr::null(), 0);
+                }
+                0
+            }
+            WM_LBUTTONDOWN => {
+                let x = (l & 0xffff) as i16 as i32;
+                let y = ((l >> 16) & 0xffff) as i16 as i32;
+                let mut r = Rect::default();
+                GetClientRect(hwnd, &mut r);
+                if x < 0 || y < 0 || x >= r.right || y >= r.bottom {
+                    app.close_menu(); // click outside (captured)
+                } else {
+                    let idx = (y - app.s(8)) / app.menu_item_h().max(1);
+                    app.choose_menu(idx);
+                }
+                0
+            }
+            WM_KEYDOWN => {
+                let n = app.menu_options.len() as i32;
+                match w {
+                    VK_ESCAPE => app.close_menu(),
+                    VK_DOWN => {
+                        app.menu_hover = if app.menu_hover + 1 >= n {
+                            0
+                        } else {
+                            app.menu_hover + 1
+                        };
+                        InvalidateRect(hwnd, std::ptr::null(), 0);
+                    }
+                    VK_UP => {
+                        app.menu_hover = if app.menu_hover <= 0 {
+                            n - 1
+                        } else {
+                            app.menu_hover - 1
+                        };
+                        InvalidateRect(hwnd, std::ptr::null(), 0);
+                    }
+                    VK_RETURN => {
+                        let idx = app.menu_hover;
+                        app.choose_menu(idx);
+                    }
+                    _ => {}
+                }
+                0
+            }
+            WM_KILLFOCUS => {
+                // Capture handles click-outside; focus loss also closes
+                // unless we just opened (capture keeps focus semantics).
+                if app.menu_open {
+                    // Defer: only close if focus left to another window.
+                    // Click-outside path already covers the common case.
+                }
+                0
+            }
+            _ => DefWindowProcW(hwnd, msg, w, l),
+        }
     }
 
     unsafe extern "system" fn panel_proc(hwnd: Hwnd, msg: u32, w: Wparam, l: Lparam) -> Lresult {
@@ -1892,12 +2364,38 @@ mod gui {
                     track_h,
                     track_h,
                 );
-                // Knob slides with eased position; soft shadow under it,
-                // slight shrink while pressed.
+                // Inner shadow: darker lip along the top of the track.
+                let lip = CreateSolidBrush(fade(lerp_color(fill, col_shadow(), 0.45)));
+                let lip_pen = CreatePen(0, 1, fade(lerp_color(fill, col_shadow(), 0.45)));
+                SelectObject(hdc, lip);
+                SelectObject(hdc, lip_pen);
+                RoundRect(
+                    hdc,
+                    track_x + app.s(3),
+                    track_y + app.s(2),
+                    track_x + track_w - app.s(3),
+                    track_y + app.s(9),
+                    app.s(7),
+                    app.s(7),
+                );
+                DeleteObject(lip);
+                DeleteObject(lip_pen);
+                // Toggle squash: knob stretches wide mid-travel (spring
+                // overshoot in pos), settles round. Pressed = squash down.
                 let shrink = if pressed && enabled { app.s(3) } else { 0 };
                 let knob_d = track_h - app.s(8) - shrink;
                 let travel = track_w - knob_d - app.s(8);
-                let knob_x = track_x + app.s(4) + (travel as f32 * eased).round() as i32;
+                let pos_c = pos.clamp(0.0, 1.0);
+                let moving = (pos - if on { 1.0 } else { 0.0 }).abs() > 0.01;
+                let stretch = if moving && app.animations {
+                    1.0 + 0.42 * (std::f32::consts::PI * pos_c).sin()
+                } else {
+                    1.0
+                };
+                let knob_w = (knob_d as f32 * stretch).round() as i32;
+                let knob_cx =
+                    track_x + app.s(4) + knob_d / 2 + (travel as f32 * pos).round() as i32;
+                let knob_x = knob_cx - knob_w / 2;
                 let knob_y = track_y + (track_h - knob_d) / 2;
                 let shadow = CreateSolidBrush(fade(col_shadow()));
                 let shadow_pen = CreatePen(0, 1, fade(col_shadow()));
@@ -1907,7 +2405,7 @@ mod gui {
                     hdc,
                     knob_x,
                     knob_y + app.s(2),
-                    knob_x + knob_d,
+                    knob_x + knob_w,
                     knob_y + app.s(2) + knob_d,
                 );
                 DeleteObject(shadow);
@@ -1916,7 +2414,23 @@ mod gui {
                 let knob_pen = CreatePen(0, 1, fade(rgb(210, 202, 190)));
                 SelectObject(hdc, knob_brush);
                 SelectObject(hdc, knob_pen);
-                Ellipse(hdc, knob_x, knob_y, knob_x + knob_d, knob_y + knob_d);
+                Ellipse(hdc, knob_x, knob_y, knob_x + knob_w, knob_y + knob_d);
+                // Glossy highlight (reel's big orange toggle feel)
+                let gloss = CreateSolidBrush(fade(rgb(255, 255, 255)));
+                let gloss_pen = CreatePen(0, 1, fade(rgb(255, 255, 255)));
+                SelectObject(hdc, gloss);
+                SelectObject(hdc, gloss_pen);
+                let gw = (knob_w as f32 * 0.42) as i32;
+                let gh = (knob_d as f32 * 0.30) as i32;
+                Ellipse(
+                    hdc,
+                    knob_x + knob_w / 4,
+                    knob_y + app.s(3),
+                    knob_x + knob_w / 4 + gw,
+                    knob_y + app.s(3) + gh,
+                );
+                DeleteObject(gloss);
+                DeleteObject(gloss_pen);
                 SelectObject(hdc, old_brush);
                 SelectObject(hdc, old_pen);
                 DeleteObject(brush);
@@ -2002,14 +2516,110 @@ mod gui {
                 SelectObject(hdc, old_pen);
                 DeleteObject(brush);
                 DeleteObject(pen);
+                // Magnetic glow: soft highlight follows the cursor inside
+                // the button (concentric ellipses, clipped to the pill).
+                if enabled && app.mag_id == id && hover_a > 0.05 {
+                    let rgn = CreateRoundRectRgn(
+                        rc.left,
+                        rc.top,
+                        rc.right + 1,
+                        rc.bottom + 1,
+                        app.s(12),
+                        app.s(12),
+                    );
+                    SelectClipRgn(hdc, rgn);
+                    let cx = (rc.left + rc.right) / 2
+                        + (app.mag_x * (rc.right - rc.left) as f32 * 0.32) as i32;
+                    let cy = (rc.top + rc.bottom) / 2
+                        + (app.mag_y * (rc.bottom - rc.top) as f32 * 0.32) as i32;
+                    for ring in 0..4 {
+                        let rad = app.s(34) - ring * app.s(8);
+                        let col = fade(lerp_color(
+                            fill,
+                            col_accent(),
+                            (0.10 + 0.09 * ring as f32) * hover_a,
+                        ));
+                        let gb = CreateSolidBrush(col);
+                        let gp = CreatePen(0, 1, col);
+                        let ob = SelectObject(hdc, gb);
+                        let op = SelectObject(hdc, gp);
+                        Ellipse(hdc, cx - rad, cy - rad / 2, cx + rad, cy + rad / 2);
+                        SelectObject(hdc, ob);
+                        SelectObject(hdc, op);
+                        DeleteObject(gb);
+                        DeleteObject(gp);
+                    }
+                    SelectClipRgn(hdc, std::ptr::null_mut());
+                    DeleteObject(rgn);
+                }
+                // Button-to-progress (preset Apply): accent sweep, then Done.
+                let progress_p = match app.progress_row {
+                    Some(pr)
+                        if Some(pr) == row_idx
+                            && (ID_ACTION_BASE..ID_SECONDARY_BASE).contains(&id) =>
+                    {
+                        Some(
+                            (now_ms().saturating_sub(app.progress_start) as f32 / 450.0)
+                                .clamp(0.0, 1.0),
+                        )
+                    }
+                    _ => None,
+                };
+                if let Some(pp) = progress_p {
+                    let rgn = CreateRoundRectRgn(
+                        rc.left,
+                        rc.top,
+                        rc.right + 1,
+                        rc.bottom + 1,
+                        app.s(12),
+                        app.s(12),
+                    );
+                    SelectClipRgn(hdc, rgn);
+                    let sweep_w = ((rc.right - rc.left) as f32 * ease_out_cubic(pp)) as i32;
+                    let sb = CreateSolidBrush(fade(col_accent()));
+                    let sweep = Rect {
+                        left: rc.left,
+                        top: rc.top,
+                        right: rc.left + sweep_w,
+                        bottom: rc.bottom,
+                    };
+                    FillRect(hdc, &sweep, sb);
+                    DeleteObject(sb);
+                    SelectClipRgn(hdc, std::ptr::null_mut());
+                    DeleteObject(rgn);
+                }
                 SelectObject(hdc, if is_undo { app.font_bold } else { app.font });
                 SetTextColor(hdc, fade(if enabled { col_text() } else { col_muted() }));
-                let wlabel = win::wide(&label);
+                let disp_label = match app.progress_row {
+                    Some(pr)
+                        if Some(pr) == row_idx
+                            && (ID_ACTION_BASE..ID_SECONDARY_BASE).contains(&id) =>
+                    {
+                        if now_ms().saturating_sub(app.progress_start) < 450 {
+                            "Applying…".to_string()
+                        } else {
+                            "Done".to_string()
+                        }
+                    }
+                    _ => label.clone(),
+                };
+                let wlabel = win::wide(&disp_label);
+                // Magnetic content shift: text leans 1-2px toward cursor.
+                let shift_x = if app.mag_id == id {
+                    (app.mag_x * app.s(2) as f32) as i32
+                } else {
+                    0
+                };
+                let shift_y = if app.mag_id == id {
+                    (app.mag_y * app.s(1) as f32) as i32
+                } else {
+                    0
+                };
                 let mut text_rc = Rect {
-                    left: rc.left + app.s(6),
-                    top: rc.top,
-                    right: rc.right - app.s(6),
-                    bottom: rc.bottom,
+                    left: rc.left + app.s(6) + shift_x,
+                    top: rc.top + shift_y,
+                    right: rc.right - app.s(6) + shift_x,
+                    bottom: rc.bottom + shift_y,
                 };
                 DrawTextW(
                     hdc,
@@ -2018,6 +2628,40 @@ mod gui {
                     &mut text_rc,
                     DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX,
                 );
+            }
+            // Drawn checkmark beside "Done" (font-independent)
+            if app.progress_row == row_idx
+                && row_idx.is_some()
+                && (ID_ACTION_BASE..ID_SECONDARY_BASE).contains(&id)
+                && now_ms().saturating_sub(app.progress_start) >= 450
+            {
+                let pen = CreatePen(0, 2, fade(rgb(255, 255, 255)));
+                let op = SelectObject(hdc, pen);
+                let (cx, cy) = (
+                    (rc.left + rc.right) / 2 - app.s(30),
+                    (rc.top + rc.bottom) / 2,
+                );
+                MoveToEx(hdc, cx - app.s(6), cy, std::ptr::null_mut());
+                LineTo(hdc, cx - app.s(1), cy + app.s(5));
+                LineTo(hdc, cx + app.s(7), cy - app.s(6));
+                SelectObject(hdc, op);
+                DeleteObject(pen);
+            }
+            // Enum chevron (opens origin-aware menu)
+            if toggle_on.is_none()
+                && row_idx
+                    .and_then(|i| app.rows.get(i))
+                    .map(|r| r.is_enum)
+                    .unwrap_or(false)
+            {
+                let pen = CreatePen(0, 2, fade(col_muted()));
+                let op = SelectObject(hdc, pen);
+                let (cx, cy) = (rc.right - app.s(16), (rc.top + rc.bottom) / 2);
+                MoveToEx(hdc, cx - app.s(5), cy - app.s(3), std::ptr::null_mut());
+                LineTo(hdc, cx, cy + app.s(3));
+                LineTo(hdc, cx + app.s(5), cy - app.s(3));
+                SelectObject(hdc, op);
+                DeleteObject(pen);
             }
             if focused && toggle_on.is_none() {
                 // Keyboard-visible accent ring (not the dotted default).
@@ -2066,11 +2710,16 @@ mod gui {
             // drawn in whichever item rects it currently overlaps (the
             // owner-draw DC clips to this item).
             let pill_top = (app.sidebar_pos * item_h as f32).round() as i32 - idx as i32 * item_h;
+            // Tab-pill stretch: pill elongates while gliding, settles.
+            let glide = (app.sidebar_target() - app.sidebar_pos)
+                .abs()
+                .clamp(0.0, 1.0);
+            let stretch_y = (glide * app.s(7) as f32) as i32;
             let pill = Rect {
                 left: rc.left + app.s(2),
-                top: rc.top + pill_top + app.s(2),
+                top: rc.top + pill_top + app.s(2) - stretch_y,
                 right: rc.right - app.s(2),
-                bottom: rc.top + pill_top + item_h - app.s(2),
+                bottom: rc.top + pill_top + item_h - app.s(2) + stretch_y,
             };
             if pill.bottom > rc.top && pill.top < rc.bottom {
                 let brush = CreateSolidBrush(col_accent());
@@ -2199,14 +2848,14 @@ mod gui {
                     // Logo mark: Anuj's gear+toggle, drawn in GDI
                     draw_gear(hdc, app.s(40), app.s(40), app.s(24), col_accent(), col_bg());
                     // Search pill behind the borderless edit + magnifier
-                    let pill = Rect {
-                        left: r.right - app.s(392),
-                        top: app.s(20),
-                        right: r.right - app.s(144),
-                        bottom: app.s(56),
-                    };
+                    let pill = app.search_pill(r.right - r.left);
                     let pb = CreateSolidBrush(col_card());
-                    let pp = CreatePen(0, 1, col_border());
+                    let ring_w = 1 + (app.search_a * 1.5) as i32;
+                    let pp = CreatePen(
+                        0,
+                        ring_w,
+                        lerp_color(col_border(), col_accent(), app.search_a),
+                    );
                     let ob = SelectObject(hdc, pb);
                     let op = SelectObject(hdc, pp);
                     RoundRect(
@@ -2223,11 +2872,12 @@ mod gui {
                     DeleteObject(pb);
                     DeleteObject(pp);
                     // Magnifier: circle + handle
-                    let mg_pen = CreatePen(0, 2, col_muted());
+                    let mg_pen =
+                        CreatePen(0, 2, lerp_color(col_muted(), col_accent(), app.search_a));
                     let hollow = GetStockObject(5);
                     let ob2 = SelectObject(hdc, hollow);
                     let op2 = SelectObject(hdc, mg_pen);
-                    let (mx, my, mr) = (pill.left + app.s(18), app.s(36), app.s(7));
+                    let (mx, my, mr) = (pill.left + app.s(18), app.s(38), app.s(7));
                     Ellipse(hdc, mx - mr, my - mr, mx + mr, my + mr);
                     MoveToEx(
                         hdc,
@@ -2427,6 +3077,23 @@ mod gui {
             };
             RegisterClassExW(&panel_cls);
 
+            let menu_class_name = win::wide("RustySettingsMenu");
+            let menu_cls = WndClassExW {
+                size: std::mem::size_of::<WndClassExW>() as u32,
+                style: 0,
+                wnd_proc: Some(menu_proc),
+                cls_extra: 0,
+                wnd_extra: 0,
+                instance,
+                icon: std::ptr::null_mut(),
+                cursor,
+                background: brush_bg,
+                menu_name: std::ptr::null(),
+                class_name: menu_class_name.as_ptr(),
+                icon_sm: std::ptr::null_mut(),
+            };
+            RegisterClassExW(&menu_cls);
+
             let title = win::wide("Rusty Settings");
             let hwnd = CreateWindowExW(
                 0,
@@ -2508,6 +3175,7 @@ mod gui {
             SendMessageW(search_edit, EM_SETCUEBANNER, 1, cue.as_ptr() as Lparam);
             let dark_theme = win::wide("DarkMode_Explorer");
             SetWindowTheme(search_edit, dark_theme.as_ptr(), std::ptr::null());
+            subclass_search(search_edit);
 
             let undo_btn = create_control(
                 &button_class,
@@ -2575,6 +3243,22 @@ mod gui {
             );
             SendMessageW(status, WM_SETFONT, font_small as Wparam, 1);
 
+            // Pooled origin-aware enum menu popup (hidden until used).
+            let menu = CreateWindowExW(
+                WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+                menu_class_name.as_ptr(),
+                std::ptr::null(),
+                WS_POPUP | WS_CLIPSIBLINGS,
+                0,
+                0,
+                s(248),
+                s(120),
+                hwnd,
+                std::ptr::null_mut(),
+                instance,
+                std::ptr::null_mut(),
+            );
+
             let mut categories = vec!["All".to_string()];
             categories.extend(engine.catalog.categories());
             categories.push("Presets".to_string());
@@ -2636,9 +3320,28 @@ mod gui {
                 status_a: 1.0,
                 scroll_pos: 0.0,
                 scroll_target: 0,
+                toggle_vel: Vec::new(),
+                search_a: 0.0,
+                search_focus: false,
+                mag_id: 0,
+                mag_x: 0.0,
+                mag_y: 0.0,
+                progress_row: None,
+                progress_start: 0,
+                menu,
+                menu_open: false,
+                menu_row: 0,
+                menu_setting: String::new(),
+                menu_options: Vec::new(),
+                menu_current: -1,
+                menu_hover: -1,
+                menu_a: 1.0,
+                menu_from: Rect::default(),
+                menu_to: Rect::default(),
             });
             let app_ptr = &mut *app as *mut App;
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, app_ptr as isize);
+            SetWindowLongPtrW(menu, GWLP_USERDATA, app_ptr as isize);
             // Header/status controls painted once before userdata existed;
             // repaint them now so dark colours apply.
             for ctl in [title_ctl, subtitle_ctl, status, sidebar, search_edit] {

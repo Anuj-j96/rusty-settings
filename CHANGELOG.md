@@ -23,6 +23,19 @@ Fixes from the first real-Windows test of v1.0.0:
   killed when settled — no timer, thread, or repaint at idle, a few
   floats of state per button, no new dependencies. Respects the
   Windows "show animations" setting (snaps instantly when off).
+- **Micro-interactions** (technique adapted from a reel Anuj sent,
+  original GDI implementation, same zero-idle-cost timer): toggle
+  squash — spring overshoot, knob stretches mid-travel, glossy
+  highlight + inner track shadow; sidebar tab-pill stretches while
+  gliding; search pill expands with accent ring on focus; magnetic
+  hover glow follows the cursor inside buttons (content leans 1-2px,
+  controls never move); preset Apply morphs to a progress sweep then
+  "Done"; enum settings open an origin-aware menu growing from the
+  button (checked current option, arrows/Enter/Esc, click-outside
+  closes) instead of click-to-cycle. Skipped: hold-to-confirm (no
+  destructive action — presets keep Preview confirm), skeleton
+  handoff (no loading state), velocity tilt (hurts readability),
+  liquid heart (no favourite button).
 - **Dark title bar** actually applied (DWM attribute 20, fallback 19,
   plus Windows 11 caption/border colours matching the palette).
 - **No clipped descriptions:** row text is painted by the panel with
