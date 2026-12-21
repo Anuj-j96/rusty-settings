@@ -215,6 +215,40 @@ impl<B: Backend> Engine<B> {
         self.apply_planned(planned, description, vec![setting.restart])
     }
 
+    /// Apply a list of (setting id, value) as ONE undoable batch.
+    /// Unknown/gated/link entries are skipped and reported in `skipped`.
+    pub fn apply_actions(
+        &mut self,
+        actions: &[(String, String)],
+        description: &str,
+    ) -> Result<(ApplyOutcome, Vec<String>), String> {
+        let mut planned = Vec::new();
+        let mut restarts = Vec::new();
+        let mut skipped = Vec::new();
+        for (id, value) in actions {
+            let Some(setting) = self.catalog.get(id).cloned() else {
+                skipped.push(format!("{id} (unknown)"));
+                continue;
+            };
+            if setting.kind == SettingKind::Link || !setting.applies_to_build(self.windows_build) {
+                skipped.push(format!("{id} (not applicable)"));
+                continue;
+            }
+            match self.plan_setting(&setting, value, true) {
+                Ok(p) => {
+                    planned.extend(p);
+                    restarts.push(setting.restart);
+                }
+                Err(e) => skipped.push(format!("{id} ({e})")),
+            }
+        }
+        if planned.is_empty() {
+            return Err("nothing applicable to apply".to_string());
+        }
+        let outcome = self.apply_planned(planned, description.to_string(), restarts)?;
+        Ok((outcome, skipped))
+    }
+
     pub fn apply_preset(&mut self, id: &str, force: bool) -> Result<ApplyOutcome, String> {
         let preset = self
             .catalog
@@ -334,12 +368,22 @@ impl<B: Backend> Engine<B> {
     /// Undo the most recent not-yet-undone batch, restoring exact prior
     /// state including ABSENT values (deleted again, not defaulted).
     pub fn undo_last(&mut self) -> Result<ApplyOutcome, String> {
+        let id = self
+            .history
+            .last_undoable()
+            .map(|b| b.id)
+            .ok_or_else(|| "nothing to undo".to_string())?;
+        self.undo_batch(id)
+    }
+
+    /// Undo one specific batch by id (history page / CLI `history undo`).
+    pub fn undo_batch(&mut self, batch_id: u64) -> Result<ApplyOutcome, String> {
         let idx = self
             .history
             .batches
             .iter()
-            .rposition(|b| !b.undone)
-            .ok_or_else(|| "nothing to undo".to_string())?;
+            .position(|b| b.id == batch_id && !b.undone)
+            .ok_or_else(|| format!("batch #{batch_id} not found or already undone"))?;
         let batch = self.history.batches[idx].clone();
         for change in batch.changes.iter().rev() {
             self.write_change(change, &change.before)?;

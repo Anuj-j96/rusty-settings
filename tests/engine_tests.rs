@@ -317,3 +317,25 @@ fn favourites_toggle_and_recent_from_history() {
         );
     }
 }
+
+#[test]
+fn profile_export_import_and_individual_undo() {
+    let mut e = engine("profile", 26100);
+    e.apply_setting("appearance.dark_mode", "on", false)
+        .unwrap();
+    let prof = rusty_settings::profile::export(&e);
+    assert!(prof
+        .settings
+        .iter()
+        .any(|s| s.id == "appearance.dark_mode" && s.value == "on"));
+    let mut e2 = engine("profile2", 26100);
+    let (outcome, _skipped) = rusty_settings::profile::import(&mut e2, &prof).unwrap();
+    let s = e2.catalog.get("appearance.dark_mode").unwrap().clone();
+    assert_eq!(e2.state(&s).unwrap(), State::On);
+    // Individual batch undo.
+    e2.undo_batch(outcome.batch_id).unwrap();
+    assert_ne!(e2.state(&s).unwrap(), State::On);
+    assert!(e2.undo_batch(outcome.batch_id).is_err());
+    assert!(e2.catalog.preset("gaming-mode").is_some());
+    assert!(e2.catalog.preset("privacy-deep").is_some());
+}

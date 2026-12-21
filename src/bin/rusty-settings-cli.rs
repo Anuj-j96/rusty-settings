@@ -8,6 +8,7 @@ use rusty_settings::engine::Engine;
 use rusty_settings::history::default_state_dir;
 use rusty_settings::model::{Setting, SettingKind};
 use rusty_settings::prefs::{recent_ids, Favourites};
+use rusty_settings::profile;
 use rusty_settings::search::search;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -34,7 +35,10 @@ fn usage() -> &'static str {
      \x20 undo                   undo the last change/preset exactly\n\
      \x20 history                show change history\n\
      \x20 fav [toggle <id>]      list or pin/unpin favourite settings\n\
-     \x20 recent                 recently changed settings"
+     \x20 recent                 recently changed settings\n\
+     \x20 history undo <id>      undo one specific batch\n\
+     \x20 profile export <file>  export settings profile JSON\n\
+     \x20 profile import <file>  import profile (one undoable batch)"
 }
 
 fn parse_opts() -> Result<Opts, String> {
@@ -338,6 +342,34 @@ fn run<B: Backend>(mut engine: Engine<B>, opts: &Opts) -> Result<(), String> {
                 if let Some(s) = engine.catalog.get(id) {
                     print_setting(&engine, s);
                 }
+            }
+            Ok(())
+        }
+        ["history", "undo", id] => {
+            let id: u64 = id.parse().map_err(|_| format!("bad batch id {id:?}"))?;
+            let o = engine.undo_batch(id)?;
+            println!(
+                "OK: {} ({} value(s) restored exactly)",
+                o.description, o.changed_values
+            );
+            Ok(())
+        }
+        ["profile", "export", file] => {
+            let prof = profile::export(&engine);
+            let n = prof.settings.len();
+            profile::save(&prof, std::path::Path::new(file))?;
+            println!("Exported {n} setting(s) to {file}");
+            Ok(())
+        }
+        ["profile", "import", file] => {
+            let prof = profile::load(std::path::Path::new(file))?;
+            let (o, skipped) = profile::import(&mut engine, &prof)?;
+            println!(
+                "OK: {} ({} value(s), undo batch #{})",
+                o.description, o.changed_values, o.batch_id
+            );
+            for sk in &skipped {
+                println!("  skipped: {sk}");
             }
             Ok(())
         }

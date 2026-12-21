@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.3.0 — 2026-12-21
+
+- History page: every batch listed with its own Undo (CLI
+  `history undo <id>`), exact absent-value restore as before.
+- Profile export/import JSON (GUI Tools + CLI `profile export/import`),
+  applied as one undoable batch, unknown/gated entries skipped+reported.
+- Presets expanded to 7: Gaming Mode, Focus, Privacy Deep (HKCU part),
+  Clean Desktop added.
+
 ## v1.2.0 — 2026-12-21
 
 - Catalog 45 → 125 entries: new Gaming, Accessibility, Input, Start,

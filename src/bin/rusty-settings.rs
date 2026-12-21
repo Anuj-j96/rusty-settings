@@ -464,6 +464,8 @@ mod gui {
     enum RowKind {
         Setting(String),
         Preset(String),
+        History(u64),
+        Tool(String),
     }
 
     struct Row {
@@ -930,7 +932,75 @@ mod gui {
             let category = self.current_category();
             let query = self.search_text();
             let mut rows = Vec::new();
-            if category == "Presets" {
+            if category == "History" {
+                for b in self.engine.history.batches.iter().rev() {
+                    rows.push(Row {
+                        kind: RowKind::History(b.id),
+                        title: format!("#{} {}", b.id, b.description),
+                        group: "History".to_string(),
+                        group_first: false,
+                        group_last: false,
+                        subtitle: format!(
+                            "{} value(s){}",
+                            b.changes.len(),
+                            if b.undone { " — already undone" } else { "" }
+                        ),
+                        action_label: if b.undone { "Undone" } else { "Undo" }.to_string(),
+                        secondary_label: None,
+                        toggle_on: None,
+                        enabled: !b.undone,
+                        gated: false,
+                        is_enum: false,
+                    });
+                }
+                if rows.is_empty() {
+                    rows.push(Row {
+                        kind: RowKind::Tool("none".to_string()),
+                        title: "No changes yet".to_string(),
+                        group: "History".to_string(),
+                        group_first: false,
+                        group_last: false,
+                        subtitle: "Every change you make appears here with its own Undo."
+                            .to_string(),
+                        action_label: "OK".to_string(),
+                        secondary_label: None,
+                        toggle_on: None,
+                        enabled: false,
+                        gated: false,
+                        is_enum: false,
+                    });
+                }
+            } else if category == "Tools" {
+                for (id, title, sub, label) in [
+                    (
+                        "profile-export",
+                        "Export profile",
+                        "Save all current toggle/enum states to a JSON file.",
+                        "Export",
+                    ),
+                    (
+                        "profile-import",
+                        "Import profile",
+                        "Apply a profile JSON as one undoable batch.",
+                        "Import",
+                    ),
+                ] {
+                    rows.push(Row {
+                        kind: RowKind::Tool(id.to_string()),
+                        title: title.to_string(),
+                        group: "Tools".to_string(),
+                        group_first: false,
+                        group_last: false,
+                        subtitle: sub.to_string(),
+                        action_label: label.to_string(),
+                        secondary_label: None,
+                        toggle_on: None,
+                        enabled: true,
+                        gated: false,
+                        is_enum: false,
+                    });
+                }
+            } else if category == "Presets" {
                 for p in &self.engine.catalog.presets {
                     if !query.is_empty() && !p.title.to_lowercase().contains(&query.to_lowercase())
                     {
@@ -1685,6 +1755,50 @@ mod gui {
                         Err(e) => self.set_status(&format!("Error: {e}")),
                     }
                 }
+                RowKind::History(batch_id) => match self.engine.undo_batch(batch_id) {
+                    Ok(o) => {
+                        self.set_status(&outcome_text(&o));
+                        self.build_rows();
+                    }
+                    Err(e) => self.set_status(&format!("Undo: {e}")),
+                },
+                RowKind::Tool(id) => self.on_tool(&id),
+            }
+        }
+
+        fn on_tool(&mut self, id: &str) {
+            match id {
+                "profile-export" => {
+                    if let Some(path) = file_dialog(self.hwnd, true) {
+                        let prof = rusty_settings::profile::export(&self.engine);
+                        let n = prof.settings.len();
+                        match rusty_settings::profile::save(&prof, &path) {
+                            Ok(()) => self.set_status(&format!(
+                                "Exported {n} setting(s) to {}",
+                                path.display()
+                            )),
+                            Err(e) => self.set_status(&format!("Error: {e}")),
+                        }
+                    }
+                }
+                "profile-import" => {
+                    if let Some(path) = file_dialog(self.hwnd, false) {
+                        match rusty_settings::profile::load(&path).and_then(|prof| {
+                            rusty_settings::profile::import(&mut self.engine, &prof)
+                        }) {
+                            Ok((o, skipped)) => {
+                                self.set_status(&format!(
+                                    "{} ({} skipped)",
+                                    outcome_text(&o),
+                                    skipped.len()
+                                ));
+                                self.refresh_all_rows();
+                            }
+                            Err(e) => self.set_status(&format!("Error: {e}")),
+                        }
+                    }
+                }
+                _ => {}
             }
         }
 
@@ -2939,6 +3053,94 @@ mod gui {
         }
     }
 
+    #[repr(C)]
+    struct OpenFileNameW {
+        struct_size: u32,
+        hwnd_owner: Hwnd,
+        instance: Hinstance,
+        filter: *const u16,
+        custom_filter: *mut u16,
+        max_custom_filter: u32,
+        filter_index: u32,
+        file: *mut u16,
+        max_file: u32,
+        file_title: *mut u16,
+        max_file_title: u32,
+        initial_dir: *const u16,
+        title: *const u16,
+        flags: u32,
+        file_offset: u16,
+        file_extension: u16,
+        def_ext: *const u16,
+        cust_data: isize,
+        hook: *mut c_void,
+        template_name: *const u16,
+        reserved: *mut c_void,
+        reserved_int: u32,
+        flags_ex: u32,
+    }
+    #[link(name = "comdlg32")]
+    extern "system" {
+        fn GetOpenFileNameW(ofn: *mut OpenFileNameW) -> i32;
+        fn GetSaveFileNameW(ofn: *mut OpenFileNameW) -> i32;
+    }
+    fn file_dialog(owner: Hwnd, save: bool) -> Option<std::path::PathBuf> {
+        let filter: Vec<u16> = "JSON profile\0*.json\0All files\0*.*\0\0"
+            .encode_utf16()
+            .collect();
+        let def_ext = win::wide("json");
+        let title = win::wide(if save {
+            "Export Rusty Settings profile"
+        } else {
+            "Import Rusty Settings profile"
+        });
+        let mut buf = vec![0u16; 1024];
+        if save {
+            for (i, c) in "rusty-settings-profile.json".encode_utf16().enumerate() {
+                buf[i] = c;
+            }
+        }
+        let mut ofn = OpenFileNameW {
+            struct_size: std::mem::size_of::<OpenFileNameW>() as u32,
+            hwnd_owner: owner,
+            instance: std::ptr::null_mut(),
+            filter: filter.as_ptr(),
+            custom_filter: std::ptr::null_mut(),
+            max_custom_filter: 0,
+            filter_index: 1,
+            file: buf.as_mut_ptr(),
+            max_file: buf.len() as u32,
+            file_title: std::ptr::null_mut(),
+            max_file_title: 0,
+            initial_dir: std::ptr::null(),
+            title: title.as_ptr(),
+            flags: 0x0000_0800 | 0x0000_0002, // EXPLORER | OVERWRITEPROMPT
+            file_offset: 0,
+            file_extension: 0,
+            def_ext: def_ext.as_ptr(),
+            cust_data: 0,
+            hook: std::ptr::null_mut(),
+            template_name: std::ptr::null(),
+            reserved: std::ptr::null_mut(),
+            reserved_int: 0,
+            flags_ex: 0,
+        };
+        let ok = unsafe {
+            if save {
+                GetSaveFileNameW(&mut ofn)
+            } else {
+                GetOpenFileNameW(&mut ofn)
+            }
+        };
+        if ok == 0 {
+            return None;
+        }
+        let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+        Some(std::path::PathBuf::from(String::from_utf16_lossy(
+            &buf[..len],
+        )))
+    }
+
     fn draw_sidebar_item(app: &App, item: &DrawItemStruct) {
         if item.item_id == u32::MAX {
             return;
@@ -3034,6 +3236,8 @@ mod gui {
                 "System" => rgb(138, 141, 147),
                 "Windows Settings" => rgb(91, 127, 166),
                 "Presets" => rgb(214, 96, 77),
+                "History" => rgb(150, 150, 160),
+                "Tools" => rgb(90, 180, 170),
                 "Favourites" => rgb(232, 184, 58),
                 "Recent" => rgb(120, 170, 200),
                 "Gaming" => rgb(150, 90, 220),
@@ -3250,7 +3454,7 @@ mod gui {
                         &mut sr,
                         DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
                     );
-                    let wf = win::wide("Rusty Settings v1.2.0");
+                    let wf = win::wide("Rusty Settings v1.3.0");
                     let mut fr = Rect {
                         left: app.s(32),
                         top: r.bottom - app.s(80),
@@ -3761,6 +3965,8 @@ mod gui {
             ];
             categories.extend(engine.catalog.categories());
             categories.push("Presets".to_string());
+            categories.push("History".to_string());
+            categories.push("Tools".to_string());
             for cat in &categories {
                 let w = win::wide(cat);
                 SendMessageW(sidebar, LB_ADDSTRING, 0, w.as_ptr() as Lparam);
@@ -3774,6 +3980,8 @@ mod gui {
                     "Favourites" => favourites.ids.len(),
                     "Recent" => recent_ids(&engine.history, 20).len(),
                     "Presets" => engine.catalog.presets.len(),
+                    "History" => engine.history.batches.len(),
+                    "Tools" => 2,
                     _ => engine
                         .catalog
                         .settings
