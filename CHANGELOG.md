@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.2.0 — 2026-12-21
+
+- Catalog 45 → 125 entries: new Gaming, Accessibility, Input, Start,
+  Notifications, Clipboard and Multitasking categories, more
+  Taskbar/Explorer/Personalization/Privacy/System settings, 29
+  ms-settings deep links. Risk labels, build gating, restart notes and
+  search synonyms on every entry; unknown defaults stay UNKNOWN.
+- Favourites: pin any setting (Pin button / `fav toggle <id>`),
+  persisted in `%APPDATA%\RustySettings\favourites.json`, own sidebar
+  section. Recent section from change history.
+- Keyboard navigation: arrow keys move between rows, Space/Enter
+  activates, list scrolls to follow focus.
 ## v1.1.1 — 2026-12-22
 
 Patch from the author's real-Windows v1.1.0 test (good, **1.9 MB RAM

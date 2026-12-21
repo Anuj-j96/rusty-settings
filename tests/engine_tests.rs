@@ -28,14 +28,18 @@ fn engine(name: &str, build: u32) -> Engine<MockBackend> {
 #[test]
 fn catalog_is_valid_and_sized() {
     let catalog = Catalog::embedded().expect("catalog");
-    assert_eq!(catalog.settings.len(), 45);
+    assert!(
+        catalog.settings.len() >= 100,
+        "catalog {}",
+        catalog.settings.len()
+    );
     let links = catalog
         .settings
         .iter()
         .filter(|s| s.kind == SettingKind::Link)
         .count();
-    assert_eq!(links, 11);
-    assert_eq!(catalog.presets.len(), 3);
+    assert!(links >= 25);
+    assert!(catalog.presets.len() >= 3);
     // Unique ids enforced by validate(); spot-check key entries exist.
     for id in [
         "appearance.dark_mode",
@@ -281,4 +285,35 @@ fn only_theme_settings_trigger_broadcast() {
     assert!(!rusty_settings::is_theme_setting("taskbar.align_left"));
     assert!(!rusty_settings::is_theme_setting("privacy.advertising_id"));
     assert!(!rusty_settings::is_theme_setting("explorer.show_hidden"));
+}
+
+#[test]
+fn favourites_toggle_and_recent_from_history() {
+    use rusty_settings::prefs::{recent_ids, Favourites};
+    let mut f = Favourites::default();
+    assert!(f.toggle("appearance.dark_mode"));
+    assert!(f.contains("appearance.dark_mode"));
+    assert!(!f.toggle("appearance.dark_mode"));
+    let mut e = engine("recent", 26100);
+    e.apply_setting("appearance.dark_mode", "on", false)
+        .unwrap();
+    e.apply_setting("desktop.show_icons", "off", false).unwrap();
+    let recent = recent_ids(&e.history, 20);
+    assert_eq!(recent[0], "desktop.show_icons");
+    assert!(recent.contains(&"appearance.dark_mode".to_string()));
+    // New categories exist.
+    for cat in [
+        "Gaming",
+        "Accessibility",
+        "Input",
+        "Start",
+        "Notifications",
+        "Clipboard",
+        "Multitasking",
+    ] {
+        assert!(
+            e.catalog.categories().iter().any(|c| c == cat),
+            "missing {cat}"
+        );
+    }
 }

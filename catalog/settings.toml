@@ -923,3 +923,1513 @@ value = "on"
 [[preset.actions]]
 setting = "explorer.full_path_title"
 value = "on"
+
+[[setting]]
+id="gaming.game_mode"
+title="Game Mode"
+description="Let Windows optimise the PC while a game is running."
+category="Gaming"
+keywords=["fps","game mode","performance"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\GameBar"
+value_name="AllowAutoGameMode"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="gaming.game_bar"
+title="Xbox Game Bar overlay"
+description="Enable Game Bar capture/overlay features."
+category="Gaming"
+keywords=["overlay","xbox","win+g"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR"
+value_name="AppCaptureEnabled"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="gaming.background_recording"
+title="Background game recording"
+description="Record in the background so you can save recent gameplay clips."
+category="Gaming"
+keywords=["record","clip","dvr"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR"
+value_name="HistoricalCaptureEnabled"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="gaming.game_dvr"
+title="Game DVR capture"
+description="Master switch for Game DVR capture."
+category="Gaming"
+keywords=["capture","record"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="System\\GameConfigStore"
+value_name="GameDVR_Enabled"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="gaming.fullscreen_optimizations"
+title="Fullscreen optimizations"
+description="Windows fullscreen optimizations for games (off can help some older titles)."
+category="Gaming"
+keywords=["fullscreen","fso","fps"]
+risk="caution"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="System\\GameConfigStore"
+value_name="GameDVR_FSEBehaviorMode"
+value_kind="dword"
+on_value=0
+off_value=2
+default_when_absent=0
+
+[[setting]]
+id="gaming.mouse_accel_games"
+title="Mouse acceleration in games note"
+description="Windows pointer acceleration (most gamers turn this off for raw aim)."
+category="Gaming"
+keywords=["mouse","aim"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Control Panel\\Mouse"
+value_name="MouseSpeed"
+value_kind="string"
+on_value="1"
+off_value="0"
+default_when_absent="1"
+
+[[setting]]
+id="access.sticky_keys"
+title="Sticky Keys"
+description="Press modifier keys one at a time instead of together."
+category="Accessibility"
+keywords=["sticky","shift","accessibility"]
+risk="caution"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Control Panel\\Accessibility\\StickyKeys"
+value_name="Flags"
+value_kind="string"
+on_value="510"
+off_value="506"
+
+[[setting]]
+id="access.filter_keys"
+title="Filter Keys"
+description="Ignore brief or repeated keystrokes."
+category="Accessibility"
+keywords=["filter","keyboard","repeat"]
+risk="caution"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Control Panel\\Accessibility\\Keyboard Response"
+value_name="Flags"
+value_kind="string"
+on_value="126"
+off_value="122"
+
+[[setting]]
+id="access.toggle_keys"
+title="Toggle Keys tone"
+description="Play a tone when Caps/Num/Scroll Lock changes."
+category="Accessibility"
+keywords=["caps lock","tone","beep"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Control Panel\\Accessibility\\ToggleKeys"
+value_name="Flags"
+value_kind="string"
+on_value="62"
+off_value="58"
+default_when_absent="58"
+
+[[setting]]
+id="access.color_filters"
+title="Color filters"
+description="Apply a system color filter (choose type in Windows Settings)."
+category="Accessibility"
+keywords=["colorblind","filter","greyscale"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\ColorFiltering"
+value_name="Active"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="access.window_animation_min"
+title="Window minimize/maximize animation"
+description="Animate windows when minimizing and maximizing."
+category="Accessibility"
+keywords=["animation","minimize"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Control Panel\\Desktop\\WindowMetrics"
+value_name="MinAnimate"
+value_kind="string"
+on_value="1"
+off_value="0"
+default_when_absent="1"
+
+[[setting]]
+id="access.always_scrollbars"
+title="Always show scrollbars"
+description="Keep scrollbars visible instead of auto-hiding (Windows 11)."
+category="Accessibility"
+keywords=["scrollbar"]
+risk="safe"
+kind="toggle"
+restart="none"
+min_build=22000
+[[setting.targets]]
+key="Control Panel\\Accessibility"
+value_name="DynamicScrollbars"
+value_kind="dword"
+on_value=0
+off_value=1
+
+[[setting]]
+id="access.text_scale"
+title="Text size"
+description="System text scaling for apps that support it."
+category="Accessibility"
+keywords=["text size","font bigger","scale"]
+risk="safe"
+kind="enum"
+restart="sign-out"
+[[setting.options]]
+id="100"
+label="100%"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Accessibility"
+value_name="TextScaleFactor"
+value_kind="dword"
+value=100
+default_when_absent=100
+[[setting.options]]
+id="125"
+label="125%"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Accessibility"
+value_name="TextScaleFactor"
+value_kind="dword"
+value=125
+default_when_absent=100
+[[setting.options]]
+id="150"
+label="150%"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Accessibility"
+value_name="TextScaleFactor"
+value_kind="dword"
+value=150
+default_when_absent=100
+[[setting.options]]
+id="175"
+label="175%"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Accessibility"
+value_name="TextScaleFactor"
+value_kind="dword"
+value=175
+default_when_absent=100
+
+[[setting]]
+id="access.cursor_size"
+title="Cursor size"
+description="Mouse pointer size."
+category="Accessibility"
+keywords=["cursor","pointer size"]
+risk="safe"
+kind="enum"
+restart="sign-out"
+[[setting.options]]
+id="32"
+label="Default"
+[[setting.options.targets]]
+key="Control Panel\\Cursors"
+value_name="CursorBaseSize"
+value_kind="dword"
+value=32
+default_when_absent=32
+[[setting.options]]
+id="48"
+label="Large"
+[[setting.options.targets]]
+key="Control Panel\\Cursors"
+value_name="CursorBaseSize"
+value_kind="dword"
+value=48
+default_when_absent=32
+[[setting.options]]
+id="64"
+label="Extra large"
+[[setting.options.targets]]
+key="Control Panel\\Cursors"
+value_name="CursorBaseSize"
+value_kind="dword"
+value=64
+default_when_absent=32
+
+[[setting]]
+id="access.visual_effects"
+title="Visual effects mode"
+description="Overall visual-effects preset."
+category="Accessibility"
+keywords=["effects","performance","appearance"]
+risk="safe"
+kind="enum"
+restart="sign-out"
+[[setting.options]]
+id="auto"
+label="Let Windows choose"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects"
+value_name="VisualFXSetting"
+value_kind="dword"
+value=0
+default_when_absent=0
+[[setting.options]]
+id="appearance"
+label="Best appearance"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects"
+value_name="VisualFXSetting"
+value_kind="dword"
+value=1
+default_when_absent=0
+[[setting.options]]
+id="performance"
+label="Best performance"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects"
+value_name="VisualFXSetting"
+value_kind="dword"
+value=2
+default_when_absent=0
+
+[[setting]]
+id="input.scroll_lines"
+title="Mouse wheel scroll lines"
+description="Lines scrolled per mouse-wheel notch."
+category="Input"
+keywords=["scroll","wheel"]
+risk="safe"
+kind="enum"
+restart="none"
+[[setting.options]]
+id="1"
+label="1 line"
+[[setting.options.targets]]
+key="Control Panel\\Desktop"
+value_name="WheelScrollLines"
+value_kind="string"
+value="1"
+default_when_absent="3"
+[[setting.options]]
+id="3"
+label="3 lines"
+[[setting.options.targets]]
+key="Control Panel\\Desktop"
+value_name="WheelScrollLines"
+value_kind="string"
+value="3"
+default_when_absent="3"
+[[setting.options]]
+id="5"
+label="5 lines"
+[[setting.options.targets]]
+key="Control Panel\\Desktop"
+value_name="WheelScrollLines"
+value_kind="string"
+value="5"
+default_when_absent="3"
+[[setting.options]]
+id="10"
+label="10 lines"
+[[setting.options.targets]]
+key="Control Panel\\Desktop"
+value_name="WheelScrollLines"
+value_kind="string"
+value="10"
+default_when_absent="3"
+
+[[setting]]
+id="input.double_click"
+title="Double-click speed"
+description="Maximum time between clicks counted as a double-click."
+category="Input"
+keywords=["double click"]
+risk="safe"
+kind="enum"
+restart="none"
+[[setting.options]]
+id="slow"
+label="Slow (700 ms)"
+[[setting.options.targets]]
+key="Control Panel\\Mouse"
+value_name="DoubleClickSpeed"
+value_kind="string"
+value="700"
+default_when_absent="500"
+[[setting.options]]
+id="default"
+label="Default (500 ms)"
+[[setting.options.targets]]
+key="Control Panel\\Mouse"
+value_name="DoubleClickSpeed"
+value_kind="string"
+value="500"
+default_when_absent="500"
+[[setting.options]]
+id="fast"
+label="Fast (300 ms)"
+[[setting.options.targets]]
+key="Control Panel\\Mouse"
+value_name="DoubleClickSpeed"
+value_kind="string"
+value="300"
+default_when_absent="500"
+
+[[setting]]
+id="input.keyboard_delay"
+title="Keyboard repeat delay"
+description="Delay before a held key starts repeating."
+category="Input"
+keywords=["keyboard","delay","repeat"]
+risk="safe"
+kind="enum"
+restart="sign-out"
+[[setting.options]]
+id="short"
+label="Shortest"
+[[setting.options.targets]]
+key="Control Panel\\Keyboard"
+value_name="KeyboardDelay"
+value_kind="string"
+value="0"
+default_when_absent="1"
+[[setting.options]]
+id="default"
+label="Default"
+[[setting.options.targets]]
+key="Control Panel\\Keyboard"
+value_name="KeyboardDelay"
+value_kind="string"
+value="1"
+default_when_absent="1"
+[[setting.options]]
+id="long"
+label="Longest"
+[[setting.options.targets]]
+key="Control Panel\\Keyboard"
+value_name="KeyboardDelay"
+value_kind="string"
+value="3"
+default_when_absent="1"
+
+[[setting]]
+id="input.keyboard_speed"
+title="Keyboard repeat speed"
+description="How fast a held key repeats."
+category="Input"
+keywords=["keyboard","repeat rate"]
+risk="safe"
+kind="enum"
+restart="sign-out"
+[[setting.options]]
+id="slow"
+label="Slow"
+[[setting.options.targets]]
+key="Control Panel\\Keyboard"
+value_name="KeyboardSpeed"
+value_kind="string"
+value="10"
+default_when_absent="31"
+[[setting.options]]
+id="medium"
+label="Medium"
+[[setting.options.targets]]
+key="Control Panel\\Keyboard"
+value_name="KeyboardSpeed"
+value_kind="string"
+value="20"
+default_when_absent="31"
+[[setting.options]]
+id="fast"
+label="Fastest"
+[[setting.options.targets]]
+key="Control Panel\\Keyboard"
+value_name="KeyboardSpeed"
+value_kind="string"
+value="31"
+default_when_absent="31"
+
+[[setting]]
+id="input.touchpad"
+title="Touchpad"
+description="Enable the precision touchpad."
+category="Input"
+keywords=["touchpad","trackpad"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad"
+value_name="Enabled"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="input.touchpad_with_mouse"
+title="Keep touchpad on with mouse"
+description="Leave touchpad enabled when a mouse is connected."
+category="Input"
+keywords=["touchpad","mouse"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad"
+value_name="LeaveOnWithMouse"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="input.touchpad_tap_drag"
+title="Touchpad tap-and-drag"
+description="Double-tap and drag with the touchpad."
+category="Input"
+keywords=["touchpad","drag"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad"
+value_name="TapAndDragEnabled"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="input.touchpad_two_finger_tap"
+title="Two-finger tap right-click"
+description="Two-finger tap acts as right-click."
+category="Input"
+keywords=["touchpad","right click"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad"
+value_name="TwoFingerTapEnabled"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="input.touchpad_scroll"
+title="Touchpad scroll direction"
+description="Direction content moves when scrolling with two fingers."
+category="Input"
+keywords=["touchpad","scroll direction","natural"]
+risk="safe"
+kind="enum"
+restart="none"
+[[setting.options]]
+id="traditional"
+label="Traditional"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad"
+value_name="ScrollDirection"
+value_kind="dword"
+value=0
+[[setting.options]]
+id="natural"
+label="Natural (content follows fingers)"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad"
+value_name="ScrollDirection"
+value_kind="dword"
+value=1
+
+[[setting]]
+id="start.recent_items"
+title="Show recently opened items in Start"
+description="Track recently opened documents for Start/jump lists."
+category="Start"
+keywords=["start","recent","jump lists"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="Start_TrackDocs"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="start.frequent_apps"
+title="Show most-used apps in Start"
+description="Show most-used apps list in Start."
+category="Start"
+keywords=["start","frequent","most used"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="Start_TrackProgs"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="start.recommendations"
+title="Start recommendations"
+description="Tips/recommendations in Start (Windows 11)."
+category="Start"
+keywords=["start","recommended","tips"]
+risk="safe"
+kind="toggle"
+restart="none"
+min_build=22000
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="Start_IrisRecommendations"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="start.search_highlights"
+title="Search highlights"
+description="Daily highlight image/content in the search box."
+category="Start"
+keywords=["search","highlights","bing"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings"
+value_name="IsDynamicSearchBoxEnabled"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="start.account_notifications"
+title="Start account notifications"
+description="Account-related notifications/badges in Start (Windows 11)."
+category="Start"
+keywords=["start","account","badge"]
+risk="safe"
+kind="toggle"
+restart="none"
+min_build=22000
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="Start_AccountNotifications"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="notify.lock_screen_toasts"
+title="Notifications on lock screen"
+description="Show toast notifications above the lock screen."
+category="Notifications"
+keywords=["notifications","lock screen"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings"
+value_name="NOC_GLOBAL_SETTING_ALLOW_TOASTS_ABOVE_LOCK"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="notify.urgent_lock"
+title="Urgent notifications on lock screen"
+description="Allow urgent notifications through Focus on the lock screen."
+category="Notifications"
+keywords=["notifications","urgent","focus"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings"
+value_name="NOC_GLOBAL_SETTING_ALLOW_CRITICAL_TOASTS_ABOVE_LOCK"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="notify.center"
+title="Notification center"
+description="Windows notification center panel."
+category="Notifications"
+keywords=["notification center","action center"]
+risk="safe"
+kind="toggle"
+restart="explorer"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="DisableNotificationCenter"
+value_kind="dword"
+on_value=0
+off_value=1
+
+[[setting]]
+id="notify.tips"
+title="Windows tips and suggestions"
+description="Tips, tricks and suggestions notifications."
+category="Notifications"
+keywords=["tips","suggestions","welcome"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
+value_name="SubscribedContent-338387Enabled"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="notify.lock_screen_tips"
+title="Lock screen tips and fun facts"
+description="Tips/fun facts on the lock screen."
+category="Notifications"
+keywords=["lock screen","tips"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
+value_name="SubscribedContent-338393Enabled"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="clipboard.cloud_sync"
+title="Clipboard cloud sync"
+description="Automatically upload clipboard to sync across devices (privacy: off keeps it local)."
+category="Clipboard"
+keywords=["clipboard","sync","cloud"]
+risk="caution"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Clipboard"
+value_name="CloudClipboardAutomaticUpload"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="clipboard.suggested_actions"
+title="Clipboard suggested actions"
+description="Suggested actions when copying phone numbers/dates (Windows 11)."
+category="Clipboard"
+keywords=["clipboard","paste","suggested"]
+risk="safe"
+kind="toggle"
+restart="none"
+min_build=22000
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="ClipboardSuggestedActions"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="multi.snap_assist"
+title="Snap Assist suggestions"
+description="Show snap layout suggestions when snapping a window."
+category="Multitasking"
+keywords=["snap","window","arrange"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="SnapAssist"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="multi.snap_fill"
+title="Snap fill suggestions"
+description="Suggest windows to fill remaining space after snapping."
+category="Multitasking"
+keywords=["snap","fill"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="SnapFill"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="multi.shake_minimize"
+title="Shake title bar to minimize others"
+description="Aero Shake gesture."
+category="Multitasking"
+keywords=["shake","minimize","aero shake"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="DisallowShaking"
+value_kind="dword"
+on_value=0
+off_value=1
+default_when_absent=0
+
+[[setting]]
+id="multi.classic_alt_tab"
+title="Classic Alt+Tab"
+description="Old-style Alt+Tab switcher without thumbnails."
+category="Multitasking"
+keywords=["alt tab","switcher"]
+risk="caution"
+kind="toggle"
+restart="explorer"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer"
+value_name="AltTabSettings"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="multi.alt_tab_tabs"
+title="Alt+Tab browser tabs"
+description="How many browser tabs appear in Alt+Tab."
+category="Multitasking"
+keywords=["alt tab","edge tabs"]
+risk="safe"
+kind="enum"
+restart="none"
+[[setting.options]]
+id="all"
+label="All tabs"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="MultiTaskingAltTabFilter"
+value_kind="dword"
+value=0
+default_when_absent=0
+[[setting.options]]
+id="five"
+label="5 most recent"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="MultiTaskingAltTabFilter"
+value_kind="dword"
+value=1
+default_when_absent=0
+[[setting.options]]
+id="three"
+label="3 most recent"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="MultiTaskingAltTabFilter"
+value_kind="dword"
+value=2
+default_when_absent=0
+[[setting.options]]
+id="none"
+label="No tabs"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="MultiTaskingAltTabFilter"
+value_kind="dword"
+value=3
+default_when_absent=0
+
+[[setting]]
+id="multi.desktop_taskbar"
+title="Taskbar windows on virtual desktops"
+description="Which open windows the taskbar shows across desktops."
+category="Multitasking"
+keywords=["virtual desktop","taskbar"]
+risk="safe"
+kind="enum"
+restart="none"
+[[setting.options]]
+id="all"
+label="All desktops"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="VirtualDesktopTaskbarFilter"
+value_kind="dword"
+value=0
+default_when_absent=0
+[[setting.options]]
+id="current"
+label="Current desktop only"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="VirtualDesktopTaskbarFilter"
+value_kind="dword"
+value=1
+default_when_absent=0
+
+[[setting]]
+id="taskbar.chat_button"
+title="Chat (Teams) button"
+description="Chat button on the taskbar (Windows 11)."
+category="Taskbar"
+keywords=["chat","teams","taskbar"]
+risk="safe"
+kind="toggle"
+restart="none"
+min_build=22000
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="TaskbarMn"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="taskbar.small_icons"
+title="Small taskbar buttons"
+description="Use small taskbar buttons (Windows 10)."
+category="Taskbar"
+keywords=["taskbar","small icons"]
+risk="safe"
+kind="toggle"
+restart="explorer"
+max_build=21999
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="TaskbarSmallIcons"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="taskbar.all_displays"
+title="Show taskbar on all displays"
+description="Taskbar on every monitor."
+category="Taskbar"
+keywords=["taskbar","multi monitor"]
+risk="safe"
+kind="toggle"
+restart="explorer"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="MMTaskbarEnabled"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="taskbar.multi_display_mode"
+title="Multi-display taskbar buttons"
+description="Where taskbar buttons appear with multiple monitors."
+category="Taskbar"
+keywords=["taskbar","monitor"]
+risk="safe"
+kind="enum"
+restart="explorer"
+[[setting.options]]
+id="all"
+label="All taskbars"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="MMTaskbarMode"
+value_kind="dword"
+value=0
+default_when_absent=0
+[[setting.options]]
+id="main_window"
+label="Main + window taskbar"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="MMTaskbarMode"
+value_kind="dword"
+value=1
+default_when_absent=0
+[[setting.options]]
+id="window"
+label="Window taskbar only"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="MMTaskbarMode"
+value_kind="dword"
+value=2
+default_when_absent=0
+
+[[setting]]
+id="explorer.separate_process"
+title="Folder windows in separate process"
+description="Each folder window gets its own explorer process (more RAM, crash isolation)."
+category="Explorer"
+keywords=["explorer","process","crash"]
+risk="caution"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="SeparateProcess"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="explorer.status_bar"
+title="Explorer status bar"
+description="Status bar at the bottom of folder windows."
+category="Explorer"
+keywords=["explorer","status bar"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="ShowStatusBar"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="explorer.sync_notifications"
+title="Sync provider notifications"
+description="Sync-provider (OneDrive) notifications/ads in Explorer."
+category="Explorer"
+keywords=["onedrive","sync","ads","explorer"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="ShowSyncProviderNotifications"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="explorer.all_folders_nav"
+title="Show all folders in navigation pane"
+description="Show all folders (incl. Recycle Bin) in the nav pane."
+category="Explorer"
+keywords=["explorer","navigation pane"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="NavPaneShowAllFolders"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="explorer.frequent_folders"
+title="Frequent folders in Quick Access"
+description="Show frequently used folders in Quick Access/Home."
+category="Explorer"
+keywords=["quick access","frequent"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="ShowFrequent"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="explorer.drive_letters"
+title="Drive letter position"
+description="Where drive letters appear in Explorer."
+category="Explorer"
+keywords=["drive letter","explorer"]
+risk="safe"
+kind="enum"
+restart="explorer"
+[[setting.options]]
+id="default"
+label="After name (default)"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="ShowDriveLettersFirst"
+value_kind="dword"
+value=0
+default_when_absent=0
+[[setting.options]]
+id="network_first"
+label="Before network drives"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="ShowDriveLettersFirst"
+value_kind="dword"
+value=1
+default_when_absent=0
+[[setting.options]]
+id="hidden"
+label="Hidden"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="ShowDriveLettersFirst"
+value_kind="dword"
+value=2
+default_when_absent=0
+[[setting.options]]
+id="all_first"
+label="Before all drives"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="ShowDriveLettersFirst"
+value_kind="dword"
+value=4
+default_when_absent=0
+
+[[setting]]
+id="appearance.accent_title_bars"
+title="Accent color on title bars"
+description="Show accent color on window title bars/borders."
+category="Personalization"
+keywords=["accent","title bar","color"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\DWM"
+value_name="ColorPrevalence"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="appearance.accent_taskbar"
+title="Accent color on Start/taskbar"
+description="Show accent color on Start, taskbar and action center."
+category="Personalization"
+keywords=["accent","taskbar","start color"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"
+value_name="ColorPrevalence"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="appearance.wallpaper_quality"
+title="Wallpaper JPEG quality"
+description="Quality Windows keeps when setting a JPEG wallpaper."
+category="Personalization"
+keywords=["wallpaper","quality","jpeg"]
+risk="safe"
+kind="enum"
+restart="sign-out"
+[[setting.options]]
+id="100"
+label="100% (best)"
+[[setting.options.targets]]
+key="Control Panel\\Desktop"
+value_name="JPEGImportQuality"
+value_kind="dword"
+value=100
+[[setting.options]]
+id="90"
+label="90%"
+[[setting.options.targets]]
+key="Control Panel\\Desktop"
+value_name="JPEGImportQuality"
+value_kind="dword"
+value=90
+[[setting.options]]
+id="80"
+label="80% (default-ish)"
+[[setting.options.targets]]
+key="Control Panel\\Desktop"
+value_name="JPEGImportQuality"
+value_kind="dword"
+value=80
+
+[[setting]]
+id="privacy.location"
+title="Location access (this user)"
+description="Apps access to device location for this user."
+category="Privacy"
+keywords=["location","gps","privacy"]
+risk="caution"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\DeviceAccess\\Global\\{BFA794E4-F964-4FDB-90F6-51056BFE4B44}"
+value_name="Value"
+value_kind="string"
+on_value="Allow"
+off_value="Deny"
+
+[[setting]]
+id="privacy.camera"
+title="Camera access (this user)"
+description="Apps access to the camera for this user."
+category="Privacy"
+keywords=["camera","webcam","privacy"]
+risk="caution"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\DeviceAccess\\Global\\{E5323777-F976-4F5B-9B55-B94699C46E44}"
+value_name="Value"
+value_kind="string"
+on_value="Allow"
+off_value="Deny"
+
+[[setting]]
+id="privacy.tailored_experiences"
+title="Tailored experiences"
+description="Personalised tips/ads based on diagnostic data."
+category="Privacy"
+keywords=["tailored","diagnostic","ads"]
+risk="caution"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Policies\\Microsoft\\Windows\\CloudContent"
+value_name="DisableTailoredExperiencesWithDiagnosticData"
+value_kind="dword"
+on_value=0
+off_value=1
+
+[[setting]]
+id="privacy.inking_typing"
+title="Inking & typing personalization"
+description="Collect typing data to improve suggestions (off = more private)."
+category="Privacy"
+keywords=["typing","inking","keystroke"]
+risk="caution"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\InputPersonalization"
+value_name="RestrictImplicitTextCollection"
+value_kind="dword"
+on_value=0
+off_value=1
+
+[[setting]]
+id="system.startup_delay"
+title="Startup app delay"
+description="Delay before startup apps launch after sign-in (off = launch immediately)."
+category="System"
+keywords=["startup","delay","boot"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize"
+value_name="StartupDelayInMSec"
+value_kind="dword"
+on_value=10000
+off_value=0
+
+[[setting]]
+id="system.auto_end_tasks"
+title="Auto-end hung apps at shutdown"
+description="Automatically end hung apps during shutdown/logoff."
+category="System"
+keywords=["shutdown","hung","auto end"]
+risk="caution"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Control Panel\\Desktop"
+value_name="AutoEndTasks"
+value_kind="string"
+on_value="1"
+off_value="0"
+default_when_absent="0"
+
+[[setting]]
+id="system.wait_to_kill"
+title="Wait-to-kill app timeout"
+description="How long Windows waits for apps to close at shutdown."
+category="System"
+keywords=["shutdown","timeout"]
+risk="caution"
+kind="enum"
+restart="none"
+[[setting.options]]
+id="2s"
+label="2 seconds"
+[[setting.options.targets]]
+key="Control Panel\\Desktop"
+value_name="WaitToKillAppTimeout"
+value_kind="string"
+value="2000"
+default_when_absent="20000"
+[[setting.options]]
+id="5s"
+label="5 seconds"
+[[setting.options.targets]]
+key="Control Panel\\Desktop"
+value_name="WaitToKillAppTimeout"
+value_kind="string"
+value="5000"
+default_when_absent="20000"
+[[setting.options]]
+id="20s"
+label="20 seconds (default)"
+[[setting.options.targets]]
+key="Control Panel\\Desktop"
+value_name="WaitToKillAppTimeout"
+value_kind="string"
+value="20000"
+default_when_absent="20000"
+
+[[setting]]
+id="link.notifications"
+title="Notifications & actions"
+description="Open Notifications & actions in Windows Settings."
+category="Windows Settings"
+keywords=["notifications","alerts"]
+risk="safe"
+kind="link"
+uri="ms-settings:notifications"
+
+[[setting]]
+id="link.focus"
+title="Focus / Do not disturb"
+description="Open Focus / Do not disturb in Windows Settings."
+category="Windows Settings"
+keywords=["focus","do not disturb","quiet"]
+risk="safe"
+kind="link"
+uri="ms-settings:quietmomentshome"
+
+[[setting]]
+id="link.multitasking"
+title="Multitasking"
+description="Open Multitasking in Windows Settings."
+category="Windows Settings"
+keywords=["snap","multitasking","desktops"]
+risk="safe"
+kind="link"
+uri="ms-settings:multitasking"
+
+[[setting]]
+id="link.clipboard"
+title="Clipboard"
+description="Open Clipboard in Windows Settings."
+category="Windows Settings"
+keywords=["clipboard","history","sync"]
+risk="safe"
+kind="link"
+uri="ms-settings:clipboard"
+
+[[setting]]
+id="link.gaming"
+title="Gaming"
+description="Open Gaming in Windows Settings."
+category="Windows Settings"
+keywords=["gaming","game bar","xbox"]
+risk="safe"
+kind="link"
+uri="ms-settings:gaming-gamebar"
+
+[[setting]]
+id="link.game_mode"
+title="Game Mode"
+description="Open Game Mode in Windows Settings."
+category="Windows Settings"
+keywords=["game mode","fps"]
+risk="safe"
+kind="link"
+uri="ms-settings:gaming-gamemode"
+
+[[setting]]
+id="link.personalization"
+title="Personalization"
+description="Open Personalization in Windows Settings."
+category="Windows Settings"
+keywords=["theme","wallpaper","personalization"]
+risk="safe"
+kind="link"
+uri="ms-settings:personalization"
+
+[[setting]]
+id="link.colors"
+title="Colors"
+description="Open Colors in Windows Settings."
+category="Windows Settings"
+keywords=["accent","color","dark mode"]
+risk="safe"
+kind="link"
+uri="ms-settings:personalization-colors"
+
+[[setting]]
+id="link.lockscreen"
+title="Lock screen"
+description="Open Lock screen in Windows Settings."
+category="Windows Settings"
+keywords=["lock screen","spotlight"]
+risk="safe"
+kind="link"
+uri="ms-settings:lockscreen"
+
+[[setting]]
+id="link.taskbar"
+title="Taskbar"
+description="Open Taskbar in Windows Settings."
+category="Windows Settings"
+keywords=["taskbar","icons"]
+risk="safe"
+kind="link"
+uri="ms-settings:taskbar"
+
+[[setting]]
+id="link.start"
+title="Start menu"
+description="Open Start menu in Windows Settings."
+category="Windows Settings"
+keywords=["start menu","pins"]
+risk="safe"
+kind="link"
+uri="ms-settings:personalization-start"
+
+[[setting]]
+id="link.mouse"
+title="Mouse"
+description="Open Mouse in Windows Settings."
+category="Windows Settings"
+keywords=["mouse","pointer"]
+risk="safe"
+kind="link"
+uri="ms-settings:mousetouchpad"
+
+[[setting]]
+id="link.touchpad"
+title="Touchpad"
+description="Open Touchpad in Windows Settings."
+category="Windows Settings"
+keywords=["touchpad","gestures"]
+risk="safe"
+kind="link"
+uri="ms-settings:devices-touchpad"
+
+[[setting]]
+id="link.typing"
+title="Typing"
+description="Open Typing in Windows Settings."
+category="Windows Settings"
+keywords=["typing","keyboard","autocorrect"]
+risk="safe"
+kind="link"
+uri="ms-settings:typing"
+
+[[setting]]
+id="link.default_apps"
+title="Default apps"
+description="Open Default apps in Windows Settings."
+category="Windows Settings"
+keywords=["default apps","browser","pdf"]
+risk="safe"
+kind="link"
+uri="ms-settings:defaultapps"
+
+[[setting]]
+id="link.startup_apps"
+title="Startup apps"
+description="Open Startup apps in Windows Settings."
+category="Windows Settings"
+keywords=["startup","boot apps"]
+risk="safe"
+kind="link"
+uri="ms-settings:startupapps"
+
+[[setting]]
+id="link.privacy_location"
+title="Privacy: Location"
+description="Open Privacy: Location in Windows Settings."
+category="Windows Settings"
+keywords=["location","privacy"]
+risk="safe"
+kind="link"
+uri="ms-settings:privacy-location"
+
+[[setting]]
+id="link.privacy_camera"
+title="Privacy: Camera"
+description="Open Privacy: Camera in Windows Settings."
+category="Windows Settings"
+keywords=["camera","privacy"]
+risk="safe"
+kind="link"
+uri="ms-settings:privacy-webcam"

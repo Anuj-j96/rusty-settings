@@ -10,6 +10,7 @@ pub mod catalog;
 pub mod engine;
 pub mod history;
 pub mod model;
+pub mod prefs;
 pub mod search;
 
 #[cfg(windows)]

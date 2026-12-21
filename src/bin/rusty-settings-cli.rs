@@ -7,6 +7,7 @@ use rusty_settings::catalog::Catalog;
 use rusty_settings::engine::Engine;
 use rusty_settings::history::default_state_dir;
 use rusty_settings::model::{Setting, SettingKind};
+use rusty_settings::prefs::{recent_ids, Favourites};
 use rusty_settings::search::search;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -31,7 +32,9 @@ fn usage() -> &'static str {
      \x20 preset preview <id>    show what a preset would change\n\
      \x20 preset apply <id>      apply a preset as one undoable batch\n\
      \x20 undo                   undo the last change/preset exactly\n\
-     \x20 history                show change history"
+     \x20 history                show change history\n\
+     \x20 fav [toggle <id>]      list or pin/unpin favourite settings\n\
+     \x20 recent                 recently changed settings"
 }
 
 fn parse_opts() -> Result<Opts, String> {
@@ -298,6 +301,42 @@ fn run<B: Backend>(mut engine: Engine<B>, opts: &Opts) -> Result<(), String> {
                         "    {} HKCU\\{}\\{:?}: {:?} -> {:?}",
                         c.setting_id, c.key, c.value_name, c.before, c.after
                     );
+                }
+            }
+            Ok(())
+        }
+        ["fav"] => {
+            let favs = Favourites::load(&opts.state_dir.join("favourites.json"));
+            if favs.ids.is_empty() {
+                println!("No favourites yet. Pin one: fav toggle <id>");
+            }
+            for id in &favs.ids {
+                match engine.catalog.get(id) {
+                    Some(s) => print_setting(&engine, s),
+                    None => println!("{id} (not in catalog)"),
+                }
+            }
+            Ok(())
+        }
+        ["fav", "toggle", id] => {
+            if engine.catalog.get(id).is_none() {
+                return Err(format!("unknown setting id: {id}"));
+            }
+            let path = opts.state_dir.join("favourites.json");
+            let mut favs = Favourites::load(&path);
+            let pinned = favs.toggle(id);
+            favs.save(&path)?;
+            println!("{} {}", if pinned { "Pinned" } else { "Unpinned" }, id);
+            Ok(())
+        }
+        ["recent"] => {
+            let ids = recent_ids(&engine.history, 20);
+            if ids.is_empty() {
+                println!("Nothing changed yet.");
+            }
+            for id in &ids {
+                if let Some(s) = engine.catalog.get(id) {
+                    print_setting(&engine, s);
                 }
             }
             Ok(())

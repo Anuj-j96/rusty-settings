@@ -46,6 +46,7 @@ mod gui {
     use rusty_settings::engine::Engine;
     use rusty_settings::history::default_state_dir;
     use rusty_settings::model::{SettingKind, State};
+    use rusty_settings::prefs::{recent_ids, Favourites};
     use rusty_settings::search::search;
     use rusty_settings::win;
     use std::ffi::c_void;
@@ -499,6 +500,8 @@ mod gui {
         subtitle_ctl: Hwnd,
         footer_ctl: Hwnd,
         categories: Vec<String>,
+        favourites: Favourites,
+        state_dir: std::path::PathBuf,
         category_counts: Vec<usize>,
         rows: Vec<Row>,
         buttons: Vec<RowButtons>,
@@ -968,8 +971,23 @@ mod gui {
                         cat_rank.iter().position(|c| c == &st.category).unwrap_or(0)
                     });
                 }
+                let fav_ids = self.favourites.ids.clone();
+                let rec_ids = recent_ids(&self.engine.history, 20);
+                if category == "Favourites" || category == "Recent" {
+                    let order = if category == "Favourites" {
+                        &fav_ids
+                    } else {
+                        &rec_ids
+                    };
+                    settings.retain(|st| order.contains(&st.id));
+                    settings.sort_by_key(|st| order.iter().position(|i| i == &st.id).unwrap_or(0));
+                }
                 for s in settings {
-                    if category != "All" && s.category != category {
+                    if category != "All"
+                        && category != "Favourites"
+                        && category != "Recent"
+                        && s.category != category
+                    {
                         continue;
                     }
                     let applies = s.applies_to_build(self.engine.windows_build);
@@ -986,7 +1004,14 @@ mod gui {
                         group_last: false,
                         subtitle,
                         action_label,
-                        secondary_label: None,
+                        secondary_label: Some(
+                            if self.favourites.contains(&s.id) {
+                                "Pinned"
+                            } else {
+                                "Pin"
+                            }
+                            .to_string(),
+                        ),
                         toggle_on,
                         enabled: applies,
                         gated: !applies,
@@ -1539,6 +1564,32 @@ mod gui {
             };
             match row {
                 RowKind::Setting(id) => {
+                    if secondary {
+                        let pinned = self.favourites.toggle(&id);
+                        let path = self.state_dir.join("favourites.json");
+                        match self.favourites.save(&path) {
+                            Ok(()) => self.set_status(if pinned {
+                                "Pinned to Favourites."
+                            } else {
+                                "Removed from Favourites."
+                            }),
+                            Err(e) => self.set_status(&format!("Error: {e}")),
+                        }
+                        if self.current_category() == "Favourites" {
+                            self.build_rows();
+                        } else if let Some(row) = self.rows.get_mut(index) {
+                            row.secondary_label =
+                                Some(if pinned { "Pinned" } else { "Pin" }.to_string());
+                            if let Some(b) = self.buttons.get(index) {
+                                unsafe {
+                                    let w = win::wide(if pinned { "Pinned" } else { "Pin" });
+                                    SetWindowTextW(b.secondary, w.as_ptr());
+                                    InvalidateRect(b.secondary, std::ptr::null(), 0);
+                                }
+                            }
+                        }
+                        return;
+                    }
                     let Some(setting) = self.engine.catalog.get(&id).cloned() else {
                         return;
                     };
@@ -2056,6 +2107,34 @@ mod gui {
                         app.mag_id = 0;
                     }
                     app.ensure_timer();
+                }
+            }
+        }
+        if msg == WM_KEYDOWN && (w == VK_DOWN || w == VK_UP) {
+            // Keyboard-first list navigation: arrows move between row
+            // action buttons (Space/Enter activate natively).
+            let id = GetDlgCtrlID(hwnd) as usize;
+            if id >= ID_ACTION_BASE && id < ID_SECONDARY_BASE {
+                let parent = GetParent(hwnd);
+                if let Some(app) = app_from(GetParent(parent)) {
+                    let cur = id - ID_ACTION_BASE;
+                    let next = if w == VK_DOWN {
+                        (cur + 1).min(app.rows.len().saturating_sub(1))
+                    } else {
+                        cur.saturating_sub(1)
+                    };
+                    if let Some(b) = app.buttons.get(next) {
+                        SetFocus(b.action);
+                        let top = app.row_tops.get(next).copied().unwrap_or(0);
+                        let (_, ph) = app.panel_size();
+                        if top - app.scroll_target < 0 {
+                            app.scroll_target = (top - app.s(48)).max(0);
+                        } else if top - app.scroll_target > ph - app.row_h() {
+                            app.scroll_target = top - ph + app.row_h() + app.s(16);
+                        }
+                        app.ensure_timer();
+                    }
+                    return 0;
                 }
             }
         }
@@ -2955,6 +3034,15 @@ mod gui {
                 "System" => rgb(138, 141, 147),
                 "Windows Settings" => rgb(91, 127, 166),
                 "Presets" => rgb(214, 96, 77),
+                "Favourites" => rgb(232, 184, 58),
+                "Recent" => rgb(120, 170, 200),
+                "Gaming" => rgb(150, 90, 220),
+                "Accessibility" => rgb(70, 160, 190),
+                "Input" => rgb(200, 140, 90),
+                "Start" => rgb(90, 160, 220),
+                "Notifications" => rgb(220, 110, 90),
+                "Clipboard" => rgb(110, 190, 160),
+                "Multitasking" => rgb(160, 130, 220),
                 _ => col_btn(),
             };
             let tile_col = lerp_color(tile_col, rgb(255, 255, 255), sel_a * 0.22);
@@ -3162,7 +3250,7 @@ mod gui {
                         &mut sr,
                         DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
                     );
-                    let wf = win::wide("Rusty Settings v1.1.1");
+                    let wf = win::wide("Rusty Settings v1.2.0");
                     let mut fr = Rect {
                         left: app.s(32),
                         top: r.bottom - app.s(80),
@@ -3664,7 +3752,13 @@ mod gui {
                 std::ptr::null_mut(),
             );
 
-            let mut categories = vec!["All".to_string()];
+            let state_dir = default_state_dir();
+            let favourites = Favourites::load(&state_dir.join("favourites.json"));
+            let mut categories = vec![
+                "All".to_string(),
+                "Favourites".to_string(),
+                "Recent".to_string(),
+            ];
             categories.extend(engine.catalog.categories());
             categories.push("Presets".to_string());
             for cat in &categories {
@@ -3677,6 +3771,8 @@ mod gui {
                 .iter()
                 .map(|c| match c.as_str() {
                     "All" => engine.catalog.settings.len(),
+                    "Favourites" => favourites.ids.len(),
+                    "Recent" => recent_ids(&engine.history, 20).len(),
                     "Presets" => engine.catalog.presets.len(),
                     _ => engine
                         .catalog
@@ -3699,6 +3795,8 @@ mod gui {
                 subtitle_ctl,
                 footer_ctl,
                 categories,
+                favourites,
+                state_dir,
                 category_counts,
                 rows: Vec::new(),
                 buttons: Vec::new(),
