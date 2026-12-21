@@ -5,6 +5,7 @@
 //! snapshot/undo on every change, plus ms-settings: deep links to the
 //! native Settings pages. See ARCHITECTURE.md.
 
+pub mod app_settings;
 pub mod backend;
 pub mod catalog;
 pub mod engine;

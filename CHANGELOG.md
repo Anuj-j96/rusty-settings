@@ -1,5 +1,22 @@
 # Changelog
 
+## v2.0.0 — 2026-12-21 (GPUI restart)
+
+- **New GPUI shell** (gpui 0.3 + gpui_platform, default-features off;
+  gpui-component evaluated and rejected for size) in the RustyFiles
+  settings style (MIT, see ACKNOWLEDGMENTS.md): sidebar pages, grouped
+  card sections, title+description+On/Off-switch rows, tab + breadcrumb
+  chrome, Home quick-setup grid + quick-access cards.
+- Light / Dark / System theme (System follows Windows), app settings
+  persisted as TOML in `%APPDATA%\RustySettings\settings.toml`.
+- Same engine/catalog as v1.3 (125 entries): search, favourites, recent,
+  presets, history with per-batch undo, deep links — all wired for real.
+- Low idle by design: no timers/polling/animation loops, render on
+  state change only. RAM/exe will be larger than the GDI shell — see
+  FULL-PLAN.md for honest targets. **Unverified on real Windows yet.**
+- The completed GDI line (to v10) is preserved on branch `gdi-v10-line`;
+  its features return version by version (admin helper in v2.1).
+
 ## v1.3.0 — 2026-12-21
 
 - History page: every batch listed with its own Undo (CLI

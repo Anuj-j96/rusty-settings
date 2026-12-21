@@ -1,0 +1,100 @@
+//! Rusty's own settings, persisted as TOML (RustyFiles pattern):
+//! %APPDATA%\RustySettings\settings.toml — theme, accent, animations,
+//! start page, window size. Written only on change; never polled.
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeMode {
+    Light,
+    Dark,
+    #[default]
+    System,
+}
+impl ThemeMode {
+    pub fn label(self) -> &'static str {
+        match self {
+            ThemeMode::Light => "Light",
+            ThemeMode::Dark => "Dark",
+            ThemeMode::System => "System",
+        }
+    }
+    pub fn next(self) -> Self {
+        match self {
+            ThemeMode::System => ThemeMode::Dark,
+            ThemeMode::Dark => ThemeMode::Light,
+            ThemeMode::Light => ThemeMode::System,
+        }
+    }
+    /// Resolve System against Windows' AppsUseLightTheme (dark if unknown).
+    pub fn is_dark(self, system_light: Option<bool>) -> bool {
+        match self {
+            ThemeMode::Dark => true,
+            ThemeMode::Light => false,
+            ThemeMode::System => !system_light.unwrap_or(false),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AppSettings {
+    pub theme: ThemeMode,
+    pub accent: String,
+    pub animations: bool,
+    pub start_page: String,
+    pub window_width: f32,
+    pub window_height: f32,
+}
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            theme: ThemeMode::System,
+            accent: "#E8683A".into(),
+            animations: true,
+            start_page: "Home".into(),
+            window_width: 1180.0,
+            window_height: 760.0,
+        }
+    }
+}
+impl AppSettings {
+    pub fn load(path: &Path) -> Self {
+        std::fs::read_to_string(path)
+            .ok()
+            .and_then(|t| toml::from_str(&t).ok())
+            .unwrap_or_default()
+    }
+    pub fn save(&self, path: &Path) -> Result<(), String> {
+        if let Some(p) = path.parent() {
+            std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
+        }
+        let text = toml::to_string_pretty(self).map_err(|e| e.to_string())?;
+        let tmp = path.with_extension("toml.tmp");
+        std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
+        std::fs::rename(&tmp, path).map_err(|e| e.to_string())
+    }
+    pub fn accent_rgb(&self) -> u32 {
+        u32::from_str_radix(self.accent.trim_start_matches('#'), 16).unwrap_or(0xE8683A)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn toml_round_trip_and_theme_resolution() {
+        let s = AppSettings {
+            theme: ThemeMode::Light,
+            ..Default::default()
+        };
+        let text = toml::to_string_pretty(&s).unwrap();
+        let back: AppSettings = toml::from_str(&text).unwrap();
+        assert_eq!(back.theme, ThemeMode::Light);
+        assert_eq!(back.accent_rgb(), 0xE8683A);
+        assert!(ThemeMode::System.is_dark(Some(false)));
+        assert!(!ThemeMode::System.is_dark(Some(true)));
+        assert!(ThemeMode::Dark.is_dark(Some(true)));
+    }
+}
