@@ -20,7 +20,7 @@
 //! skeleton handoff (catalog loads instantly, no loading state),
 //! velocity tilt (gimmick, hurts list readability), liquid heart
 //! (no favourite/like button in v1.1).
-//! Memory/CPU honesty: ONE 16 ms timer exists only while an
+//! Memory/CPU honesty: ONE 8 ms timer (1 ms resolution + QPC + DwmFlush vsync pacing) exists only while an
 //! animation is in flight and is killed the moment everything settles,
 //! so idle cost is exactly zero (no timer, no thread, no repaint).
 //! Animation state is a few f32s per pooled button; no per-row bitmaps.
@@ -404,10 +404,35 @@ mod gui {
     extern "system" {
         fn GetModuleHandleW(name: *const u16) -> Hinstance;
         fn GetTickCount64() -> u64;
+        fn QueryPerformanceCounter(count: *mut i64) -> i32;
+        fn QueryPerformanceFrequency(freq: *mut i64) -> i32;
+    }
+    #[link(name = "winmm")]
+    extern "system" {
+        fn timeBeginPeriod(period: u32) -> u32;
+        fn timeEndPeriod(period: u32) -> u32;
     }
 
     fn now_ms() -> u64 {
         unsafe { GetTickCount64() }
+    }
+    /// High-resolution clock (ms, fractional). GetTickCount64 and the
+    /// default WM_TIMER both quantize to ~15.6 ms on Windows, which made
+    /// v1.1.0 animation step/jitter instead of gliding; QPC does not.
+    fn now_ms_f() -> f64 {
+        use std::sync::atomic::{AtomicI64, Ordering};
+        static FREQ: AtomicI64 = AtomicI64::new(0);
+        let mut freq = FREQ.load(Ordering::Relaxed);
+        if freq == 0 {
+            unsafe { QueryPerformanceFrequency(&mut freq) };
+            if freq == 0 {
+                freq = 1000;
+            }
+            FREQ.store(freq, Ordering::Relaxed);
+        }
+        let mut c: i64 = 0;
+        unsafe { QueryPerformanceCounter(&mut c) };
+        c as f64 * 1000.0 / freq as f64
     }
     /// Respect the Windows "show animations" setting; default on.
     fn animations_enabled() -> bool {
@@ -426,6 +451,7 @@ mod gui {
     #[link(name = "dwmapi")]
     extern "system" {
         fn DwmSetWindowAttribute(hwnd: Hwnd, attr: u32, value: *const c_void, size: u32) -> i32;
+        fn DwmFlush() -> i32;
     }
 
     #[link(name = "uxtheme")]
@@ -493,7 +519,7 @@ mod gui {
         // --- animation state: a few f32s, one shared timer, idle = off ---
         animations: bool,
         timer_on: bool,
-        last_tick: u64,
+        last_tick: f64,
         toggle_pos: Vec<f32>, // per pooled button, 0=off 1=on (eased in draw)
         hover_pos: Vec<f32>,  // per pooled button hover fade 0..1
         undo_hover: f32,
@@ -542,8 +568,20 @@ mod gui {
         fn set_status(&mut self, text: &str) {
             self.status_text = text.to_string();
             self.status_a = if self.animations { 0.0 } else { 1.0 };
-            unsafe { InvalidateRect(self.hwnd, std::ptr::null(), 0) };
+            self.invalidate_status();
             self.ensure_timer();
+        }
+
+        fn invalidate_status(&self) {
+            let mut cr = Rect::default();
+            unsafe { GetClientRect(self.hwnd, &mut cr) };
+            let r = Rect {
+                left: 0,
+                top: cr.bottom - self.s(48),
+                right: cr.right,
+                bottom: cr.bottom,
+            };
+            unsafe { InvalidateRect(self.hwnd, &r, 0) };
         }
 
         /// Intro progress for row i: staggered fade/slide, capped stagger.
@@ -633,8 +671,14 @@ mod gui {
                 return;
             }
             if self.animating() && !self.timer_on {
-                self.last_tick = now_ms();
-                unsafe { SetTimer(self.hwnd, ANIM_TIMER_ID, 16, std::ptr::null_mut()) };
+                self.last_tick = now_ms_f();
+                // Raise timer resolution to 1 ms ONLY while animating
+                // (restored on settle) so frames pace evenly; 8 ms tick
+                // + QPC dt + DwmFlush = vsync-aligned, jitter-free.
+                unsafe {
+                    timeBeginPeriod(1);
+                    SetTimer(self.hwnd, ANIM_TIMER_ID, 8, std::ptr::null_mut());
+                }
                 self.timer_on = true;
             }
         }
@@ -664,8 +708,8 @@ mod gui {
         /// One animation frame. Repaints only what moved; kills the timer
         /// when settled so idle CPU/memory cost is zero.
         fn on_anim_tick(&mut self) {
-            let now = now_ms();
-            let dt = (now.saturating_sub(self.last_tick) as f32).clamp(1.0, 50.0);
+            let now = now_ms_f();
+            let dt = ((now - self.last_tick) as f32).clamp(0.1, 50.0);
             self.last_tick = now;
             let mut panel_dirty = false;
             let mut sidebar_dirty = false;
@@ -676,10 +720,16 @@ mod gui {
                     // Spring (toggle squash): slight overshoot + settle.
                     let d = t - self.toggle_pos[i];
                     if d.abs() > 0.003 || self.toggle_vel[i].abs() > 0.02 {
-                        let dt_s = dt / 1000.0;
-                        let accel = 340.0 * d - 27.0 * self.toggle_vel[i];
-                        self.toggle_vel[i] += accel * dt_s;
-                        self.toggle_pos[i] += self.toggle_vel[i] * dt_s;
+                        // Fixed 240 Hz substeps: spring stays stable and
+                        // identical regardless of frame jitter.
+                        let steps = ((dt / 4.17).ceil() as i32).clamp(1, 12);
+                        let dt_s = dt / 1000.0 / steps as f32;
+                        for _ in 0..steps {
+                            let dd = t - self.toggle_pos[i];
+                            let accel = 380.0 * dd - 30.0 * self.toggle_vel[i];
+                            self.toggle_vel[i] += accel * dt_s;
+                            self.toggle_pos[i] += self.toggle_vel[i] * dt_s;
+                        }
                         if (t - self.toggle_pos[i]).abs() <= 0.003
                             && self.toggle_vel[i].abs() <= 0.05
                         {
@@ -734,7 +784,7 @@ mod gui {
                 if self.status_a >= 0.99 {
                     self.status_a = 1.0;
                 }
-                unsafe { InvalidateRect(self.hwnd, std::ptr::null(), 0) };
+                self.invalidate_status();
             }
             if !self.intro_done() {
                 panel_dirty = true;
@@ -778,7 +828,13 @@ mod gui {
                     self.search_a = search_t;
                 }
                 self.layout_search();
-                unsafe { InvalidateRect(self.hwnd, std::ptr::null(), 0) };
+                let mut cr = Rect::default();
+                unsafe { GetClientRect(self.hwnd, &mut cr) };
+                let mut pill = self.search_pill(cr.right - cr.left);
+                pill.left -= self.s(120); // cover the expansion sweep
+                pill.top -= self.s(4);
+                pill.bottom += self.s(4);
+                unsafe { InvalidateRect(self.hwnd, &pill, 0) };
             }
             // Preset button-to-progress: ~450ms sweep, then Done, then back.
             if let Some(row) = self.progress_row {
@@ -805,8 +861,15 @@ mod gui {
                 unsafe { InvalidateRect(self.panel, std::ptr::null(), 0) };
             }
             if !self.animating() && self.timer_on {
-                unsafe { KillTimer(self.hwnd, ANIM_TIMER_ID) };
+                unsafe {
+                    KillTimer(self.hwnd, ANIM_TIMER_ID);
+                    timeEndPeriod(1); // back to default: idle cost zero
+                }
                 self.timer_on = false;
+            } else if self.timer_on {
+                // Pace to the compositor's vsync so painted frames are
+                // presented evenly instead of tearing mid-refresh.
+                unsafe { DwmFlush() };
             }
         }
 
@@ -3099,7 +3162,7 @@ mod gui {
                         &mut sr,
                         DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
                     );
-                    let wf = win::wide("Rusty Settings v1.1.0");
+                    let wf = win::wide("Rusty Settings v1.1.1");
                     let mut fr = Rect {
                         left: app.s(32),
                         top: r.bottom - app.s(80),
@@ -3131,6 +3194,57 @@ mod gui {
                         &mut str_,
                         DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX,
                     );
+                    // RustyFiles-style breadcrumb pill: Home > Category
+                    {
+                        let cat = app.current_category();
+                        let label = format!("Home  \u{203a}  {cat}");
+                        let wl = win::wide(&label);
+                        let bw = app.s(120) + (label.len() as i32) * app.s(7);
+                        let bp = Rect {
+                            left: r.right - app.s(24) - bw,
+                            top: app.s(70),
+                            right: r.right - app.s(24),
+                            bottom: app.s(96),
+                        };
+                        let bb = CreateSolidBrush(col_search());
+                        let bpen = CreatePen(0, 1, col_hairline());
+                        let ob2 = SelectObject(hdc, bb);
+                        let op2 = SelectObject(hdc, bpen);
+                        RoundRect(
+                            hdc,
+                            bp.left,
+                            bp.top,
+                            bp.right,
+                            bp.bottom,
+                            app.s(26),
+                            app.s(26),
+                        );
+                        SelectObject(hdc, ob2);
+                        SelectObject(hdc, op2);
+                        DeleteObject(bb);
+                        DeleteObject(bpen);
+                        SelectObject(hdc, app.font_small);
+                        SetTextColor(hdc, col_muted());
+                        let mut bt = bp;
+                        DrawTextW(
+                            hdc,
+                            wl.as_ptr(),
+                            -1,
+                            &mut bt,
+                            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
+                        );
+                    }
+                    // Thin glassy window border (RustyFiles chrome)
+                    {
+                        let pen = CreatePen(0, 1, col_hairline());
+                        let op3 = SelectObject(hdc, pen);
+                        let nb = GetStockObject(5); // NULL_BRUSH
+                        let ob3 = SelectObject(hdc, nb);
+                        RoundRect(hdc, 0, 0, r.right - 1, r.bottom - 1, app.s(12), app.s(12));
+                        SelectObject(hdc, ob3);
+                        SelectObject(hdc, op3);
+                        DeleteObject(pen);
+                    }
                     // Logo mark: Anuj's gear+toggle, drawn in GDI
                     draw_gear(
                         hdc,
@@ -3606,7 +3720,7 @@ mod gui {
                 row_tops: Vec::new(),
                 animations: animations_enabled(),
                 timer_on: false,
-                last_tick: 0,
+                last_tick: 0.0,
                 toggle_pos: Vec::new(),
                 hover_pos: Vec::new(),
                 undo_hover: 0.0,

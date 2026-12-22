@@ -1,6 +1,6 @@
 [package]
 name = "rusty-settings"
-version = "1.1.0"
+version = "1.1.1"
 edition = "2021"
 description = "Rusty Settings: lightweight native Rust Windows settings hub — declarative HKCU catalog, snapshot/undo, ms-settings deep links"
 license = "MIT"

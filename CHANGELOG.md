@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.1.1 — 2026-12-22
+
+Patch from the author's real-Windows v1.1.0 test (good, **1.9 MB RAM
+idle**, but animation not smooth):
+
+- **Animation smoothness root cause fixed.** `WM_TIMER` (16 ms) and
+  `GetTickCount64` both quantize to ~15.6 ms on Windows, so frames
+  stepped/jittered. Now: QueryPerformanceCounter fractional dt, 1 ms
+  timer resolution (`timeBeginPeriod`) only while animating, 8 ms tick,
+  `DwmFlush` vsync pacing, 240 Hz fixed-substep toggle spring, and
+  dirty-rect-only repaints for status/search. Timer and raised
+  resolution both die on settle — idle CPU/RAM cost unchanged (~2 MB).
+- **RustyFiles-style chrome (cheap GDI):** breadcrumb pill
+  (Home › Category), thin glassy window border. Grouped list, logo
+  and palette unchanged. No new dependencies.
+
 ## v1.1.0 — 2026-12-20
 
 Fixes from the first real-Windows test of v1.0.0:
