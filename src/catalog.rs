@@ -77,11 +77,14 @@ impl Catalog {
                     }
                 }
                 SettingKind::Toggle => {
-                    if s.targets.is_empty() {
+                    if s.targets.is_empty() && s.action.is_none() {
                         return Err(format!("toggle {}: no targets", s.id));
                     }
+                    if s.action.is_some() && !s.admin {
+                        return Err(format!("toggle {}: action entries must be admin", s.id));
+                    }
                     for t in &s.targets {
-                        check_hkcu(&s.id, &t.key)?;
+                        check_key(s, &t.key)?;
                         if t.on_delete == t.on_value.is_some() {
                             return Err(format!(
                                 "toggle {}: target {} needs exactly one of on_value/on_delete",
@@ -120,7 +123,7 @@ impl Catalog {
                             return Err(format!("enum {} option {}: no targets", s.id, o.id));
                         }
                         for t in &o.targets {
-                            check_hkcu(&s.id, &t.key)?;
+                            check_key(s, &t.key)?;
                             if !t.value_kind.matches(&t.value) {
                                 return Err(format!(
                                     "enum {} option {}: value kind mismatch",
@@ -171,19 +174,30 @@ impl Catalog {
     }
 }
 
-fn check_hkcu(setting_id: &str, key: &str) -> Result<(), String> {
-    // v1 safety rule: catalog keys are HKCU-relative only. No HKLM/HKCR roots,
-    // no leading hive names, no absolute paths.
+fn check_key(s: &Setting, key: &str) -> Result<(), String> {
+    // Safety rule: HKCU-relative keys are live. HKLM keys are allowed
+    // only on admin=true entries (badged + disabled until the elevated
+    // helper). No other hives, no absolute paths.
     let upper = key.to_uppercase();
+    if upper.starts_with("HKLM\\") {
+        if s.admin {
+            return Ok(());
+        }
+        return Err(format!(
+            "setting {}: HKLM key requires admin=true, got {key}",
+            s.id
+        ));
+    }
     for bad in ["HKEY_", "HKLM", "HKCR", "HKU", "HKCC"] {
         if upper.starts_with(bad) {
             return Err(format!(
-                "setting {setting_id}: key must be HKCU-relative, got {key}"
+                "setting {}: key must be HKCU-relative, got {key}",
+                s.id
             ));
         }
     }
     if key.trim().is_empty() || key.starts_with('\\') {
-        return Err(format!("setting {setting_id}: bad key {key:?}"));
+        return Err(format!("setting {}: bad key {key:?}", s.id));
     }
     Ok(())
 }

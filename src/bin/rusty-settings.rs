@@ -186,7 +186,7 @@ impl RustyApp {
                                 app.settings.admin_features = !app.settings.admin_features;
                                 app.save_settings();
                                 app.status = if app.settings.admin_features {
-                                    "Admin features on (preference saved; elevation helper arrives in v2.1).".into()
+                                    "Admin features on (preference saved; elevation helper arrives in v3.1).".into()
                                 } else {
                                     "Admin features off.".into()
                                 };
@@ -221,6 +221,13 @@ impl RustyApp {
         let Some(s) = self.engine.catalog.get(id).cloned() else {
             return;
         };
+        if s.admin {
+            self.status = format!(
+                "{} is ADMIN — elevated helper arrives in v3.1, not applied.",
+                s.title
+            );
+            return;
+        }
         if !s.applies_to_build(self.engine.windows_build) {
             self.status = format!("{} needs a newer Windows build", s.title);
             return;
@@ -244,6 +251,13 @@ impl RustyApp {
         let Some(s) = self.engine.catalog.get(id).cloned() else {
             return;
         };
+        if s.admin {
+            self.status = format!(
+                "{} is ADMIN — elevated helper arrives in v3.1, not applied.",
+                s.title
+            );
+            return;
+        }
         if s.options.is_empty() {
             return;
         }
@@ -306,7 +320,7 @@ impl RustyApp {
     }
     fn row(&self, s: &Setting, cx: &mut Context<Self>) -> AnyElement {
         let p = self.pal();
-        let gated = !s.applies_to_build(self.engine.windows_build);
+        let gated = s.admin || !s.applies_to_build(self.engine.windows_build);
         let state = self.engine.state(s).unwrap_or(State::Unknown);
         let id = s.id.clone();
         let id2 = s.id.clone();
@@ -412,7 +426,18 @@ impl RustyApp {
                                     .truncate()
                                     .child(s.title.clone()),
                             )
-                            .when(gated, |d| {
+                            .when(s.admin, |d| {
+                                d.child(
+                                    div()
+                                        .text_xs()
+                                        .px_2()
+                                        .rounded_full()
+                                        .bg(rgb(lerp_rgb(p.off, p.accent, 0.35)))
+                                        .text_color(rgb(p.text))
+                                        .child("ADMIN"),
+                                )
+                            })
+                            .when(!s.admin && gated, |d| {
                                 d.child(
                                     div()
                                         .text_xs()
@@ -937,7 +962,7 @@ impl Render for RustyApp {
                 (
                     "admin",
                     "Features that need administrator rights",
-                    "Preference saved now; elevation helper arrives in v2.1.",
+                    "Preference saved now; elevation helper arrives in v3.1.",
                     self.settings.admin_features,
                 ),
                 (

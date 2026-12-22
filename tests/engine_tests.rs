@@ -28,18 +28,19 @@ fn engine(name: &str, build: u32) -> Engine<MockBackend> {
 #[test]
 fn catalog_is_valid_and_sized() {
     let catalog = Catalog::embedded().expect("catalog");
-    assert!(
-        catalog.settings.len() >= 100,
-        "catalog {}",
-        catalog.settings.len()
-    );
+    assert_eq!(catalog.settings.len(), 263, "full v3 catalog");
     let links = catalog
         .settings
         .iter()
         .filter(|s| s.kind == SettingKind::Link)
         .count();
-    assert!(links >= 25);
-    assert!(catalog.presets.len() >= 3);
+    assert_eq!(links, 60);
+    assert_eq!(catalog.presets.len(), 8);
+    assert_eq!(
+        catalog.settings.iter().filter(|s| s.admin).count(),
+        62,
+        "ADMIN entries badged until helper"
+    );
     // Unique ids enforced by validate(); spot-check key entries exist.
     for id in [
         "appearance.dark_mode",
@@ -338,4 +339,26 @@ fn profile_export_import_and_individual_undo() {
     assert!(e2.undo_batch(outcome.batch_id).is_err());
     assert!(e2.catalog.preset("gaming-mode").is_some());
     assert!(e2.catalog.preset("privacy-deep").is_some());
+}
+
+#[test]
+fn admin_settings_are_blocked_not_silent() {
+    let mut e = engine("admin", 26100);
+    let err = match e.apply_setting("admin.telemetry_level", "basic", false) {
+        Ok(_) => panic!("admin apply must be blocked"),
+        Err(e) => e,
+    };
+    assert!(err.contains("ADMIN"), "{err}");
+    // Preset with admin actions still applies the HKCU part.
+    let (outcome, skipped) = e
+        .apply_actions(
+            &[
+                ("privacy.advertising_id".into(), "off".into()),
+                ("admin.cortana".into(), "off".into()),
+            ],
+            "mixed",
+        )
+        .unwrap();
+    assert!(outcome.changed_values >= 1);
+    assert!(skipped.iter().any(|s| s.contains("ADMIN")));
 }

@@ -1,6 +1,8 @@
 # Rusty Settings — declarative catalog.
-# Every entry is data, not code. v1 rules: HKCU only, no admin, no HKLM,
-# no debloat, no service/telemetry disabling. `default_when_absent` is what
+# Every entry is data, not code. v3: full catalog ported from the GDI
+# line. HKCU entries are live; admin=true entries (HKLM policy, service,
+# scheduled-task and Appx actions) are badged ADMIN and disabled until
+# the elevated helper lands — they never write silently. `default_when_absent` is what
 # Windows effectively uses when the value does not exist; omit it when that
 # is not confidently known (state then shows as "unknown" until set).
 # restart: none | explorer | sign-out  (reported to the user, never forced)
@@ -2537,3 +2539,2185 @@ value="off"
 [[preset.actions]]
 setting="appearance.transparency"
 value="on"
+
+[[setting]]
+id="admin.telemetry_level"
+title="Diagnostic data level (policy)"
+description="Windows diagnostic-data policy level. Security is Enterprise/Education only; Basic is the consumer minimum."
+category="Admin"
+keywords=["telemetry","diagnostic","privacy"]
+risk="advanced"
+kind="enum"
+restart="none"
+admin=true
+[[setting.options]]
+id="security"
+label="Security (minimum)"
+[[setting.options.targets]]
+key="HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection"
+value_name="AllowTelemetry"
+value_kind="dword"
+value=0
+[[setting.options]]
+id="basic"
+label="Basic"
+[[setting.options.targets]]
+key="HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection"
+value_name="AllowTelemetry"
+value_kind="dword"
+value=1
+[[setting.options]]
+id="enhanced"
+label="Enhanced"
+[[setting.options.targets]]
+key="HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection"
+value_name="AllowTelemetry"
+value_kind="dword"
+value=2
+[[setting.options]]
+id="full"
+label="Full"
+[[setting.options.targets]]
+key="HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection"
+value_name="AllowTelemetry"
+value_kind="dword"
+value=3
+
+[[setting]]
+id="admin.activity_publish"
+title="Publish activity history (policy)"
+description="Publish user activities to the cloud/activity feed."
+category="Admin"
+keywords=["activity history","timeline","privacy"]
+risk="caution"
+kind="toggle"
+restart="none"
+admin=true
+[[setting.targets]]
+key="HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\System"
+value_name="PublishUserActivities"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="admin.activity_upload"
+title="Upload activity history (policy)"
+description="Upload activity history to Microsoft."
+category="Admin"
+keywords=["activity history","upload"]
+risk="caution"
+kind="toggle"
+restart="none"
+admin=true
+[[setting.targets]]
+key="HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\System"
+value_name="UploadUserActivities"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="admin.advertising_id_policy"
+title="Advertising ID (policy)"
+description="Machine-wide advertising ID policy."
+category="Admin"
+keywords=["advertising id","ads"]
+risk="caution"
+kind="toggle"
+restart="none"
+admin=true
+[[setting.targets]]
+key="HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\AdvertisingInfo"
+value_name="DisabledByGroupPolicy"
+value_kind="dword"
+on_value=0
+off_value=1
+
+[[setting]]
+id="admin.location_policy"
+title="Location sensor (policy)"
+description="Machine-wide location sensor policy."
+category="Admin"
+keywords=["location","sensor"]
+risk="caution"
+kind="toggle"
+restart="none"
+admin=true
+[[setting.targets]]
+key="HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\LocationAndSensors"
+value_name="DisableLocation"
+value_kind="dword"
+on_value=0
+off_value=1
+
+[[setting]]
+id="admin.cortana"
+title="Cortana (policy)"
+description="Allow Cortana machine-wide."
+category="Admin"
+keywords=["cortana","assistant"]
+risk="caution"
+kind="toggle"
+restart="none"
+admin=true
+[[setting.targets]]
+key="HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search"
+value_name="AllowCortana"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="admin.web_search_policy"
+title="Web search in Search (policy)"
+description="Web results in Windows Search, machine-wide."
+category="Admin"
+keywords=["search","bing","web"]
+risk="caution"
+kind="toggle"
+restart="none"
+admin=true
+[[setting.targets]]
+key="HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search"
+value_name="DisableWebSearch"
+value_kind="dword"
+on_value=0
+off_value=1
+
+[[setting]]
+id="admin.consumer_features"
+title="Windows consumer features"
+description="Suggested/third-party app installs and consumer experiences."
+category="Admin"
+keywords=["consumer features","suggested apps","candy crush"]
+risk="caution"
+kind="toggle"
+restart="none"
+admin=true
+[[setting.targets]]
+key="HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent"
+value_name="DisableWindowsConsumerFeatures"
+value_kind="dword"
+on_value=0
+off_value=1
+
+[[setting]]
+id="admin.lock_screen_ads"
+title="Lock screen Spotlight ads"
+description="Soft-landing/Spotlight promotional content."
+category="Admin"
+keywords=["lock screen","spotlight","ads"]
+risk="caution"
+kind="toggle"
+restart="none"
+admin=true
+[[setting.targets]]
+key="HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent"
+value_name="DisableSoftLanding"
+value_kind="dword"
+on_value=0
+off_value=1
+
+[[setting]]
+id="admin.long_paths"
+title="Long file paths (>260 chars)"
+description="Enable Win32 long paths for apps that opt in."
+category="Admin"
+keywords=["long paths","developer","max_path"]
+risk="caution"
+kind="toggle"
+restart="sign-out"
+admin=true
+[[setting.targets]]
+key="HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem"
+value_name="LongPathsEnabled"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="admin.verbose_logon"
+title="Verbose sign-in messages"
+description="Detailed status messages during sign-in/shutdown."
+category="Admin"
+keywords=["verbose","logon","boot"]
+risk="safe"
+kind="toggle"
+restart="none"
+admin=true
+[[setting.targets]]
+key="HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\System"
+value_name="VerboseStatus"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="admin.service_diagtrack"
+title="Telemetry service (DiagTrack)"
+description="Connected User Experiences and Telemetry service. Off = disabled + stopped."
+category="Admin"
+keywords=["service","telemetry","DiagTrack"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+service_name="DiagTrack"
+[[setting.targets]]
+key="HKLM\\SYSTEM\\CurrentControlSet\\Services\\DiagTrack"
+value_name="Start"
+value_kind="dword"
+on_value=2
+off_value=4
+
+[[setting]]
+id="admin.service_dmwappush"
+title="WAP Push service (dmwappushservice)"
+description="Device Management WAP Push message routing, used by telemetry. Off = disabled + stopped."
+category="Admin"
+keywords=["service","telemetry","dmwappushservice"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+service_name="dmwappushservice"
+[[setting.targets]]
+key="HKLM\\SYSTEM\\CurrentControlSet\\Services\\dmwappushservice"
+value_name="Start"
+value_kind="dword"
+on_value=2
+off_value=4
+
+[[setting]]
+id="admin.service_retaildemo"
+title="Retail Demo service"
+description="Retail demo mode service; useless on a personal PC."
+category="Admin"
+keywords=["service","telemetry","RetailDemo"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+service_name="RetailDemo"
+[[setting.targets]]
+key="HKLM\\SYSTEM\\CurrentControlSet\\Services\\RetailDemo"
+value_name="Start"
+value_kind="dword"
+on_value=2
+off_value=4
+
+[[setting]]
+id="admin.task_ceip_consolidator"
+title="CEIP Consolidator task"
+description="Scheduled task \\Microsoft\\Windows\\Customer Experience Improvement Program\\Consolidator. Off = disabled."
+category="Admin"
+keywords=["scheduled task","telemetry"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="task:\\Microsoft\\Windows\\Customer Experience Improvement Program\\Consolidator"
+
+[[setting]]
+id="admin.task_ceip_usb"
+title="CEIP UsbCeip task"
+description="Scheduled task \\Microsoft\\Windows\\Customer Experience Improvement Program\\UsbCeip. Off = disabled."
+category="Admin"
+keywords=["scheduled task","telemetry"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="task:\\Microsoft\\Windows\\Customer Experience Improvement Program\\UsbCeip"
+
+[[setting]]
+id="admin.task_appraiser"
+title="Compatibility Appraiser task"
+description="Scheduled task \\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser. Off = disabled."
+category="Admin"
+keywords=["scheduled task","telemetry"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="task:\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser"
+
+[[setting]]
+id="admin.task_program_data_updater"
+title="Program Data Updater task"
+description="Scheduled task \\Microsoft\\Windows\\Application Experience\\ProgramDataUpdater. Off = disabled."
+category="Admin"
+keywords=["scheduled task","telemetry"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="task:\\Microsoft\\Windows\\Application Experience\\ProgramDataUpdater"
+
+[[setting]]
+id="admin.task_autochk_proxy"
+title="Autochk Proxy task"
+description="Scheduled task \\Microsoft\\Windows\\Autochk\\Proxy. Off = disabled."
+category="Admin"
+keywords=["scheduled task","telemetry"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="task:\\Microsoft\\Windows\\Autochk\\Proxy"
+
+[[setting]]
+id="admin.task_disk_diagnostic"
+title="Disk Diagnostic collector task"
+description="Scheduled task \\Microsoft\\Windows\\DiskDiagnostic\\Microsoft-Windows-DiskDiagnosticDataCollector. Off = disabled."
+category="Admin"
+keywords=["scheduled task","telemetry"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="task:\\Microsoft\\Windows\\DiskDiagnostic\\Microsoft-Windows-DiskDiagnosticDataCollector"
+
+[[setting]]
+id="admin.task_feedback_dmclient"
+title="Feedback DmClient task"
+description="Scheduled task \\Microsoft\\Windows\\Feedback\\Siuf\\DmClient. Off = disabled."
+category="Admin"
+keywords=["scheduled task","telemetry"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="task:\\Microsoft\\Windows\\Feedback\\Siuf\\DmClient"
+
+[[setting]]
+id="admin.task_feedback_dmclient_scenario"
+title="Feedback DmClient scenario task"
+description="Scheduled task \\Microsoft\\Windows\\Feedback\\Siuf\\DmClientOnScenarioDownload. Off = disabled."
+category="Admin"
+keywords=["scheduled task","telemetry"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="task:\\Microsoft\\Windows\\Feedback\\Siuf\\DmClientOnScenarioDownload"
+
+[[preset]]
+id="privacy-max"
+title="Privacy Max (admin)"
+description="Privacy Deep plus machine policies: telemetry Basic, activity history off, consumer features off, telemetry services/tasks off. Needs admin (UAC) and offers a restore point first."
+[[preset.actions]]
+setting="privacy.advertising_id"
+value="off"
+[[preset.actions]]
+setting="privacy.app_launch_tracking"
+value="off"
+[[preset.actions]]
+setting="privacy.suggested_content"
+value="off"
+[[preset.actions]]
+setting="privacy.web_search"
+value="off"
+[[preset.actions]]
+setting="privacy.location"
+value="off"
+[[preset.actions]]
+setting="privacy.camera"
+value="off"
+[[preset.actions]]
+setting="admin.telemetry_level"
+value="basic"
+[[preset.actions]]
+setting="admin.activity_publish"
+value="off"
+[[preset.actions]]
+setting="admin.activity_upload"
+value="off"
+[[preset.actions]]
+setting="admin.advertising_id_policy"
+value="off"
+[[preset.actions]]
+setting="admin.consumer_features"
+value="off"
+[[preset.actions]]
+setting="admin.lock_screen_ads"
+value="off"
+[[preset.actions]]
+setting="admin.service_diagtrack"
+value="off"
+[[preset.actions]]
+setting="admin.service_dmwappush"
+value="off"
+[[preset.actions]]
+setting="admin.task_ceip_consolidator"
+value="off"
+[[preset.actions]]
+setting="admin.task_appraiser"
+value="off"
+[[preset.actions]]
+setting="admin.task_feedback_dmclient"
+value="off"
+
+[[setting]]
+id="network.metered_wifi"
+title="Metered connection (Wi-Fi policy hint)"
+description="Treat Wi-Fi as metered (limits background data)."
+category="Network"
+keywords=["metered","wifi","data"]
+risk="caution"
+kind="toggle"
+restart="none"
+admin=true
+[[setting.targets]]
+key="HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\NetworkList\\DefaultMediaCost"
+value_name="WiFi"
+value_kind="dword"
+on_value=2
+off_value=1
+
+[[setting]]
+id="network.proxy_enable"
+title="Use a proxy server"
+description="Enable the configured proxy server."
+category="Network"
+keywords=["proxy","vpn"]
+risk="caution"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings"
+value_name="ProxyEnable"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="network.auto_detect_proxy"
+title="Automatically detect proxy settings"
+description="WPAD automatic proxy detection."
+category="Network"
+keywords=["proxy","wpad"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings"
+value_name="AutoDetect"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="network.do_upload"
+title="Delivery Optimization peer upload"
+description="Share update downloads with other PCs (off = Microsoft only)."
+category="Network"
+keywords=["delivery optimization","upload","update"]
+risk="caution"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\DeliveryOptimization\\Settings"
+value_name="DownloadMode"
+value_kind="dword"
+on_value=3
+off_value=0
+
+[[setting]]
+id="power.hibernate"
+title="Hibernate option"
+description="Enable hibernation (shows in power menu options)."
+category="Power"
+keywords=["hibernate","power"]
+risk="safe"
+kind="toggle"
+restart="none"
+admin=true
+[[setting.targets]]
+key="HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power"
+value_name="HibernateEnabled"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="power.fast_startup"
+title="Fast Startup"
+description="Hybrid shutdown for faster boot (can affect dual-boot/drivers)."
+category="Power"
+keywords=["fast startup","boot","shutdown"]
+risk="caution"
+kind="toggle"
+restart="none"
+admin=true
+[[setting.targets]]
+key="HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power"
+value_name="HiberbootEnabled"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="display.hdr_auto"
+title="Auto HDR"
+description="HDR for streaming video where supported."
+category="Display"
+keywords=["hdr","gaming","display"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\VideoSettings"
+value_name="EnableHDRForStreamingVideo"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="display.text_clear_type"
+title="ClearType font smoothing"
+description="ClearType subpixel font smoothing."
+category="Display"
+keywords=["cleartype","font","text"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Control Panel\\Desktop"
+value_name="FontSmoothing"
+value_kind="string"
+on_value="2"
+off_value="0"
+default_when_absent="2"
+
+[[setting]]
+id="display.font_smoothing_type"
+title="Font smoothing type"
+description="Font smoothing method."
+category="Display"
+keywords=["cleartype","font"]
+risk="safe"
+kind="enum"
+restart="sign-out"
+[[setting.options]]
+id="cleartype"
+label="ClearType"
+[[setting.options.targets]]
+key="Control Panel\\Desktop"
+value_name="FontSmoothingType"
+value_kind="dword"
+value=2
+default_when_absent=2
+[[setting.options]]
+id="standard"
+label="Standard"
+[[setting.options.targets]]
+key="Control Panel\\Desktop"
+value_name="FontSmoothingType"
+value_kind="dword"
+value=1
+default_when_absent=2
+
+[[setting]]
+id="display.window_border_padding"
+title="Window border padding (thin)"
+description="Thin window borders (0) vs default padding."
+category="Display"
+keywords=["border","window"]
+risk="safe"
+kind="toggle"
+restart="sign-out"
+[[setting.targets]]
+key="Control Panel\\Desktop\\WindowMetrics"
+value_name="PaddedBorderWidth"
+value_kind="string"
+on_value="0"
+off_value="-60"
+
+[[setting]]
+id="display.icon_spacing"
+title="Desktop icon spacing"
+description="Horizontal desktop icon spacing."
+category="Display"
+keywords=["icon spacing","desktop"]
+risk="safe"
+kind="enum"
+restart="sign-out"
+[[setting.options]]
+id="compact"
+label="Compact"
+[[setting.options.targets]]
+key="Control Panel\\Desktop\\WindowMetrics"
+value_name="IconSpacing"
+value_kind="string"
+value="-900"
+default_when_absent="-1125"
+[[setting.options]]
+id="default"
+label="Default"
+[[setting.options.targets]]
+key="Control Panel\\Desktop\\WindowMetrics"
+value_name="IconSpacing"
+value_kind="string"
+value="-1125"
+default_when_absent="-1125"
+[[setting.options]]
+id="wide"
+label="Wide"
+[[setting.options.targets]]
+key="Control Panel\\Desktop\\WindowMetrics"
+value_name="IconSpacing"
+value_kind="string"
+value="-1400"
+default_when_absent="-1125"
+
+[[setting]]
+id="sound.startup_sound"
+title="Windows startup sound"
+description="Play the Windows startup sound."
+category="Sound"
+keywords=["startup sound","boot sound"]
+risk="safe"
+kind="toggle"
+restart="none"
+admin=true
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Authentication\\LogonUI\\BootAnimation"
+value_name="DisableStartupSound"
+value_kind="dword"
+on_value=0
+off_value=1
+
+[[setting]]
+id="sound.communications_ducking"
+title="Volume ducking during calls"
+description="What happens to other audio during a call."
+category="Sound"
+keywords=["ducking","call","volume"]
+risk="safe"
+kind="enum"
+restart="none"
+[[setting.options]]
+id="nothing"
+label="Do nothing"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Multimedia\\Audio"
+value_name="UserDuckingPreference"
+value_kind="dword"
+value=0
+[[setting.options]]
+id="reduce80"
+label="Reduce other sounds 80%"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Multimedia\\Audio"
+value_name="UserDuckingPreference"
+value_kind="dword"
+value=1
+[[setting.options]]
+id="reduce50"
+label="Reduce other sounds 50%"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Multimedia\\Audio"
+value_name="UserDuckingPreference"
+value_kind="dword"
+value=2
+[[setting.options]]
+id="mute"
+label="Mute other sounds"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Multimedia\\Audio"
+value_name="UserDuckingPreference"
+value_kind="dword"
+value=3
+
+[[setting]]
+id="apps.sideload_dev_mode"
+title="Developer Mode (sideload apps)"
+description="Install apps from outside the Store / develop UWP apps."
+category="Apps"
+keywords=["developer mode","sideload"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+[[setting.targets]]
+key="HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock"
+value_name="AllowDevelopmentWithoutDevLicense"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="apps.store_auto_update"
+title="Store app auto-updates"
+description="Microsoft Store automatic app updates (4=on, 2=off)."
+category="Apps"
+keywords=["store","auto update","apps"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\WindowsStore\\WindowsUpdate"
+value_name="AutoDownload"
+value_kind="dword"
+on_value=4
+off_value=2
+
+[[setting]]
+id="apps.background_apps"
+title="Background apps (global)"
+description="Let apps run in the background (global switch)."
+category="Apps"
+keywords=["background apps","battery"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications"
+value_name="GlobalUserDisabled"
+value_kind="dword"
+on_value=0
+off_value=1
+default_when_absent=0
+
+[[setting]]
+id="update.active_hours_note"
+title="Windows Update restart notifications"
+description="Notify when a restart is required for updates."
+category="Update"
+keywords=["update","restart","notification"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\WindowsUpdate\\UX\\Settings"
+value_name="RestartNotificationsAllowed2"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="update.other_products"
+title="Updates for other Microsoft products"
+description="Receive updates for Office/other Microsoft products via Windows Update."
+category="Update"
+keywords=["update","office","microsoft products"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\WindowsUpdate\\UX\\Settings"
+value_name="AllowMUUpdateService"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="update.pause_feature"
+title="Feature update deferral (policy)"
+description="Defer feature updates (policy; period set in Settings)."
+category="Update"
+keywords=["update","defer","feature"]
+risk="caution"
+kind="toggle"
+restart="none"
+admin=true
+[[setting.targets]]
+key="HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate"
+value_name="DeferFeatureUpdates"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="security.smart_screen_apps"
+title="SmartScreen for apps/files"
+description="Microsoft Defender SmartScreen reputation checks."
+category="Security"
+keywords=["smartscreen","security"]
+risk="advanced"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer"
+value_name="SmartScreenEnabled"
+value_kind="string"
+on_value="Warn"
+off_value="Off"
+default_when_absent="Warn"
+
+[[setting]]
+id="security.uac_consent"
+title="UAC consent prompt (policy)"
+description="Prompt behavior for admins (5=default prompt, 0=elevate silently — risky)."
+category="Security"
+keywords=["uac","admin prompt"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+[[setting.targets]]
+key="HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System"
+value_name="ConsentPromptBehaviorAdmin"
+value_kind="dword"
+on_value=5
+off_value=0
+
+[[setting]]
+id="security.remote_desktop"
+title="Remote Desktop"
+description="Allow Remote Desktop connections to this PC."
+category="Security"
+keywords=["remote desktop","rdp"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+[[setting.targets]]
+key="HKLM\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server"
+value_name="fDenyTSConnections"
+value_kind="dword"
+on_value=0
+off_value=1
+
+[[setting]]
+id="security.firewall_notifications"
+title="Firewall notifications"
+description="Windows Firewall blocked-app notifications."
+category="Security"
+keywords=["firewall","notification"]
+risk="safe"
+kind="toggle"
+restart="none"
+admin=true
+[[setting.targets]]
+key="HKLM\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\StandardProfile"
+value_name="DisableNotifications"
+value_kind="dword"
+on_value=0
+off_value=1
+
+[[setting]]
+id="dev.show_file_extensions_dev"
+title="Show extensions (developer)"
+description="Same as Explorer show-extensions, grouped for developers."
+category="Developer"
+keywords=["extensions","developer"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="HideFileExt"
+value_kind="dword"
+on_value=0
+off_value=1
+default_when_absent=1
+
+[[setting]]
+id="dev.long_paths_note"
+title="Long paths for developers"
+description="Alias of Admin long-paths toggle for developer workflows."
+category="Developer"
+keywords=["long paths","developer"]
+risk="safe"
+kind="toggle"
+restart="sign-out"
+admin=true
+[[setting.targets]]
+key="HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem"
+value_name="LongPathsEnabled"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="dev.console_legacy"
+title="Legacy console mode"
+description="Legacy Windows console (off = modern console)."
+category="Developer"
+keywords=["console","cmd","terminal"]
+risk="caution"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Console"
+value_name="ForceV2"
+value_kind="dword"
+on_value=0
+off_value=1
+
+[[setting]]
+id="dev.console_opacity"
+title="Console window opacity"
+description="Command Prompt/console opacity."
+category="Developer"
+keywords=["console","opacity","transparency"]
+risk="safe"
+kind="enum"
+restart="none"
+[[setting.options]]
+id="100"
+label="100%"
+[[setting.options.targets]]
+key="Console"
+value_name="WindowAlpha"
+value_kind="dword"
+value=255
+default_when_absent=255
+[[setting.options]]
+id="90"
+label="90%"
+[[setting.options.targets]]
+key="Console"
+value_name="WindowAlpha"
+value_kind="dword"
+value=230
+default_when_absent=255
+[[setting.options]]
+id="80"
+label="80%"
+[[setting.options.targets]]
+key="Console"
+value_name="WindowAlpha"
+value_kind="dword"
+value=204
+default_when_absent=255
+
+[[setting]]
+id="explorer.preview_handlers"
+title="Preview pane handlers"
+description="Show preview handlers in the preview pane."
+category="Explorer"
+keywords=["preview pane","explorer"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="ShowPreviewHandlers"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="explorer.ribbon_minimized"
+title="Ribbon minimized (Win10)"
+description="Start Explorer with the ribbon minimized (Windows 10)."
+category="Explorer"
+keywords=["ribbon","explorer"]
+risk="safe"
+kind="toggle"
+restart="none"
+max_build=21999
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Ribbon"
+value_name="MinimizedStateTabletModeOff"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="explorer.recent_files_home"
+title="Recent files in Home/Quick Access"
+description="Show recently used files in Home/Quick Access."
+category="Explorer"
+keywords=["recent","quick access","home"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="ShowRecent"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="explorer.cloud_files_home"
+title="Cloud files in Home"
+description="Show cloud (OneDrive) files in Home/Quick Access."
+category="Explorer"
+keywords=["onedrive","cloud","home"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="ShowCloudFilesInQuickAccess"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="explorer.thumbnail_cache"
+title="Thumbnail cache"
+description="Cache folder thumbnails for faster browsing."
+category="Explorer"
+keywords=["thumbnail","cache"]
+risk="caution"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="DisableThumbnailCache"
+value_kind="dword"
+on_value=0
+off_value=1
+
+[[setting]]
+id="explorer.thumbnail_size"
+title="Thumbnail quality/size hint"
+description="Thumbnail size hint for icon views."
+category="Explorer"
+keywords=["thumbnail","icon size"]
+risk="caution"
+kind="enum"
+restart="none"
+[[setting.options]]
+id="default"
+label="Default"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="ThumbnailSize"
+value_kind="dword"
+value=96
+[[setting.options]]
+id="large"
+label="Large"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="ThumbnailSize"
+value_kind="dword"
+value=256
+
+[[setting]]
+id="search.taskbar_search_highlights"
+title="Search box highlights"
+description="Search highlights content (alias grouped under Search)."
+category="Search"
+keywords=["search","highlights"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings"
+value_name="IsDynamicSearchBoxEnabled"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="search.cortana_taskbar"
+title="Cortana button (Win10)"
+description="Cortana button on the taskbar (Windows 10)."
+category="Search"
+keywords=["cortana","taskbar"]
+risk="safe"
+kind="toggle"
+restart="none"
+max_build=21999
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="ShowCortanaButton"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="widgets.news_feed"
+title="Widgets news feed"
+description="Widgets/news button on the taskbar (Windows 11)."
+category="Widgets"
+keywords=["widgets","news","weather"]
+risk="safe"
+kind="toggle"
+restart="none"
+min_build=22000
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="TaskbarDa"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="lockscreen.slideshow"
+title="Lock screen slideshow"
+description="Slideshow on the lock screen."
+category="Lock Screen"
+keywords=["lock screen","slideshow"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Lock Screen"
+value_name="SlideshowEnabled"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="lockscreen.camera"
+title="Lock screen camera"
+description="Camera access from the lock screen."
+category="Lock Screen"
+keywords=["lock screen","camera"]
+risk="caution"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Lock Screen"
+value_name="LockScreenCameraEnabled"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="lockscreen.notifications"
+title="Lock screen notifications"
+description="Notifications on the lock screen."
+category="Lock Screen"
+keywords=["lock screen","notifications"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Lock Screen"
+value_name="LockScreenNotificationsEnabled"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="input.mouse_trails"
+title="Pointer trails"
+description="Show pointer trails (accessibility)."
+category="Input"
+keywords=["mouse trails","pointer"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Control Panel\\Mouse"
+value_name="MouseTrails"
+value_kind="string"
+on_value="7"
+off_value="0"
+default_when_absent="0"
+
+[[setting]]
+id="input.snap_to_default"
+title="Snap pointer to default button"
+description="Move pointer to the default button in dialogs."
+category="Input"
+keywords=["snap to","mouse","dialog"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Control Panel\\Mouse"
+value_name="SnapToDefaultButton"
+value_kind="string"
+on_value="1"
+off_value="0"
+default_when_absent="0"
+
+[[setting]]
+id="pen.workspace_button"
+title="Windows Ink Workspace button"
+description="Pen/ink workspace button on the taskbar (Windows 10)."
+category="Input"
+keywords=["pen","ink","workspace"]
+risk="safe"
+kind="toggle"
+restart="none"
+max_build=21999
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\PenWorkspace"
+value_name="PenWorkspaceButtonDesiredVisibility"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="input.touch_feedback"
+title="Touch visual feedback"
+description="Show visual feedback on touch."
+category="Input"
+keywords=["touch","feedback"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Control Panel\\Cursors"
+value_name="ContactVisualization"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="appearance.color_filter_hotkey"
+title="Color filter hotkey (Win+Ctrl+C)"
+description="Enable the color-filter keyboard shortcut."
+category="Personalization"
+keywords=["color filter","hotkey"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\ColorFiltering"
+value_name="HotkeyEnabled"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="appearance.app_accent"
+title="Accent color in apps"
+description="Accent on Start/taskbar (grouped alias)."
+category="Personalization"
+keywords=["accent","apps"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"
+value_name="ColorPrevalence"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="appearance.transparency_level"
+title="Transparency intensity hint"
+description="Transparency effects (enum view of the toggle)."
+category="Personalization"
+keywords=["transparency","acrylic"]
+risk="safe"
+kind="enum"
+restart="none"
+[[setting.options]]
+id="on"
+label="On"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"
+value_name="EnableTransparency"
+value_kind="dword"
+value=1
+default_when_absent=1
+[[setting.options]]
+id="off"
+label="Off"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"
+value_name="EnableTransparency"
+value_kind="dword"
+value=0
+default_when_absent=1
+
+[[setting]]
+id="system.end_task_taskbar"
+title="End task from taskbar right-click"
+description="End Task in taskbar jump lists (Windows 11)."
+category="System"
+keywords=["end task","taskbar"]
+risk="safe"
+kind="toggle"
+restart="none"
+min_build=22000
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+value_name="TaskbarEndTask"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="system.restart_apps"
+title="Restart apps after sign-in"
+description="Automatically restart registered apps after sign-in."
+category="System"
+keywords=["restart apps","sign in"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon"
+value_name="RestartApps"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="system.clipboard_cross_device"
+title="Cross-device clipboard"
+description="Sync clipboard across devices."
+category="System"
+keywords=["clipboard","cross device"]
+risk="caution"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Clipboard"
+value_name="EnableCloudClipboard"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="link.network_status"
+title="Network status"
+description="Open Network status in Windows Settings."
+category="Windows Settings"
+keywords=["network","internet"]
+risk="safe"
+kind="link"
+uri="ms-settings:network-status"
+
+[[setting]]
+id="link.ethernet"
+title="Ethernet"
+description="Open Ethernet in Windows Settings."
+category="Windows Settings"
+keywords=["ethernet","lan"]
+risk="safe"
+kind="link"
+uri="ms-settings:network-ethernet"
+
+[[setting]]
+id="link.vpn"
+title="VPN"
+description="Open VPN in Windows Settings."
+category="Windows Settings"
+keywords=["vpn"]
+risk="safe"
+kind="link"
+uri="ms-settings:network-vpn"
+
+[[setting]]
+id="link.proxy"
+title="Proxy"
+description="Open Proxy in Windows Settings."
+category="Windows Settings"
+keywords=["proxy"]
+risk="safe"
+kind="link"
+uri="ms-settings:network-proxy"
+
+[[setting]]
+id="link.airplane"
+title="Airplane mode"
+description="Open Airplane mode in Windows Settings."
+category="Windows Settings"
+keywords=["airplane","flight"]
+risk="safe"
+kind="link"
+uri="ms-settings:network-airplanemode"
+
+[[setting]]
+id="link.hotspot"
+title="Mobile hotspot"
+description="Open Mobile hotspot in Windows Settings."
+category="Windows Settings"
+keywords=["hotspot","share wifi"]
+risk="safe"
+kind="link"
+uri="ms-settings:network-mobilehotspot"
+
+[[setting]]
+id="link.date_time"
+title="Date & time"
+description="Open Date & time in Windows Settings."
+category="Windows Settings"
+keywords=["date","time","timezone"]
+risk="safe"
+kind="link"
+uri="ms-settings:dateandtime"
+
+[[setting]]
+id="link.language"
+title="Language & region"
+description="Open Language & region in Windows Settings."
+category="Windows Settings"
+keywords=["language","region","keyboard layout"]
+risk="safe"
+kind="link"
+uri="ms-settings:regionlanguage"
+
+[[setting]]
+id="link.speech"
+title="Speech"
+description="Open Speech in Windows Settings."
+category="Windows Settings"
+keywords=["speech","voice"]
+risk="safe"
+kind="link"
+uri="ms-settings:speech"
+
+[[setting]]
+id="link.sign_in"
+title="Sign-in options"
+description="Open Sign-in options in Windows Settings."
+category="Windows Settings"
+keywords=["pin","fingerprint","hello","password"]
+risk="safe"
+kind="link"
+uri="ms-settings:signinoptions"
+
+[[setting]]
+id="link.your_info"
+title="Your info"
+description="Open Your info in Windows Settings."
+category="Windows Settings"
+keywords=["account","profile"]
+risk="safe"
+kind="link"
+uri="ms-settings:yourinfo"
+
+[[setting]]
+id="link.email_accounts"
+title="Email & accounts"
+description="Open Email & accounts in Windows Settings."
+category="Windows Settings"
+keywords=["email","accounts"]
+risk="safe"
+kind="link"
+uri="ms-settings:emailandaccounts"
+
+[[setting]]
+id="link.sync"
+title="Sync your settings"
+description="Open Sync your settings in Windows Settings."
+category="Windows Settings"
+keywords=["sync","backup"]
+risk="safe"
+kind="link"
+uri="ms-settings:sync"
+
+[[setting]]
+id="link.recovery"
+title="Recovery"
+description="Open Recovery in Windows Settings."
+category="Windows Settings"
+keywords=["recovery","reset","advanced startup"]
+risk="safe"
+kind="link"
+uri="ms-settings:recovery"
+
+[[setting]]
+id="link.troubleshoot"
+title="Troubleshoot"
+description="Open Troubleshoot in Windows Settings."
+category="Windows Settings"
+keywords=["troubleshoot","fix"]
+risk="safe"
+kind="link"
+uri="ms-settings:troubleshoot"
+
+[[setting]]
+id="link.remote_desktop"
+title="Remote Desktop"
+description="Open Remote Desktop in Windows Settings."
+category="Windows Settings"
+keywords=["remote desktop","rdp"]
+risk="safe"
+kind="link"
+uri="ms-settings:remotedesktop"
+
+[[setting]]
+id="link.find_my_device"
+title="Find my device"
+description="Open Find my device in Windows Settings."
+category="Windows Settings"
+keywords=["find my device","locate"]
+risk="safe"
+kind="link"
+uri="ms-settings:findmydevice"
+
+[[setting]]
+id="link.delivery_optimization"
+title="Delivery Optimization"
+description="Open Delivery Optimization in Windows Settings."
+category="Windows Settings"
+keywords=["delivery optimization","update sharing"]
+risk="safe"
+kind="link"
+uri="ms-settings:delivery-optimization"
+
+[[setting]]
+id="link.night_light"
+title="Night light"
+description="Open Night light in Windows Settings."
+category="Windows Settings"
+keywords=["night light","blue light"]
+risk="safe"
+kind="link"
+uri="ms-settings:nightlight"
+
+[[setting]]
+id="link.battery"
+title="Battery"
+description="Open Battery in Windows Settings."
+category="Windows Settings"
+keywords=["battery","saver"]
+risk="safe"
+kind="link"
+uri="ms-settings:batterysaver"
+
+[[setting]]
+id="link.apps_features"
+title="Installed apps"
+description="Open Installed apps in Windows Settings."
+category="Windows Settings"
+keywords=["uninstall","installed apps"]
+risk="safe"
+kind="link"
+uri="ms-settings:appsfeatures"
+
+[[setting]]
+id="link.optional_features"
+title="Optional features"
+description="Open Optional features in Windows Settings."
+category="Windows Settings"
+keywords=["optional features","windows features"]
+risk="safe"
+kind="link"
+uri="ms-settings:optionalfeatures"
+
+[[setting]]
+id="link.privacy_microphone"
+title="Privacy: Microphone"
+description="Open Privacy: Microphone in Windows Settings."
+category="Windows Settings"
+keywords=["microphone","privacy"]
+risk="safe"
+kind="link"
+uri="ms-settings:privacy-microphone"
+
+[[setting]]
+id="link.privacy_activity"
+title="Privacy: Activity history"
+description="Open Privacy: Activity history in Windows Settings."
+category="Windows Settings"
+keywords=["activity history","timeline"]
+risk="safe"
+kind="link"
+uri="ms-settings:privacy-activityhistory"
+
+[[setting]]
+id="link.privacy_diagnostics"
+title="Privacy: Diagnostics"
+description="Open Privacy: Diagnostics in Windows Settings."
+category="Windows Settings"
+keywords=["diagnostics","telemetry"]
+risk="safe"
+kind="link"
+uri="ms-settings:privacy-diagnostics"
+
+[[setting]]
+id="link.privacy_feedback"
+title="Privacy: Feedback"
+description="Open Privacy: Feedback in Windows Settings."
+category="Windows Settings"
+keywords=["feedback","diagnostics"]
+risk="safe"
+kind="link"
+uri="ms-settings:privacy-feedback"
+
+[[setting]]
+id="link.accessibility_keyboard"
+title="Accessibility: Keyboard"
+description="Open Accessibility: Keyboard in Windows Settings."
+category="Windows Settings"
+keywords=["sticky keys","keyboard accessibility"]
+risk="safe"
+kind="link"
+uri="ms-settings:easeofaccess-keyboard"
+
+[[setting]]
+id="link.accessibility_mouse"
+title="Accessibility: Mouse"
+description="Open Accessibility: Mouse in Windows Settings."
+category="Windows Settings"
+keywords=["mouse keys","pointer accessibility"]
+risk="safe"
+kind="link"
+uri="ms-settings:easeofaccess-mouse"
+
+[[setting]]
+id="link.high_contrast"
+title="High contrast themes"
+description="Open High contrast themes in Windows Settings."
+category="Windows Settings"
+keywords=["high contrast","accessibility"]
+risk="safe"
+kind="link"
+uri="ms-settings:easeofaccess-highcontrast"
+
+[[setting]]
+id="link.printers"
+title="Printers & scanners"
+description="Open Printers & scanners in Windows Settings."
+category="Windows Settings"
+keywords=["printer","scanner"]
+risk="safe"
+kind="link"
+uri="ms-settings:printers"
+
+[[setting]]
+id="link.pen"
+title="Pen & Windows Ink"
+description="Open Pen & Windows Ink in Windows Settings."
+category="Windows Settings"
+keywords=["pen","ink","stylus"]
+risk="safe"
+kind="link"
+uri="ms-settings:pen"
+
+[[setting]]
+id="admin.service_sysmain"
+title="SysMain (Superfetch) service"
+description="Preloads apps into RAM; disabling can help HDD/SSD stutter on some PCs. Off = disabled + stopped."
+category="Admin"
+keywords=["service","SysMain"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+service_name="SysMain"
+[[setting.targets]]
+key="HKLM\\SYSTEM\\CurrentControlSet\\Services\\SysMain"
+value_name="Start"
+value_kind="dword"
+on_value=2
+off_value=4
+
+[[setting]]
+id="admin.service_wsearch"
+title="Windows Search indexing service"
+description="Indexes files for Search; off saves disk/CPU, search gets slower. Off = disabled + stopped."
+category="Admin"
+keywords=["service","WSearch"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+service_name="WSearch"
+[[setting.targets]]
+key="HKLM\\SYSTEM\\CurrentControlSet\\Services\\WSearch"
+value_name="Start"
+value_kind="dword"
+on_value=2
+off_value=4
+
+[[setting]]
+id="admin.service_fax"
+title="Fax service"
+description="Fax service; unused on most PCs. Off = disabled + stopped."
+category="Admin"
+keywords=["service","Fax"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+service_name="Fax"
+[[setting.targets]]
+key="HKLM\\SYSTEM\\CurrentControlSet\\Services\\Fax"
+value_name="Start"
+value_kind="dword"
+on_value=2
+off_value=4
+
+[[setting]]
+id="admin.service_remote_registry"
+title="Remote Registry service"
+description="Allows remote registry editing; off is safer. Off = disabled + stopped."
+category="Admin"
+keywords=["service","RemoteRegistry"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+service_name="RemoteRegistry"
+[[setting.targets]]
+key="HKLM\\SYSTEM\\CurrentControlSet\\Services\\RemoteRegistry"
+value_name="Start"
+value_kind="dword"
+on_value=2
+off_value=4
+
+[[setting]]
+id="admin.service_maps_broker"
+title="Downloaded Maps Manager"
+description="Offline maps downloads; unused for most users. Off = disabled + stopped."
+category="Admin"
+keywords=["service","MapsBroker"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+service_name="MapsBroker"
+[[setting.targets]]
+key="HKLM\\SYSTEM\\CurrentControlSet\\Services\\MapsBroker"
+value_name="Start"
+value_kind="dword"
+on_value=2
+off_value=4
+
+[[setting]]
+id="admin.service_xbox_net"
+title="Xbox Live Networking service"
+description="Xbox Live networking; off if you never use Xbox services. Off = disabled + stopped."
+category="Admin"
+keywords=["service","XboxNetApiSvc"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+service_name="XboxNetApiSvc"
+[[setting.targets]]
+key="HKLM\\SYSTEM\\CurrentControlSet\\Services\\XboxNetApiSvc"
+value_name="Start"
+value_kind="dword"
+on_value=2
+off_value=4
+
+[[setting]]
+id="admin.service_print_spooler"
+title="Print Spooler service"
+description="Printing service. Off only if you never print (security hardening). Off = disabled + stopped."
+category="Admin"
+keywords=["service","Spooler"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+service_name="Spooler"
+[[setting.targets]]
+key="HKLM\\SYSTEM\\CurrentControlSet\\Services\\Spooler"
+value_name="Start"
+value_kind="dword"
+on_value=2
+off_value=4
+
+[[setting]]
+id="debloat.bing_news"
+title="Bing News app"
+description="ON = keep Microsoft.BingNews. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","bing news"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Microsoft.BingNews"
+
+[[setting]]
+id="debloat.bing_weather"
+title="Bing Weather app"
+description="ON = keep Microsoft.BingWeather. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","bing weather"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Microsoft.BingWeather"
+
+[[setting]]
+id="debloat.get_help"
+title="Get Help app"
+description="ON = keep Microsoft.GetHelp. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","get help"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Microsoft.GetHelp"
+
+[[setting]]
+id="debloat.get_started"
+title="Get Started / Tips app"
+description="ON = keep Microsoft.Getstarted. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","get started / tips"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Microsoft.Getstarted"
+
+[[setting]]
+id="debloat.office_hub"
+title="Office hub app"
+description="ON = keep Microsoft.MicrosoftOfficeHub. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","office hub"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Microsoft.MicrosoftOfficeHub"
+
+[[setting]]
+id="debloat.solitaire"
+title="Solitaire Collection app"
+description="ON = keep Microsoft.MicrosoftSolitaireCollection. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","solitaire collection"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Microsoft.MicrosoftSolitaireCollection"
+
+[[setting]]
+id="debloat.people"
+title="People app"
+description="ON = keep Microsoft.People. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","people"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Microsoft.People"
+
+[[setting]]
+id="debloat.feedback_hub"
+title="Feedback Hub app"
+description="ON = keep Microsoft.WindowsFeedbackHub. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","feedback hub"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Microsoft.WindowsFeedbackHub"
+
+[[setting]]
+id="debloat.maps"
+title="Windows Maps app"
+description="ON = keep Microsoft.WindowsMaps. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","windows maps"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Microsoft.WindowsMaps"
+
+[[setting]]
+id="debloat.clipchamp"
+title="Clipchamp app"
+description="ON = keep Clipchamp.Clipchamp. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","clipchamp"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Clipchamp.Clipchamp"
+
+[[setting]]
+id="debloat.teams_consumer"
+title="Teams (consumer chat) app"
+description="ON = keep MicrosoftTeams. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","teams (consumer chat)"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:MicrosoftTeams"
+
+[[setting]]
+id="debloat.todos"
+title="Microsoft To Do app"
+description="ON = keep Microsoft.Todos. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","microsoft to do"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Microsoft.Todos"
+
+[[setting]]
+id="debloat.power_automate"
+title="Power Automate app"
+description="ON = keep Microsoft.PowerAutomateDesktop. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","power automate"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Microsoft.PowerAutomateDesktop"
+
+[[setting]]
+id="debloat.sound_recorder"
+title="Sound Recorder app"
+description="ON = keep Microsoft.WindowsSoundRecorder. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","sound recorder"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Microsoft.WindowsSoundRecorder"
+
+[[setting]]
+id="debloat.alarms"
+title="Alarms & Clock app"
+description="ON = keep Microsoft.WindowsAlarms. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","alarms & clock"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Microsoft.WindowsAlarms"
+
+[[setting]]
+id="debloat.your_phone"
+title="Phone Link app"
+description="ON = keep Microsoft.YourPhone. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","phone link"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Microsoft.YourPhone"
+
+[[setting]]
+id="debloat.zune_music"
+title="Media Player (Zune Music) app"
+description="ON = keep Microsoft.ZuneMusic. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","media player (zune music)"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Microsoft.ZuneMusic"
+
+[[setting]]
+id="debloat.zune_video"
+title="Movies & TV app"
+description="ON = keep Microsoft.ZuneVideo. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","movies & tv"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Microsoft.ZuneVideo"
+
+[[setting]]
+id="debloat.skype"
+title="Skype app"
+description="ON = keep Microsoft.SkypeApp. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","skype"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Microsoft.SkypeApp"
+
+[[setting]]
+id="debloat.xbox_gaming_overlay"
+title="Xbox Game Bar plugin app"
+description="ON = keep Microsoft.XboxGamingOverlay. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","xbox game bar plugin"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Microsoft.XboxGamingOverlay"
+
+[[setting]]
+id="debloat.gaming_app"
+title="Xbox app app"
+description="ON = keep Microsoft.GamingApp. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","xbox app"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Microsoft.GamingApp"
+
+[[setting]]
+id="debloat.mixed_reality"
+title="Mixed Reality Portal app"
+description="ON = keep Microsoft.MixedReality.Portal. OFF = remove it for this user (restore point offered first; reinstall from Microsoft Store or Undo re-register attempt). Never removed by default."
+category="Debloat"
+keywords=["debloat","remove app","mixed reality portal"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+action="appx:Microsoft.MixedReality.Portal"
+
+[[setting]]
+id="debloat.onedrive"
+title="OneDrive file sync (policy)"
+description="Allow OneDrive file sync machine-wide."
+category="Debloat"
+keywords=["onedrive","debloat"]
+risk="advanced"
+kind="toggle"
+restart="none"
+admin=true
+[[setting.targets]]
+key="HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\OneDrive"
+value_name="DisableFileSyncNGSC"
+value_kind="dword"
+on_value=0
+off_value=1
+
+[[setting]]
+id="debloat.copilot_windows"
+title="Windows Copilot (policy)"
+description="Windows Copilot assistant."
+category="Debloat"
+keywords=["copilot","ai"]
+risk="caution"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Policies\\Microsoft\\Windows\\WindowsCopilot"
+value_name="TurnOffWindowsCopilot"
+value_kind="dword"
+on_value=0
+off_value=1
+
+[[setting]]
+id="debloat.edge_sidebar"
+title="Edge sidebar"
+description="Microsoft Edge sidebar (includes Copilot entry)."
+category="Debloat"
+keywords=["edge","sidebar","copilot"]
+risk="caution"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Policies\\Microsoft\\Edge"
+value_name="HubsSidebarEnabled"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="debloat.edge_rewards"
+title="Edge Microsoft Rewards"
+description="Microsoft Rewards in Edge."
+category="Debloat"
+keywords=["edge","rewards"]
+risk="caution"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Policies\\Microsoft\\Edge"
+value_name="ShowMicrosoftRewards"
+value_kind="dword"
+on_value=1
+off_value=0
+
+[[setting]]
+id="appearance.cursor_scheme"
+title="Cursor scheme"
+description="Mouse cursor scheme (applies fully after sign-out)."
+category="Personalization"
+keywords=["cursor","scheme","pointer"]
+risk="safe"
+kind="enum"
+restart="sign-out"
+[[setting.options]]
+id="default"
+label="Windows default"
+[[setting.options.targets]]
+key="Control Panel\\Cursors"
+value_name=""
+value_kind="string"
+value=""
+[[setting.options]]
+id="aero"
+label="Windows Aero"
+[[setting.options.targets]]
+key="Control Panel\\Cursors"
+value_name=""
+value_kind="string"
+value="Windows Aero"
+[[setting.options]]
+id="black"
+label="Windows Black"
+[[setting.options.targets]]
+key="Control Panel\\Cursors"
+value_name=""
+value_kind="string"
+value="Windows Black"
+[[setting.options]]
+id="inverted"
+label="Windows Inverted"
+[[setting.options.targets]]
+key="Control Panel\\Cursors"
+value_name=""
+value_kind="string"
+value="Windows Inverted"
+
+[[setting]]
+id="appearance.sound_scheme"
+title="Sound scheme"
+description="System sound scheme."
+category="Sound"
+keywords=["sound scheme","sounds"]
+risk="safe"
+kind="enum"
+restart="none"
+[[setting.options]]
+id="default"
+label="Windows Default"
+[[setting.options.targets]]
+key="AppEvents\\Schemes"
+value_name=""
+value_kind="string"
+value=".Default"
+[[setting.options]]
+id="none"
+label="No sounds"
+[[setting.options.targets]]
+key="AppEvents\\Schemes"
+value_name=""
+value_kind="string"
+value=".None"
+
+[[setting]]
+id="appearance.accent_auto"
+title="Auto accent from wallpaper"
+description="Pick accent color automatically from wallpaper."
+category="Personalization"
+keywords=["accent","auto color","wallpaper"]
+risk="safe"
+kind="toggle"
+restart="none"
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"
+value_name="AutoColorization"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0

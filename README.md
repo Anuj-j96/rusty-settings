@@ -32,14 +32,16 @@ Fonts/rendering on real Windows will differ slightly.*
   the exact previous state — absent values are deleted again, not
   replaced with a guessed default.
 
-## What's inside (v1.1)
+## What's inside (v3.0.0)
 
-- **45 catalog entries**: 34 real settings (Personalization, Taskbar,
-  Explorer, Privacy, System/Input — toggles and enums, dword + string)
-  and 11 `ms-settings:` deep links (Wi-Fi, Bluetooth, Display, Sound,
-  Apps, Windows Update, Power, Storage, Accounts, Accessibility, About).
-- **3 presets** with preview-before-apply and single batch undo:
-  Clean Taskbar, Privacy Basic, Explorer Pro.
+- **263 catalog entries**: 173 toggles + 30 enums + 60 `ms-settings:`
+  deep links across 25 categories (incl. Display, Network, Sound,
+  Apps, Update, Security, Developer, Power, Admin, Debloat).
+  201 are live HKCU/link entries; **62 ADMIN entries** (HKLM policy,
+  services, tasks, Appx) are badged and disabled until the elevated
+  helper (v3.1) — never written silently.
+- **8 presets** with preview-before-apply and single batch undo
+  (admin actions inside presets are skipped until the helper).
 - **Ranked fuzzy search** over title/keywords/category (try `dark`,
   `wifi`, `right click menu`).
 - **Windows build gating**: settings that need a newer build are marked
@@ -63,7 +65,7 @@ Measured: **1.9 MB idle** for the v1.1.0 **GDI** GUI, measured by the
 author in Task Manager on Windows 10 (native Win32 + three
 small crates: serde, toml, serde_json).
 
-The v2.0.0 GPUI shell (RustyFiles-style UI clone + spring animation)
+The GPUI shell (v2.0.0+) (RustyFiles-style UI clone + spring animation)
 is **not** covered by that number: its RAM is unmeasured yet and will
 be far higher. UI/animation came first; RAM optimization is a later
 version.

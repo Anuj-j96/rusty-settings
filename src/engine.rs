@@ -48,6 +48,9 @@ impl<B: Backend> Engine<B> {
     }
 
     pub fn state(&self, setting: &Setting) -> Result<State, String> {
+        if setting.action.is_some() && setting.targets.is_empty() {
+            return Ok(State::Unknown);
+        }
         match setting.kind {
             SettingKind::Link => Ok(State::Link),
             SettingKind::Toggle => {
@@ -114,6 +117,12 @@ impl<B: Backend> Engine<B> {
         value: &str,
         force: bool,
     ) -> Result<Vec<PlannedChange>, String> {
+        if setting.admin {
+            return Err(format!(
+                "{} is an ADMIN setting; the elevated helper arrives in v3.1 — not applied",
+                setting.title
+            ));
+        }
         if !force && !setting.applies_to_build(self.windows_build) {
             return Err(format!(
                 "{} does not apply to Windows build {} (min {:?}, max {:?}); use --force to override",
@@ -230,6 +239,10 @@ impl<B: Backend> Engine<B> {
                 skipped.push(format!("{id} (unknown)"));
                 continue;
             };
+            if setting.admin {
+                skipped.push(format!("{id} (ADMIN — helper in v3.1)"));
+                continue;
+            }
             if setting.kind == SettingKind::Link || !setting.applies_to_build(self.windows_build) {
                 skipped.push(format!("{id} (not applicable)"));
                 continue;
@@ -263,6 +276,11 @@ impl<B: Backend> Engine<B> {
                 .get(&action.setting)
                 .ok_or_else(|| format!("unknown setting {}", action.setting))?
                 .clone();
+            if setting.admin {
+                // Skip ADMIN entries until the elevated helper (v3.1);
+                // the rest of the preset still applies, nothing silent.
+                continue;
+            }
             if !force && !setting.applies_to_build(self.windows_build) {
                 // Skip gated entries in presets instead of failing the batch.
                 continue;

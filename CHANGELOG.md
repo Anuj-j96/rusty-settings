@@ -1,5 +1,24 @@
 # Changelog
 
+## v3.0.0 — 2026-12-22 (catalog complete: 263 entries)
+
+- **All remaining Windows settings ported** from the GDI line catalog:
+  **263 entries** = 173 toggles + 30 enums + 60 `ms-settings:` links,
+  8 presets, 25 categories (Personalization, Taskbar, Explorer,
+  Privacy, System, Accessibility, Input, Gaming, Multitasking, Start,
+  Notifications, Clipboard, Display, Network, Sound, Apps, Update,
+  Security, Developer, Power, Lock Screen, Search, Widgets, Admin,
+  Debloat, Windows Settings). Sidebar counts, search, favourites,
+  presets and history work over the full catalog.
+- **201 entries live now** (HKCU toggles/enums + deep links).
+  **62 ADMIN entries** (HKLM policy, services, scheduled tasks, Appx
+  debloat) are badged ADMIN and disabled until the elevated helper
+  (v3.1): clicking one explains, presets skip them and apply the rest,
+  engine/CLI reject them with a clear error — never silent, never
+  written unelevated. HKLM state is read-only displayed where present.
+- Catalog validation: unique ids, build gating, HKLM keys allowed only
+  on admin=true entries, action entries must be admin.
+
 ## v2.0.1 — 2026-12-22 (Home overlap fix + HyperGlass controls)
 
 - **Home Quick setup overlap fixed** (found on real Windows): fixed

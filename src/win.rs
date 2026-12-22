@@ -7,6 +7,7 @@ use std::ffi::c_void;
 
 type Hkey = *mut c_void;
 const HKEY_CURRENT_USER: Hkey = 0x8000_0001usize as Hkey;
+const HKEY_LOCAL_MACHINE: Hkey = 0x8000_0002usize as Hkey;
 const KEY_READ: u32 = 0x20019;
 const KEY_WRITE: u32 = 0x20006;
 const REG_SZ: u32 = 1;
@@ -115,12 +116,25 @@ impl Drop for Key {
 }
 
 fn open_key(key: &str, write: bool, create: bool) -> Result<Option<Key>, String> {
-    let wkey = wide(key);
+    // HKLM\... keys (admin catalog entries) are READ-only here so state
+    // can be displayed; writes wait for the elevated helper (v3.1).
+    let (hive, sub) = match key.strip_prefix("HKLM\\") {
+        Some(rest) => {
+            if write || create {
+                return Err(format!(
+                    "HKLM\\{rest}: admin write blocked until the elevated helper (v3.1)"
+                ));
+            }
+            (HKEY_LOCAL_MACHINE, rest)
+        }
+        None => (HKEY_CURRENT_USER, key),
+    };
+    let wkey = wide(sub);
     let mut handle: Hkey = std::ptr::null_mut();
     let rc = unsafe {
         if create {
             RegCreateKeyExW(
-                HKEY_CURRENT_USER,
+                hive,
                 wkey.as_ptr(),
                 0,
                 std::ptr::null(),
@@ -132,7 +146,7 @@ fn open_key(key: &str, write: bool, create: bool) -> Result<Option<Key>, String>
             )
         } else {
             RegOpenKeyExW(
-                HKEY_CURRENT_USER,
+                hive,
                 wkey.as_ptr(),
                 0,
                 if write {
@@ -147,7 +161,7 @@ fn open_key(key: &str, write: bool, create: bool) -> Result<Option<Key>, String>
     match rc {
         ERROR_SUCCESS => Ok(Some(Key(handle))),
         ERROR_FILE_NOT_FOUND => Ok(None),
-        _ => Err(format!("open HKCU\\{key}: Windows error {rc}")),
+        _ => Err(format!("open {key}: Windows error {rc}")),
     }
 }
 

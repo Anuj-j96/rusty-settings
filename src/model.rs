@@ -164,6 +164,17 @@ pub struct Setting {
     pub targets: Vec<ToggleTarget>,
     #[serde(default)]
     pub options: Vec<EnumOption>,
+    /// Requires the elevated helper (HKLM / service / task / appx).
+    /// Badged ADMIN and disabled until the helper lands (v3.1).
+    #[serde(default)]
+    pub admin: bool,
+    /// Non-registry action, e.g. "task:\\Microsoft\\Windows\\..." or
+    /// "appx:Microsoft.BingNews". Only ever executed by the helper.
+    #[serde(default)]
+    pub action: Option<String>,
+    /// Windows service tied to this toggle (helper start/stop).
+    #[serde(default)]
+    pub service_name: Option<String>,
 }
 
 impl Setting {
