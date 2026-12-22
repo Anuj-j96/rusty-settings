@@ -59,12 +59,14 @@ Fonts/rendering on real Windows will differ slightly.*
 
 ## RAM honesty
 
-Measured: **1.9 MB idle** for the v1.1.0 GUI, measured by the author
-in Task Manager on Windows 10 (native Win32 + three
-small crates: serde, toml, serde_json). That is a *target*, not a
-measurement: v1 was tested on Linux and in a Wine sandbox, not yet on
-real Windows. The first real Windows run should check Task Manager and
-record the actual number here.
+Measured: **1.9 MB idle** for the v1.1.0 **GDI** GUI, measured by the
+author in Task Manager on Windows 10 (native Win32 + three
+small crates: serde, toml, serde_json).
+
+The v2.0.0 GPUI shell (RustyFiles-style UI clone + spring animation)
+is **not** covered by that number: its RAM is unmeasured yet and will
+be far higher. UI/animation came first; RAM optimization is a later
+version.
 
 ## Build & run (Windows)
 

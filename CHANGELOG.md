@@ -1,6 +1,31 @@
 # Changelog
 
-## v2.0.0 — 2026-12-21 (GPUI restart)
+## v2.0.0 — 2026-12-22 (GPUI restart, max UI clone)
+
+Author's priority (2026-12-22): proper RustyFiles UI clone + smooth
+animation FIRST; RAM optimization is a later phase.
+
+- **RustyFiles clone chrome** (style recreated originally, MIT — see
+  ACKNOWLEDGMENTS.md): tab bar with nav arrows/tab/close/new-tab,
+  breadcrumb pill, glassy near-black window, sidebar with PINNED /
+  CATEGORIES sections + glyphs + accent pill selection, toolbar row,
+  grouped rounded cards, Home quick-setup 2-column toggle grid +
+  quick-access cards, thin borders, matched spacing/typography.
+- **Smooth GPU animation:** GPUI-native spring switch knobs
+  (velocity-preserving retarget), page fade/slide on navigation,
+  hover transitions. Frames only while something moves; zero idle
+  timers/polling; respects reduce-motion; Animations toggle in
+  quick setup + Appearance.
+- **Features adapted & functional:** Light/Dark/System + TOML prefs,
+  Start with Windows (HKCU Run, real), HyperGlass frosted look
+  toggle (simulated glass; real backdrop blur later), admin-features
+  toggle (preference saved; elevation helper in v2.1), search,
+  presets, favourites, history undo — 125-entry engine wired for real.
+- RAM: GPUI shell will use far more than the GDI shell's measured
+  1.9 MB idle; not yet measured on Windows. RAM optimization is
+  explicitly deferred to a later version. **Unverified on real
+  Windows yet** (rendering, animation feel, RAM, GT 730 Direct3D).
+- (2026-12-21 base below.)
 
 - **New GPUI shell** (gpui 0.3 + gpui_platform, default-features off;
   gpui-component evaluated and rejected for size) in the RustyFiles
@@ -11,9 +36,8 @@
   persisted as TOML in `%APPDATA%\RustySettings\settings.toml`.
 - Same engine/catalog as v1.3 (125 entries): search, favourites, recent,
   presets, history with per-batch undo, deep links — all wired for real.
-- Low idle by design: no timers/polling/animation loops, render on
-  state change only. RAM/exe will be larger than the GDI shell — see
-  FULL-PLAN.md for honest targets. **Unverified on real Windows yet.**
+- Low idle by design: no timers/polling, animation frames only while
+  moving. See FULL-PLAN.md for targets.
 - The completed GDI line (to v10) is preserved on branch `gdi-v10-line`;
   its features return version by version (admin helper in v2.1).
 

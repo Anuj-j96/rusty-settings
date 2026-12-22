@@ -43,6 +43,10 @@ pub struct AppSettings {
     pub theme: ThemeMode,
     pub accent: String,
     pub animations: bool,
+    /// HyperGlass frosted-glass look (visual only).
+    pub hyperglass: bool,
+    /// Preference: show admin-only features (no elevation until v2.1 helper).
+    pub admin_features: bool,
     pub start_page: String,
     pub window_width: f32,
     pub window_height: f32,
@@ -53,6 +57,8 @@ impl Default for AppSettings {
             theme: ThemeMode::System,
             accent: "#E8683A".into(),
             animations: true,
+            hyperglass: true,
+            admin_features: false,
             start_page: "Home".into(),
             window_width: 1180.0,
             window_height: 760.0,

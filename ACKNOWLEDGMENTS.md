@@ -1,6 +1,8 @@
 # Acknowledgments
 
-Settings UI style adapted from RustyFiles (MIT License)
+Settings UI copied/adapted from RustyFiles (MIT License) — layout,
+card rows, switch metrics and radius from crates/rf-app/src/settings_view.rs
+and theme.rs, rewired to this app's engine (see src/bin/rusty-settings.rs)
 https://github.com/gelenmedya/rustyfiles
 Copyright (c) 2026 Özer Güzel (gelenmedya)
 
