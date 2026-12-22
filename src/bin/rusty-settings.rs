@@ -91,11 +91,18 @@ impl RustyApp {
             self.settings.accent_rgb(),
         );
         if self.settings.hyperglass {
-            // HyperGlass frosted look (simulated): lifted glass panels,
-            // brighter hairlines. Real backdrop blur is a later phase.
-            p.panel = lerp_rgb(p.panel, 0xffffff, 0.04);
-            p.card = lerp_rgb(p.card, 0xffffff, 0.05);
-            p.border = lerp_rgb(p.border, 0xffffff, 0.10);
+            // HyperGlass frosted look (simulated, live): blur lifts and
+            // softens panels/hairlines, opacity tints surfaces toward
+            // the accent-tinted backdrop. Real DWM backdrop blur needs
+            // a transparent window + composition APIs and is deferred;
+            // this is the documented simulated equivalent.
+            let blur = self.settings.blur() / 40.0; // 0..1
+            let glass = 1.0 - self.settings.opacity(); // 0..0.6
+            p.bg = lerp_rgb(p.bg, p.accent, glass * 0.10);
+            p.panel = lerp_rgb(p.panel, 0xffffff, 0.02 + blur * 0.10 + glass * 0.08);
+            p.card = lerp_rgb(p.card, 0xffffff, 0.02 + blur * 0.12 + glass * 0.10);
+            p.hover = lerp_rgb(p.hover, 0xffffff, blur * 0.10);
+            p.border = lerp_rgb(p.border, 0xffffff, 0.04 + blur * 0.22);
         }
         p
     }
@@ -152,10 +159,12 @@ impl RustyApp {
             .child(
                 div()
                     .flex_1()
+                    .min_w(px(0.))
+                    .overflow_hidden()
                     .flex()
                     .flex_col()
                     .gap(px(2.))
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+                    .child(div().font_weight(FontWeight::SEMIBOLD).truncate().child(title))
                     .child(div().text_sm().text_color(rgb(p.muted)).child(desc)),
             )
             .child(
@@ -181,6 +190,10 @@ impl RustyApp {
                                 } else {
                                     "Admin features off.".into()
                                 };
+                            }
+                            "density" => {
+                                app.settings.compact = !app.settings.compact;
+                                app.save_settings();
                             }
                             _ => {
                                 app.settings.animations = !app.settings.animations;
@@ -361,10 +374,11 @@ impl RustyApp {
         div()
             .flex()
             .items_center()
-            .min_h(px(64.))
-            .gap_4()
+            .min_h(px(if self.settings.compact { 52. } else { 64. }))
+            .gap_3()
             .px_4()
             .py_3()
+            .overflow_hidden()
             .hover(|st| st.bg(rgb(p.hover)))
             .child(
                 div()
@@ -381,6 +395,8 @@ impl RustyApp {
             .child(
                 div()
                     .flex_1()
+                    .min_w(px(0.))
+                    .overflow_hidden()
                     .flex()
                     .flex_col()
                     .gap(px(2.))
@@ -389,9 +405,11 @@ impl RustyApp {
                             .flex()
                             .gap_2()
                             .items_center()
+                            .overflow_hidden()
                             .child(
                                 div()
                                     .font_weight(FontWeight::SEMIBOLD)
+                                    .truncate()
                                     .child(s.title.clone()),
                             )
                             .when(gated, |d| {
@@ -413,7 +431,7 @@ impl RustyApp {
                             .child(s.description.clone()),
                     ),
             )
-            .child(control)
+            .child(div().flex_shrink_0().child(control))
             .into_any_element()
     }
     fn grouped(&self, settings: &[Setting], cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -567,6 +585,87 @@ fn switch(p: Palette, on: bool, gated: bool, id: &str, animate: bool) -> AnyElem
                 .border_1()
                 .border_color(rgb(p.border))
                 .child(knob),
+        )
+        .into_any_element()
+}
+
+/// Grouped section card (RustyFiles settings layout).
+fn section(p: Palette, title: &str, body: Div) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .child(
+            div()
+                .text_xs()
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(p.muted))
+                .child(title.to_string()),
+        )
+        .child(
+            div()
+                .rounded(px(8.))
+                .border_1()
+                .border_color(rgb(p.border))
+                .bg(rgb(p.card))
+                .p_3()
+                .overflow_hidden()
+                .child(body),
+        )
+}
+
+/// Segmented slider: 20 clickable segments, filled to `frac`.
+/// Click/drag-position independent and exact — no bounds math.
+fn slider_row(
+    p: Palette,
+    label: &str,
+    value: String,
+    frac: f32,
+    id: &'static str,
+    cx: &mut Context<RustyApp>,
+) -> AnyElement {
+    let filled = (frac.clamp(0.0, 1.0) * 20.0).round() as usize;
+    div()
+        .flex()
+        .items_center()
+        .gap_3()
+        .px_4()
+        .py_3()
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(label.to_string()),
+        )
+        .child(div().flex().gap(px(2.)).children((0..20).map(|i| {
+            div()
+                .id(SharedString::from(format!("{id}-seg-{i}")))
+                .cursor_pointer()
+                .w(px(10.))
+                .h(px(18.))
+                .rounded(px(3.))
+                .bg(rgb(if i < filled { p.accent } else { p.off }))
+                .hover(|st| st.bg(rgb(p.hover)))
+                .on_click(cx.listener(move |app, _, _, cx| {
+                    let f = (i as f32 + 1.0) / 20.0;
+                    if id == "blur" {
+                        app.settings.hyperglass_blur = f * 40.0;
+                        app.settings.hyperglass = true;
+                    } else {
+                        app.settings.hyperglass_opacity = 0.4 + f * 0.6;
+                        app.settings.hyperglass = true;
+                    }
+                    app.save_settings();
+                    cx.notify();
+                }))
+        })))
+        .child(
+            div()
+                .w(px(48.))
+                .text_sm()
+                .text_color(rgb(p.muted))
+                .child(value),
         )
         .into_any_element()
 }
@@ -803,51 +902,79 @@ impl Render for RustyApp {
                 .iter()
                 .filter_map(|id| self.engine.catalog.get(id).cloned())
                 .collect();
-            let cells: Vec<Div> = quick
-                .iter()
-                .map(|s| div().w(px(400.)).child(self.row(s, cx)))
+            // Responsive 2-column grid (RustyFiles quick setup): each
+            // cell flexes to half the card, text wraps inside its own
+            // cell, toggle column is reserved — no overlap at any width.
+            let quick_rows: Vec<Div> = quick
+                .chunks(2)
+                .map(|pair| {
+                    div().flex().gap_2().children(
+                        pair.iter()
+                            .map(|s| {
+                                div()
+                                    .flex_1()
+                                    .min_w(px(0.))
+                                    .overflow_hidden()
+                                    .child(self.row(s, cx))
+                            })
+                            .collect::<Vec<_>>(),
+                    )
+                })
+                .collect();
+            let feature_cells: Vec<(&'static str, &'static str, &'static str, bool)> = vec![
+                (
+                    "start",
+                    "Start with Windows",
+                    "Launch Rusty Settings when you sign in (HKCU Run).",
+                    self.start_with_windows,
+                ),
+                (
+                    "glass",
+                    "HyperGlass frosted glass",
+                    "Frosted glass window look. Blur/opacity in Appearance.",
+                    self.settings.hyperglass,
+                ),
+                (
+                    "admin",
+                    "Features that need administrator rights",
+                    "Preference saved now; elevation helper arrives in v2.1.",
+                    self.settings.admin_features,
+                ),
+                (
+                    "anim",
+                    "Smooth animations",
+                    "Spring switches, page fade/slide. Off = instant.",
+                    self.settings.animations,
+                ),
+            ];
+            let feature_rows: Vec<Div> = feature_cells
+                .chunks(2)
+                .map(|pair| {
+                    div().flex().gap_2().children(
+                        pair.iter()
+                            .map(|(id, title, desc, on)| {
+                                div()
+                                    .flex_1()
+                                    .min_w(px(0.))
+                                    .overflow_hidden()
+                                    .child(self.feature_row(id, title, desc, *on, cx))
+                            })
+                            .collect::<Vec<_>>(),
+                    )
+                })
                 .collect();
             main = main
                 .child(div().rounded(px(8.)).border_1().border_color(rgb(p.border)).bg(rgb(p.card))
-                    .flex().flex_col().p_4().gap_2()
+                    .flex().flex_col().p_4().gap_2().overflow_hidden()
                     .child(div().flex().gap_2().items_center()
                         .child(div().font_weight(FontWeight::BOLD).text_lg().child("✦ Quick setup"))
                         .child(div().text_sm().text_color(rgb(p.muted))
                             .child(format!("{} settings · every change is undoable", total))))
                     .child(div().text_sm().text_color(rgb(p.muted))
                         .child("What we suggest to get the most out of Windows. Nothing turns on unless you turn it on."))
-                    .child(div().flex().flex_wrap().children(cells))
+                    .children(quick_rows)
                     .child(div().h(px(1.)).bg(rgb(p.border)))
-                    .child(div().flex().flex_wrap().children(vec![
-                        div().w(px(400.)).child(self.feature_row(
-                            "start",
-                            "Start with Windows",
-                            "Launch Rusty Settings when you sign in (HKCU Run).",
-                            self.start_with_windows,
-                            cx,
-                        )),
-                        div().w(px(400.)).child(self.feature_row(
-                            "glass",
-                            "HyperGlass frosted glass",
-                            "Frosted glass window look.",
-                            self.settings.hyperglass,
-                            cx,
-                        )),
-                        div().w(px(400.)).child(self.feature_row(
-                            "admin",
-                            "Features that need administrator rights",
-                            "Preference saved now; elevation helper arrives in v2.1.",
-                            self.settings.admin_features,
-                            cx,
-                        )),
-                        div().w(px(400.)).child(self.feature_row(
-                            "anim",
-                            "Smooth animations",
-                            "Spring switches, page fade/slide. Off = instant.",
-                            self.settings.animations,
-                            cx,
-                        )),
-                    ])))
+                    .children(feature_rows))
                 .child(div().font_weight(FontWeight::SEMIBOLD).child("Quick access"))
                 .child(div().flex().flex_wrap().gap_3().children(cats.iter().map(|cat| {
                     let page = cat.clone();
@@ -1000,33 +1127,104 @@ impl Render for RustyApp {
                         .collect::<Vec<_>>(),
                 );
         } else if self.page == "Appearance" && self.query.is_empty() {
+            // RustyFiles-style Appearance page: theme cards, accent
+            // swatches, HyperGlass blur/opacity sliders, density.
             let theme: ThemeMode = self.settings.theme;
-            main = main.child(div().text_xl().font_weight(FontWeight::BOLD).child("Appearance"))
-                .child(div().rounded(px(8.)).border_1().border_color(rgb(p.border)).bg(rgb(p.card))
-                    .flex().flex_col()
-                    .child(div().flex().items_center().gap_3().px_4().py_3()
-                        .child(div().flex_1().flex().flex_col().gap(px(2.))
-                            .child(div().font_weight(FontWeight::SEMIBOLD).child("Theme"))
-                            .child(div().text_sm().text_color(rgb(p.muted))
-                                .child("Light, Dark, or follow Windows. Saved to settings.toml.")))
-                        .child(div().id("theme").cursor_pointer().px_3().py_1().rounded_lg()
-                            .border_1().border_color(rgb(p.border)).bg(rgb(p.panel))
-                            .on_click(cx.listener(|app, _, _, cx| {
-                                app.settings.theme = app.settings.theme.next();
-                                app.save_settings(); cx.notify();
-                            }))
-                            .child(format!("{}  ›", theme.label()))))
-                    .child(div().flex().items_center().gap_3().px_4().py_3()
-                        .child(div().flex_1().flex().flex_col().gap(px(2.))
-                            .child(div().font_weight(FontWeight::SEMIBOLD).child("Animations"))
-                            .child(div().text_sm().text_color(rgb(p.muted))
-                                .child("Spring switches + page fade/slide. Frames only while moving; zero idle cost.")))
-                        .child(div().id("anim").cursor_pointer()
-                            .on_click(cx.listener(|app, _, _, cx| {
-                                app.settings.animations = !app.settings.animations;
-                                app.save_settings(); cx.notify();
-                            }))
-                            .child(switch(p, self.settings.animations, false, "pref-animations", self.settings.animations)))));
+            let accents: [(&str, &str, u32); 6] = [
+                ("Rust orange", "#E8683A", 0xE8683A),
+                ("Blue", "#3A7BD5", 0x3A7BD5),
+                ("Green", "#3FA46A", 0x3FA46A),
+                ("Purple", "#8B5CF6", 0x8B5CF6),
+                ("Pink", "#E35D8F", 0xE35D8F),
+                ("Grey", "#8A8378", 0x8A8378),
+            ];
+            main = main
+                .child(div().text_xl().font_weight(FontWeight::BOLD).child("Appearance"))
+                .child(section(p, "THEME", div().flex().gap_3().children(
+                    [ThemeMode::Light, ThemeMode::Dark, ThemeMode::System]
+                        .iter()
+                        .map(|m| {
+                            let mode = *m;
+                            let active = theme == mode;
+                            div()
+                                .id(SharedString::from(format!("theme-{}", mode.label())))
+                                .cursor_pointer()
+                                .flex_1()
+                                .min_w(px(0.))
+                                .p_4()
+                                .rounded(px(8.))
+                                .border_1()
+                                .border_color(rgb(if active { p.accent } else { p.border }))
+                                .bg(rgb(if active { lerp_rgb(p.card, p.accent, 0.18) } else { p.panel }))
+                                .hover(|st| st.bg(rgb(p.hover)))
+                                .flex()
+                                .flex_col()
+                                .gap_2()
+                                .on_click(cx.listener(move |app, _, _, cx| {
+                                    app.settings.theme = mode;
+                                    app.save_settings();
+                                    cx.notify();
+                                }))
+                                .child(div().text_lg().child(match mode {
+                                    ThemeMode::Light => "☀",
+                                    ThemeMode::Dark => "☾",
+                                    ThemeMode::System => "◐",
+                                }))
+                                .child(div().font_weight(FontWeight::SEMIBOLD).child(mode.label()))
+                                .child(div().text_sm().text_color(rgb(p.muted)).child(match mode {
+                                    ThemeMode::Light => "Bright surfaces",
+                                    ThemeMode::Dark => "Near-black glass",
+                                    ThemeMode::System => "Follow Windows",
+                                }))
+                        })
+                        .collect::<Vec<_>>(),
+                )))
+                .child(section(p, "ACCENT", div().flex().gap_3().flex_wrap().children(
+                    accents
+                        .iter()
+                        .map(|(name, hex, rgbv)| {
+                            let hex = hex.to_string();
+                            let active = self.settings.accent.eq_ignore_ascii_case(&hex);
+                            div()
+                                .id(SharedString::from(format!("accent-{name}")))
+                                .cursor_pointer()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .px_3()
+                                .py_2()
+                                .rounded_full()
+                                .border_1()
+                                .border_color(rgb(if active { p.accent } else { p.border }))
+                                .bg(rgb(p.panel))
+                                .hover(|st| st.bg(rgb(p.hover)))
+                                .on_click(cx.listener(move |app, _, _, cx| {
+                                    app.settings.accent = hex.clone();
+                                    app.save_settings();
+                                    cx.notify();
+                                }))
+                                .child(div().size(px(16.)).rounded_full().bg(rgb(*rgbv)))
+                                .child(div().child(name.to_string()))
+                        })
+                        .collect::<Vec<_>>(),
+                )))
+                .child(section(p, "HYPERGLASS", div().flex().flex_col().gap_1()
+                    .child(self.feature_row("glass", "HyperGlass frosted glass",
+                        "Simulated frosted look, applied live. Real DWM backdrop blur is a later phase.",
+                        self.settings.hyperglass, cx))
+                    .child(slider_row(p, "Blur intensity",
+                        format!("{:.0}", self.settings.blur()),
+                        self.settings.blur() / 40.0, "blur", cx))
+                    .child(slider_row(p, "Surface opacity",
+                        format!("{:.0}%", self.settings.opacity() * 100.0),
+                        (self.settings.opacity() - 0.4) / 0.6, "opacity", cx))))
+                .child(section(p, "LAYOUT & MOTION", div().flex().flex_col().gap_1()
+                    .child(self.feature_row("density", "Compact density",
+                        "Tighter rows (52px) instead of comfortable (64px).",
+                        self.settings.compact, cx))
+                    .child(self.feature_row("anim", "Smooth animations",
+                        "Spring switches + page fade/slide. Frames only while moving; zero idle cost.",
+                        self.settings.animations, cx))));
         } else {
             main = main.children(self.grouped(&visible, cx));
             if visible.is_empty() {

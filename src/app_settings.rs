@@ -45,6 +45,12 @@ pub struct AppSettings {
     pub animations: bool,
     /// HyperGlass frosted-glass look (visual only).
     pub hyperglass: bool,
+    /// HyperGlass blur intensity 0..=40 (simulated frosted look).
+    pub hyperglass_blur: f32,
+    /// HyperGlass surface opacity 0.4..=1.0.
+    pub hyperglass_opacity: f32,
+    /// Compact row density (RustyFiles-style spacing choice).
+    pub compact: bool,
     /// Preference: show admin-only features (no elevation until v2.1 helper).
     pub admin_features: bool,
     pub start_page: String,
@@ -58,6 +64,9 @@ impl Default for AppSettings {
             accent: "#E8683A".into(),
             animations: true,
             hyperglass: true,
+            hyperglass_blur: 18.0,
+            hyperglass_opacity: 0.85,
+            compact: false,
             admin_features: false,
             start_page: "Home".into(),
             window_width: 1180.0,
@@ -80,6 +89,12 @@ impl AppSettings {
         let tmp = path.with_extension("toml.tmp");
         std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
         std::fs::rename(&tmp, path).map_err(|e| e.to_string())
+    }
+    pub fn blur(&self) -> f32 {
+        self.hyperglass_blur.clamp(0.0, 40.0)
+    }
+    pub fn opacity(&self) -> f32 {
+        self.hyperglass_opacity.clamp(0.4, 1.0)
     }
     pub fn accent_rgb(&self) -> u32 {
         u32::from_str_radix(self.accent.trim_start_matches('#'), 16).unwrap_or(0xE8683A)

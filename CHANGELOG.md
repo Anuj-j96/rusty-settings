@@ -1,5 +1,22 @@
 # Changelog
 
+## v2.0.1 — 2026-12-22 (Home overlap fix + HyperGlass controls)
+
+- **Home Quick setup overlap fixed** (found on real Windows): fixed
+  400px wrap cells replaced by a responsive 2-column grid; each cell
+  flexes to half the card, text column can shrink/wrap inside its own
+  cell (`min_w 0` + overflow hidden + truncated titles), toggle column
+  reserved (`flex_shrink_0`). Same pattern applied to feature rows and
+  every setting row — no overlap at any window width.
+- **HyperGlass controls** (RustyFiles-style, in Appearance): on/off,
+  blur intensity slider (0–40) and surface opacity slider (40–100%),
+  persisted in settings.toml, applied live to the simulated frosted
+  look (panel lift, hairlines, backdrop tint). Real DWM backdrop blur
+  needs a transparent window + composition APIs — deferred, documented.
+- **Appearance page like RustyFiles:** Light/Dark/System theme cards,
+  accent swatches (6), HyperGlass section, compact/comfortable density
+  toggle (52px/64px rows), animations toggle. Spring animation kept.
+
 ## v2.0.0 — 2026-12-22 (GPUI restart, max UI clone)
 
 Author's priority (2026-12-22): proper RustyFiles UI clone + smooth
