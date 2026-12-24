@@ -16,6 +16,9 @@ header; changes limited to `use` paths, shim types in
 - `src/v4/ui_font.rs` ← `crates/rf-app/src/ui_font.rs`
 - `src/v4/settings_find.rs` ← `crates/rf-app/src/settings_find.rs`
 - `src/v4/accent.rs` ← `crates/rf-win/src/accent.rs`
+- `src/v4/select_box.rs` ← `crates/rf-app/src/select_box.rs` (stage 2;
+  Turkish source strings translated to English, platform-window
+  dark-mode/capture calls shimmed in `src/v4/shim.rs`)
 - Excerpts adapted in `src/bin/rusty-settings-v4.rs`:
   `crates/rf-app/src/settings_view.rs` (switch, card/shell/card_body,
   nav column metrics) and `crates/rf-app/src/workspace.rs`

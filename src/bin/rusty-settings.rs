@@ -1193,12 +1193,14 @@ impl Render for RustyApp {
                                 .child(div().text_lg().child(match mode {
                                     ThemeMode::Light => "☀",
                                     ThemeMode::Dark => "☾",
+                                    ThemeMode::Black => "●",
                                     ThemeMode::System => "◐",
                                 }))
                                 .child(div().font_weight(FontWeight::SEMIBOLD).child(mode.label()))
                                 .child(div().text_sm().text_color(rgb(p.muted)).child(match mode {
                                     ThemeMode::Light => "Bright surfaces",
                                     ThemeMode::Dark => "Near-black glass",
+                                    ThemeMode::Black => "Pure black OLED",
                                     ThemeMode::System => "Follow Windows",
                                 }))
                         })

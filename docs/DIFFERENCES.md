@@ -14,19 +14,22 @@ differs visually is a bug in the copy.
    "Settings" tab chip, no "+" button.
 4. English text only (upstream source strings are Turkish).
 
-## Stage-1 limitations (to close in later stages)
+## Stage-2 state / remaining limitations
 
-- HyperGlass engine (`rf-glass`, `glass.rs`, `glass_watch.rs`) not
-  copied yet: Mica/Acrylic/Solid materials only, `p.liquid` always
-  false, so liquid switch/slider rendering is compiled but inactive.
-- `fluent_menu.rs` / `select_box.rs` exact Acrylic dropdown not yet
-  copied: enum/link/admin rows show a state label in stage 1.
-- Settings search box is a visual shell; full search
-  (`collect`/`matching`) is stage 2.
+- Stage 2 done: material modes (HyperGlass/Acrylic/Mica/Solid) with
+  surface-opacity + blur sliders persisted in settings.toml, grouped
+  collapsible nav with scroll, Home/Favourites/Presets/History/
+  Appearance pages, exact `select_box.rs` dropdowns, working search
+  with found pulse, dark default + light/black themes.
+- HyperGlass capture engine (`rf-glass`, `glass.rs`, `glass_watch.rs`)
+  not copied: Glass material uses DWM Acrylic blur-behind + our
+  opacity veil; blur slider is a saved preference, DWM blur amount
+  is system-fixed. `fluent_menu.rs` not copied (select_box only).
 - Accent colour read once at palette build; live registry watcher
   (`follow_system_accent`) is shimmed to a no-op watcher.
 - User theme folders (`themes.rs`) not copied; palette unmodified.
-- Narrow-window icon-strip nav (<640px pane) not yet ported.
+- Narrow-window icon-strip nav (<760px) is our adaptation, not yet
+  pixel-matched to upstream.
 - Windows 10: no Mica material — palette paints its own ground /
   Acrylic fallback per upstream `window_material`; the window will
   not be pixel-identical to Windows 11 there.

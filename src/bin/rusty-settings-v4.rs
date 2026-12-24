@@ -1,17 +1,18 @@
-//! Rusty Settings v4 stage 1: exact RustyFiles UI port spike.
-//! Window frame + nav + one category page on their exact stack
-//! (rf-gpui fork + gpui-kit 1.0.0), copied modules in src/v4/
-//! (MIT, (c) 2026 Özer Güzel, see THIRD_PARTY_NOTICES.md), rows wired
-//! to our existing engine/catalog. Stage 1 only: other categories are
-//! listed in nav; Explorer page is the wired proof page.
+//! Rusty Settings v4 stage 2: exact RustyFiles UI port.
+//! Their stack (rf-gpui fork + gpui-kit 1.0.0), copied modules in
+//! src/v4/ (MIT, (c) 2026 Özer Güzel, THIRD_PARTY_NOTICES.md), our
+//! engine/catalog/pages: Home, Favourites, Presets, History,
+//! Appearance (material/blur/opacity), grouped nav, exact
+//! select_box dropdowns, working search.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 #[path = "../v4/accent.rs"]
 mod accent;
 #[path = "../v4/liquid.rs"]
 mod liquid;
+#[path = "../v4/select_box.rs"]
+mod select_box;
 #[path = "../v4/settings_find.rs"]
-#[allow(dead_code)]
 mod settings_find;
 #[path = "../v4/shim.rs"]
 mod shim;
@@ -20,17 +21,21 @@ mod theme;
 #[path = "../v4/ui_font.rs"]
 mod ui_font;
 
-// Shim module aliases the copied files expect at crate root.
-use shim::{glass, icons, look, settings, themes};
+use shim::{fluent_menu, glass, glass_watch, icons, look, settings, text_menu, themes};
+use std::collections::HashSet;
+use std::path::PathBuf;
 
 use gpui_kit::assets::IconName as L;
+use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{h_flex, v_flex, Icon, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use rusty_settings::app_settings::{AppSettings, ThemeMode};
 use rusty_settings::catalog::Catalog;
 use rusty_settings::engine::Engine;
 use rusty_settings::history::default_state_dir;
-use rusty_settings::model::{SettingKind, State};
+use rusty_settings::model::{Setting, SettingKind, State};
+use rusty_settings::prefs::Favourites;
 use theme::Palette;
 
 #[cfg(windows)]
@@ -38,9 +43,63 @@ type Backend = rusty_settings::backend::RegistryBackend;
 #[cfg(not(windows))]
 type Backend = rusty_settings::backend::MockBackend;
 
-/// Nav metrics copied from settings_view.rs @35ed0f0.
 const NAV_W: f32 = 232.0;
-const TITLEBAR_LEAD: f32 = 32.0; // workspace.rs
+const TITLEBAR_LEAD: f32 = 32.0;
+
+const GROUPS: &[(&str, &[&str])] = &[
+    (
+        "Personalize",
+        &[
+            "Personalization",
+            "Taskbar",
+            "Start",
+            "Lock Screen",
+            "Widgets",
+        ],
+    ),
+    (
+        "System",
+        &[
+            "System",
+            "Explorer",
+            "Multitasking",
+            "Clipboard",
+            "Notifications",
+            "Power",
+            "Update",
+            "Apps",
+        ],
+    ),
+    ("Privacy & Security", &["Privacy", "Security"]),
+    (
+        "Devices & Network",
+        &[
+            "Display",
+            "Sound",
+            "Network",
+            "Input",
+            "Gaming",
+            "Accessibility",
+        ],
+    ),
+    (
+        "Advanced",
+        &[
+            "Developer",
+            "Search",
+            "Admin",
+            "Debloat",
+            "Windows Settings",
+        ],
+    ),
+];
+const PAGES: &[(&str, L)] = &[
+    ("Home", L::House),
+    ("Favourites", L::Star),
+    ("Presets", L::SlidersHorizontal),
+    ("History", L::RotateCcw),
+    ("Appearance", L::Palette),
+];
 
 fn category_icon(cat: &str) -> L {
     match cat {
@@ -52,8 +111,7 @@ fn category_icon(cat: &str) -> L {
         "Accessibility" => L::Eye,
         "Input" => L::Keyboard,
         "Gaming" => L::Gamepad2,
-        "Multitasking" => L::LayoutGrid,
-        "Start" => L::LayoutGrid,
+        "Multitasking" | "Start" | "Widgets" => L::LayoutGrid,
         "Notifications" => L::Bell,
         "Clipboard" => L::Clipboard,
         "Display" => L::Monitor,
@@ -66,15 +124,57 @@ fn category_icon(cat: &str) -> L {
         "Power" => L::Zap,
         "Lock Screen" => L::Lock,
         "Search" => L::Search,
-        "Widgets" => L::LayoutGrid,
         "Admin" => L::ShieldAlert,
         "Debloat" => L::Trash,
         _ => L::Settings,
     }
 }
 
-/// Windows 11 switch, copied from settings_view.rs::switch @35ed0f0
-/// (state word English per brief §5.4; liquid track when p.liquid).
+fn push_shim_state(s: &AppSettings) {
+    *settings::THEME.lock().unwrap() = match s.theme {
+        ThemeMode::Light => settings::ThemePref::Light,
+        ThemeMode::Dark => settings::ThemePref::Dark,
+        ThemeMode::Black => settings::ThemePref::Black,
+        ThemeMode::System => settings::ThemePref::System,
+    };
+    *settings::BACKDROP.lock().unwrap() = match s.material.as_str() {
+        "solid" => settings::BackdropPref::Solid,
+        "mica" => settings::BackdropPref::Mica,
+        "acrylic" => settings::BackdropPref::Acrylic,
+        _ => settings::BackdropPref::Glass,
+    };
+    // opacity 0.4..1.0 -> hg surface 0..100 (readable default 0.92 -> 87)
+    *settings::HG_SURFACE.lock().unwrap() =
+        (((s.opacity() - 0.4) / 0.6) * 100.0).clamp(0.0, 100.0) as u8;
+    *settings::ANIMATIONS.lock().unwrap() = s.animations;
+}
+
+fn material_appearance(s: &AppSettings) -> WindowBackgroundAppearance {
+    match s.material.as_str() {
+        "solid" => WindowBackgroundAppearance::Opaque,
+        "mica" => theme::main_window_material(WindowBackgroundAppearance::MicaBackdrop),
+        // Glass + Acrylic: DWM blur-behind (works Win10+); surface
+        // opacity slider controls our veil over it.
+        _ => WindowBackgroundAppearance::Blurred,
+    }
+}
+
+/// Palette with user opacity applied to surface washes so text stays
+/// readable at default 0.92 (stage-1 wallpaper-bleed fix).
+fn palette(window: &Window, s: &AppSettings) -> Palette {
+    let mut p = Palette::for_window(window);
+    if s.material != "solid" && s.theme != ThemeMode::Black {
+        let o = s.opacity();
+        p.window_bg.a = p.window_bg.a.max(o * 0.85);
+        p.content_bg.a = p.content_bg.a.max(o);
+        p.sidebar_bg.a = p.sidebar_bg.a.max(o * 0.9);
+        p.titlebar_bg.a = p.titlebar_bg.a.max(o * 0.85);
+        p.tile_bg.a = p.tile_bg.a.max(0.55);
+        p.hover.a = p.hover.a.max(0.10);
+    }
+    p
+}
+
 fn switch(
     id: impl Into<ElementId>,
     p: &Palette,
@@ -116,91 +216,915 @@ fn switch(
         .into_any_element()
 }
 
-/// Card shell + body, copied from settings_view.rs::{shell,card_body}
-/// @35ed0f0 (found-mark/search machinery omitted in stage 1).
-fn card(
-    p: &Palette,
-    icon: L,
-    title: String,
-    desc: Option<String>,
-    control: AnyElement,
-) -> AnyElement {
-    v_flex()
-        .w_full()
-        .rounded(theme::RADIUS)
-        .bg(p.hover)
+fn badge(p: &Palette, text: &str) -> AnyElement {
+    div()
+        .px_2()
+        .py_0p5()
+        .rounded_full()
         .border_1()
         .border_color(p.border)
-        .child(
-            h_flex()
-                .min_h(px(64.))
-                .px_4()
-                .py_3()
-                .gap_x_4()
-                .gap_y_2()
-                .items_center()
-                .flex_wrap()
-                .child(
-                    h_flex()
-                        .flex_1()
-                        .min_w(px(240.))
-                        .gap_4()
-                        .items_center()
-                        .child(
-                            Icon::new(icon)
-                                .size(px(18.))
-                                .flex_shrink_0()
-                                .text_color(p.text),
-                        )
-                        .child(
-                            v_flex()
-                                .flex_1()
-                                .min_w_0()
-                                .gap_0p5()
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .whitespace_normal()
-                                        .text_sm()
-                                        .child(title),
-                                )
-                                .children(desc.map(|d| {
-                                    div()
-                                        .min_w_0()
-                                        .whitespace_normal()
-                                        .text_xs()
-                                        .text_color(p.text_secondary)
-                                        .child(d)
-                                })),
-                        ),
-                )
-                .child(
-                    h_flex()
-                        .flex_shrink_0()
-                        .max_w_full()
-                        .ml_auto()
-                        .child(control),
-                ),
-        )
+        .bg(p.hover)
+        .text_xs()
+        .text_color(p.text_secondary)
+        .child(text.to_string())
         .into_any_element()
 }
 
 struct V4App {
     engine: Engine<Backend>,
-    categories: Vec<String>,
+    settings: AppSettings,
+    settings_path: PathBuf,
+    favourites: Favourites,
+    favourites_path: PathBuf,
     page: String,
     status: String,
     scroll: ScrollHandle,
     nav_scroll: ScrollHandle,
+    collapsed: HashSet<String>,
+    search_input: Option<Entity<InputState>>,
+    query: String,
+    found: Option<String>,
+    found_at: Option<std::time::Instant>,
+    preset_preview: Option<(String, Vec<String>)>,
+}
+
+impl V4App {
+    fn save_settings(&mut self, window: &mut Window) {
+        push_shim_state(&self.settings);
+        window.set_background_appearance(material_appearance(&self.settings));
+        if let Err(e) = self.settings.save(&self.settings_path) {
+            self.status = format!("Could not save appearance: {e}");
+        }
+    }
+
+    fn setting_card(
+        &mut self,
+        p: &Palette,
+        setting: &Setting,
+        idx: usize,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let state = self.engine.state(setting).unwrap_or(State::Unknown);
+        let gated = !setting.applies_to_build(self.engine.windows_build);
+        let fav = self.favourites.contains(&setting.id);
+        let found = self.found.as_deref() == Some(setting.id.as_str());
+        let pulse = if found {
+            self.found_at
+                .map(|t| {
+                    settings_find::pulse_opacity(
+                        t.elapsed().as_secs_f32()
+                            / settings_find::find_mark_for(self.settings.animations).as_secs_f32(),
+                    )
+                })
+                .unwrap_or(0.0)
+        } else {
+            0.0
+        };
+        let control: AnyElement = if setting.admin {
+            badge(p, "ADMIN")
+        } else if gated {
+            badge(p, "WINDOWS 11 ONLY")
+        } else {
+            match setting.kind {
+                SettingKind::Toggle => {
+                    let on = state == State::On;
+                    let id = setting.id.clone();
+                    switch(("sw", idx), p, on, {
+                        let entity = cx.entity().clone();
+                        move |_, cx| {
+                            entity.update(cx, |this, cx| {
+                                this.status = match this.engine.apply_setting(
+                                    &id,
+                                    if on { "off" } else { "on" },
+                                    false,
+                                ) {
+                                    Ok(out) => format!(
+                                        "{} — undo available{}",
+                                        out.description,
+                                        out.restart_notes
+                                            .first()
+                                            .map(|n| format!(" ({n})"))
+                                            .unwrap_or_default()
+                                    ),
+                                    Err(e) => format!("Failed: {e}"),
+                                };
+                                cx.notify();
+                            });
+                        }
+                    })
+                }
+                SettingKind::Enum => {
+                    let current = match &state {
+                        State::Enum(id) => setting
+                            .options
+                            .iter()
+                            .find(|o| &o.id == id)
+                            .map(|o| o.label.clone()),
+                        _ => None,
+                    }
+                    .unwrap_or_else(|| "Choose".into());
+                    let options: Vec<(String, String, bool)> = setting
+                        .options
+                        .iter()
+                        .map(|o| {
+                            (
+                                o.id.clone(),
+                                o.label.clone(),
+                                matches!(&state, State::Enum(id) if id == &o.id),
+                            )
+                        })
+                        .collect();
+                    let sid = setting.id.clone();
+                    let entity = cx.entity().clone();
+                    select_box::select_box(format!("enum-{}", setting.id), p, current, move |_| {
+                        options
+                            .iter()
+                            .map(|(oid, label, sel)| {
+                                let (sid, oid, entity) = (sid.clone(), oid.clone(), entity.clone());
+                                select_box::Choice::new(label.clone(), *sel, move |_, cx| {
+                                    entity.update(cx, |this, cx| {
+                                        this.status =
+                                            match this.engine.apply_setting(&sid, &oid, false) {
+                                                Ok(out) => {
+                                                    format!("{} — undo available", out.description)
+                                                }
+                                                Err(e) => format!("Failed: {e}"),
+                                            };
+                                        cx.notify();
+                                    });
+                                })
+                            })
+                            .collect()
+                    })
+                }
+                SettingKind::Link => {
+                    let uri = setting.uri.clone().unwrap_or_default();
+                    div()
+                        .id(("open", idx))
+                        .px_3()
+                        .py_1()
+                        .rounded(theme::RADIUS_SM)
+                        .border_1()
+                        .border_color(p.border)
+                        .bg(p.hover)
+                        .text_sm()
+                        .hover(|s| s.bg(p.pressed))
+                        .child("Open")
+                        .on_click(move |_, _, cx| {
+                            cx.open_url(&uri);
+                        })
+                        .into_any_element()
+                }
+            }
+        };
+        let sid = setting.id.clone();
+        let mut bg = p.hover;
+        if pulse > 0.0 {
+            bg = Hsla {
+                a: pulse,
+                ..p.accent
+            };
+        }
+        v_flex()
+            .w_full()
+            .rounded(theme::RADIUS)
+            .bg(bg)
+            .border_1()
+            .border_color(p.border)
+            .child(
+                h_flex()
+                    .min_h(px(if self.settings.compact { 52. } else { 64. }))
+                    .px_4()
+                    .py_3()
+                    .gap_x_4()
+                    .gap_y_2()
+                    .items_center()
+                    .flex_wrap()
+                    .child(
+                        h_flex()
+                            .flex_1()
+                            .min_w(px(240.))
+                            .gap_4()
+                            .items_center()
+                            .child(
+                                Icon::new(category_icon(&setting.category))
+                                    .size(px(18.))
+                                    .flex_shrink_0()
+                                    .text_color(p.text),
+                            )
+                            .child(
+                                v_flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .gap_0p5()
+                                    .child(
+                                        div()
+                                            .min_w_0()
+                                            .whitespace_normal()
+                                            .text_sm()
+                                            .child(setting.title.clone()),
+                                    )
+                                    .children((!setting.description.is_empty()).then(|| {
+                                        div()
+                                            .min_w_0()
+                                            .whitespace_normal()
+                                            .text_xs()
+                                            .text_color(p.text_secondary)
+                                            .child(setting.description.clone())
+                                    })),
+                            ),
+                    )
+                    .child(
+                        h_flex()
+                            .flex_shrink_0()
+                            .gap_3()
+                            .items_center()
+                            .ml_auto()
+                            .child(
+                                div()
+                                    .id(("fav", idx))
+                                    .size(px(28.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(theme::RADIUS_SM)
+                                    .hover(|s| s.bg(p.hover))
+                                    .child(
+                                        Icon::new(if fav { L::Star } else { L::Star })
+                                            .size(px(15.))
+                                            .text_color(if fav {
+                                                p.accent
+                                            } else {
+                                                p.text_tertiary
+                                            }),
+                                    )
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        let now = this.favourites.toggle(&sid);
+                                        let _ = this.favourites.save(&this.favourites_path);
+                                        this.status = if now {
+                                            "Added to Favourites".into()
+                                        } else {
+                                            "Removed from Favourites".into()
+                                        };
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(control),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn cards_for(
+        &mut self,
+        p: &Palette,
+        settings: Vec<Setting>,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        settings
+            .iter()
+            .enumerate()
+            .map(|(i, s)| self.setting_card(p, s, i, cx))
+            .collect()
+    }
+
+    fn slider(
+        &self,
+        p: &Palette,
+        id: &'static str,
+        frac: f32,
+        label: String,
+        apply: impl Fn(&mut Self, f32, &mut Window, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let apply = std::rc::Rc::new(apply);
+        let mut track = h_flex().relative().w(px(220.)).h(px(20.)).items_center();
+        track = track.child(
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .h(px(4.))
+                .rounded_full()
+                .bg(p.pressed),
+        );
+        track = track.child(
+            div()
+                .absolute()
+                .left_0()
+                .w(px(220.0 * frac.clamp(0.0, 1.0)))
+                .h(px(4.))
+                .rounded_full()
+                .bg(p.accent),
+        );
+        track = track.child(
+            div()
+                .absolute()
+                .left(px((220.0 * frac.clamp(0.0, 1.0) - 8.0).max(0.0)))
+                .size(px(16.))
+                .rounded_full()
+                .bg(p.text)
+                .border_1()
+                .border_color(p.border),
+        );
+        for i in 0..40 {
+            let apply = apply.clone();
+            track = track.child(div().id((id, i as usize)).w(px(5.5)).h_full().on_click(
+                cx.listener(move |this, _, window, cx| {
+                    apply(this, (i as f32 + 0.5) / 40.0, window, cx);
+                    cx.notify();
+                }),
+            ));
+        }
+        h_flex()
+            .gap_3()
+            .items_center()
+            .child(track)
+            .child(
+                div()
+                    .w(px(52.))
+                    .text_sm()
+                    .text_color(p.text_secondary)
+                    .child(label),
+            )
+            .into_any_element()
+    }
+
+    fn page_body(&mut self, p: &Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut out: Vec<AnyElement> = Vec::new();
+        if !self.query.trim().is_empty() {
+            let results: Vec<Setting> =
+                rusty_settings::search::search(&self.engine.catalog, &self.query)
+                    .into_iter()
+                    .cloned()
+                    .collect();
+            out.push(
+                div()
+                    .pb_1()
+                    .text_sm()
+                    .text_color(p.text_secondary)
+                    .child(format!(
+                        "{} result(s) for \"{}\" — Enter opens first deep link",
+                        results.len(),
+                        self.query
+                    ))
+                    .into_any_element(),
+            );
+            out.extend(self.cards_for(p, results, cx));
+            return out;
+        }
+        match self.page.as_str() {
+            "Home" => {
+                out.push(div().text_sm().text_color(p.text_secondary)
+                    .child("Quick setup — most-needed settings, one click. Star any setting to pin it in Favourites.")
+                    .into_any_element());
+                let quick_ids = [
+                    "personalization.dark_mode",
+                    "explorer.show_file_extensions",
+                    "taskbar.align_left",
+                    "privacy.advertising_id",
+                    "system.clipboard_history",
+                    "personalization.transparency",
+                ];
+                let quick: Vec<Setting> = quick_ids
+                    .iter()
+                    .filter_map(|id| self.engine.catalog.get(id).cloned())
+                    .collect();
+                let quick = if quick.is_empty() {
+                    self.engine
+                        .catalog
+                        .settings
+                        .iter()
+                        .filter(|s| s.kind == SettingKind::Toggle && !s.admin)
+                        .take(6)
+                        .cloned()
+                        .collect()
+                } else {
+                    quick
+                };
+                out.extend(self.cards_for(p, quick, cx));
+                out.push(
+                    div()
+                        .pt_3()
+                        .text_base()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child("Quick access")
+                        .into_any_element(),
+                );
+                for (name, icon) in PAGES.iter().skip(1) {
+                    let name = name.to_string();
+                    out.push(
+                        h_flex()
+                            .id(SharedString::from(format!("qa-{name}")))
+                            .h(px(44.))
+                            .px_4()
+                            .gap_3()
+                            .items_center()
+                            .rounded(theme::RADIUS)
+                            .bg(p.hover)
+                            .border_1()
+                            .border_color(p.border)
+                            .hover(|s| s.bg(p.pressed))
+                            .child(Icon::new(*icon).size(px(16.)).text_color(p.accent))
+                            .child(div().text_sm().child(name.clone()))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.page = name.clone();
+                                cx.notify();
+                            }))
+                            .into_any_element(),
+                    );
+                }
+            }
+            "Favourites" => {
+                let favs: Vec<Setting> = self
+                    .favourites
+                    .ids
+                    .iter()
+                    .filter_map(|id| self.engine.catalog.get(id).cloned())
+                    .collect();
+                if favs.is_empty() {
+                    out.push(
+                        div()
+                            .text_sm()
+                            .text_color(p.text_secondary)
+                            .child(
+                                "No favourites yet — tap the star on any setting to pin it here.",
+                            )
+                            .into_any_element(),
+                    );
+                }
+                out.extend(self.cards_for(p, favs, cx));
+            }
+            "Presets" => {
+                for (i, preset) in self.engine.catalog.presets.clone().iter().enumerate() {
+                    let pid = preset.id.clone();
+                    let previewing = self
+                        .preset_preview
+                        .as_ref()
+                        .map(|(id, _)| id == &pid)
+                        .unwrap_or(false);
+                    let mut card = v_flex()
+                        .w_full()
+                        .rounded(theme::RADIUS)
+                        .bg(p.hover)
+                        .border_1()
+                        .border_color(p.border)
+                        .px_4()
+                        .py_3()
+                        .gap_2()
+                        .child(
+                            h_flex()
+                                .gap_3()
+                                .items_center()
+                                .child(
+                                    v_flex()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .child(div().text_sm().child(preset.title.clone()))
+                                        .child(
+                                            div()
+                                                .text_xs()
+                                                .text_color(p.text_secondary)
+                                                .child(preset.description.clone()),
+                                        ),
+                                )
+                                .child(
+                                    div()
+                                        .id(("preset-preview", i))
+                                        .px_3()
+                                        .py_1()
+                                        .rounded(theme::RADIUS_SM)
+                                        .border_1()
+                                        .border_color(p.border)
+                                        .text_sm()
+                                        .hover(|s| s.bg(p.pressed))
+                                        .child("Preview")
+                                        .on_click(cx.listener({
+                                            let pid = pid.clone();
+                                            move |this, _, _, cx| {
+                                                if let Some(pr) =
+                                                    this.engine.catalog.preset(&pid).cloned()
+                                                {
+                                                    let lines = this
+                                                        .engine
+                                                        .preset_preview(&pr)
+                                                        .unwrap_or_else(|e| vec![e]);
+                                                    this.preset_preview =
+                                                        Some((pid.clone(), lines));
+                                                }
+                                                cx.notify();
+                                            }
+                                        })),
+                                )
+                                .child(
+                                    div()
+                                        .id(("preset-apply", i))
+                                        .px_3()
+                                        .py_1()
+                                        .rounded(theme::RADIUS_SM)
+                                        .bg(p.accent)
+                                        .text_color(p.accent_text)
+                                        .text_sm()
+                                        .child("Apply")
+                                        .on_click(cx.listener({
+                                            let pid = pid.clone();
+                                            move |this, _, _, cx| {
+                                                this.status =
+                                                    match this.engine.apply_preset(&pid, false) {
+                                                        Ok(out) => format!(
+                                                            "{} — single undo available",
+                                                            out.description
+                                                        ),
+                                                        Err(e) => format!("Failed: {e}"),
+                                                    };
+                                                this.preset_preview = None;
+                                                cx.notify();
+                                            }
+                                        })),
+                                ),
+                        );
+                    if previewing {
+                        if let Some((_, lines)) = &self.preset_preview {
+                            for line in lines {
+                                card = card.child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(p.text_secondary)
+                                        .child(line.clone()),
+                                );
+                            }
+                        }
+                    }
+                    out.push(card.into_any_element());
+                }
+            }
+            "History" => {
+                out.push(
+                    div()
+                        .id("undo-last")
+                        .px_3()
+                        .py_1()
+                        .rounded(theme::RADIUS_SM)
+                        .bg(p.accent)
+                        .text_color(p.accent_text)
+                        .text_sm()
+                        .child("Undo last change")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.status = match this.engine.undo_last() {
+                                Ok(out) => out.description,
+                                Err(e) => format!("{e}"),
+                            };
+                            cx.notify();
+                        }))
+                        .into_any_element(),
+                );
+                for batch in self.engine.history.batches.iter().rev().take(30) {
+                    let title = batch
+                        .changes
+                        .first()
+                        .map(|c| c.setting_id.clone())
+                        .unwrap_or_else(|| format!("Batch {}", batch.id));
+                    out.push(
+                        h_flex()
+                            .w_full()
+                            .px_4()
+                            .py_3()
+                            .gap_3()
+                            .items_center()
+                            .rounded(theme::RADIUS)
+                            .bg(p.hover)
+                            .border_1()
+                            .border_color(p.border)
+                            .child(
+                                v_flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(div().text_sm().child(title))
+                                    .child(div().text_xs().text_color(p.text_secondary).child(
+                                        format!(
+                                            "{} change(s){}",
+                                            batch.changes.len(),
+                                            if batch.undone { " · undone" } else { "" }
+                                        ),
+                                    )),
+                            )
+                            .when(!batch.undone, |d| {
+                                let bid = batch.id;
+                                d.child(
+                                    div()
+                                        .id(("undo-batch", bid as usize))
+                                        .px_3()
+                                        .py_1()
+                                        .rounded(theme::RADIUS_SM)
+                                        .border_1()
+                                        .border_color(p.border)
+                                        .text_sm()
+                                        .hover(|s| s.bg(p.pressed))
+                                        .child("Undo")
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.status = match this.engine.undo_batch(bid) {
+                                                Ok(out) => out.description,
+                                                Err(e) => format!("Failed: {e}"),
+                                            };
+                                            cx.notify();
+                                        })),
+                                )
+                            })
+                            .into_any_element(),
+                    );
+                }
+                if self.engine.history.batches.is_empty() {
+                    out.push(
+                        div()
+                            .text_sm()
+                            .text_color(p.text_secondary)
+                            .child("No changes yet.")
+                            .into_any_element(),
+                    );
+                }
+            }
+            "Appearance" => {
+                let s = self.settings.clone();
+                // Theme
+                let theme_label = s.theme.label().to_string();
+                let entity = cx.entity().clone();
+                let theme_box = select_box::select_box("theme", p, theme_label, move |_| {
+                    [
+                        ThemeMode::Dark,
+                        ThemeMode::Light,
+                        ThemeMode::Black,
+                        ThemeMode::System,
+                    ]
+                    .iter()
+                    .map(|m| {
+                        let (m, entity) = (*m, entity.clone());
+                        select_box::Choice::new(m.label(), false, move |window, cx| {
+                            entity.update(cx, |this, cx| {
+                                this.settings.theme = m;
+                                this.save_settings(window);
+                                cx.notify();
+                            });
+                        })
+                    })
+                    .collect()
+                });
+                out.push(self.simple_card(
+                    p,
+                    L::Palette,
+                    "Theme",
+                    "Dark is default. Black is pure OLED.",
+                    theme_box,
+                ));
+                // Material
+                let mat_label = match s.material.as_str() {
+                    "solid" => "Solid",
+                    "mica" => "Mica",
+                    "acrylic" => "Acrylic",
+                    _ => "HyperGlass",
+                }
+                .to_string();
+                let entity = cx.entity().clone();
+                let mat_box = select_box::select_box("material", p, mat_label, move |_| {
+                    [
+                        ("glass", "HyperGlass"),
+                        ("mica", "Mica"),
+                        ("acrylic", "Acrylic"),
+                        ("solid", "Solid"),
+                    ]
+                    .iter()
+                    .map(|(id, label)| {
+                        let (id, entity) = (id.to_string(), entity.clone());
+                        select_box::Choice::new(*label, false, move |window, cx| {
+                            entity.update(cx, |this, cx| {
+                                this.settings.material = id.clone();
+                                this.settings.hyperglass = id == "glass";
+                                this.save_settings(window);
+                                cx.notify();
+                            });
+                        })
+                    })
+                    .collect()
+                });
+                out.push(self.simple_card(
+                    p,
+                    L::Layers,
+                    "Background material",
+                    "HyperGlass/Acrylic blur behind window. Solid = fully opaque.",
+                    mat_box,
+                ));
+                // Opacity slider
+                let opacity_slider = self.slider(
+                    p,
+                    "opacity",
+                    (s.opacity() - 0.4) / 0.6,
+                    format!("{}%", (s.opacity() * 100.0) as i32),
+                    |this, f, window, _| {
+                        this.settings.hyperglass_opacity = 0.4 + f * 0.6;
+                        this.save_settings(window);
+                    },
+                    cx,
+                );
+                out.push(self.simple_card(
+                    p,
+                    L::Eye,
+                    "Surface opacity",
+                    "Higher = more readable, less wallpaper bleed.",
+                    opacity_slider,
+                ));
+                // Blur slider (veil strength proxy; DWM blur fixed)
+                let blur_slider = self.slider(
+                    p,
+                    "blur",
+                    s.blur() / 40.0,
+                    format!("{}", s.blur() as i32),
+                    |this, f, window, _| {
+                        this.settings.hyperglass_blur = f * 40.0;
+                        this.save_settings(window);
+                    },
+                    cx,
+                );
+                out.push(self.simple_card(
+                    p,
+                    L::Droplet,
+                    "Blur intensity",
+                    "Frosted strength preference (saved; DWM blur amount is system-fixed).",
+                    blur_slider,
+                ));
+                // Accent swatches
+                let mut swatches = h_flex().gap_2().items_center();
+                for (i, hex) in [
+                    "#E8683A", "#60CDFF", "#4CC2FF", "#8764B8", "#E81123", "#107C10",
+                ]
+                .iter()
+                .enumerate()
+                {
+                    let hex = hex.to_string();
+                    let rgb = u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap_or(0);
+                    swatches = swatches.child(
+                        div()
+                            .id(("accent", i))
+                            .size(px(24.))
+                            .rounded_full()
+                            .bg(rgb_color(rgb))
+                            .border_1()
+                            .border_color(p.border)
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.settings.accent = hex.clone();
+                                this.save_settings(window);
+                                cx.notify();
+                            })),
+                    );
+                }
+                out.push(self.simple_card(
+                    p,
+                    L::Paintbrush,
+                    "Accent colour",
+                    "Saved preference; system accent following stays live.",
+                    swatches.into_any_element(),
+                ));
+                // Density + animations
+                let compact = s.compact;
+                out.push(self.simple_card(
+                    p,
+                    L::Rows3,
+                    "Compact density",
+                    "Shorter setting rows.",
+                    switch("density", p, compact, {
+                        let entity = cx.entity().clone();
+                        move |window, cx| {
+                            entity.update(cx, |this, cx| {
+                                this.settings.compact = !compact;
+                                this.save_settings(window);
+                                cx.notify();
+                            })
+                        }
+                    }),
+                ));
+                let anim = s.animations;
+                out.push(self.simple_card(
+                    p,
+                    L::Sparkles,
+                    "Animations",
+                    "Switch/pulse motion.",
+                    switch("animations", p, anim, {
+                        let entity = cx.entity().clone();
+                        move |window, cx| {
+                            entity.update(cx, |this, cx| {
+                                this.settings.animations = !anim;
+                                this.save_settings(window);
+                                cx.notify();
+                            })
+                        }
+                    }),
+                ));
+            }
+            category => {
+                let settings: Vec<Setting> = self
+                    .engine
+                    .catalog
+                    .settings
+                    .iter()
+                    .filter(|s| s.category == category)
+                    .cloned()
+                    .collect();
+                out.extend(self.cards_for(p, settings, cx));
+            }
+        }
+        out
+    }
+
+    fn simple_card(
+        &self,
+        p: &Palette,
+        icon: L,
+        title: &str,
+        desc: &str,
+        control: AnyElement,
+    ) -> AnyElement {
+        h_flex()
+            .w_full()
+            .min_h(px(64.))
+            .px_4()
+            .py_3()
+            .gap_4()
+            .items_center()
+            .flex_wrap()
+            .rounded(theme::RADIUS)
+            .bg(p.hover)
+            .border_1()
+            .border_color(p.border)
+            .child(
+                h_flex()
+                    .flex_1()
+                    .min_w(px(220.))
+                    .gap_4()
+                    .items_center()
+                    .child(
+                        Icon::new(icon)
+                            .size(px(18.))
+                            .flex_shrink_0()
+                            .text_color(p.text),
+                    )
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .child(div().text_sm().child(title.to_string()))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(p.text_secondary)
+                                    .child(desc.to_string()),
+                            ),
+                    ),
+            )
+            .child(h_flex().flex_shrink_0().ml_auto().child(control))
+            .into_any_element()
+    }
+}
+
+fn rgb_color(rgb: u32) -> Hsla {
+    gpui_kit::rgb(rgb).into()
 }
 
 impl Render for V4App {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = Palette::for_window(window);
-        // Title bar: workspace.rs::render_titlebar shape — TitleBar,
-        // 32px lead with panel button, one non-closable Settings tab
-        // chip, no "+" (brief §5.3). Window buttons come from TitleBar.
+        if self.search_input.is_none() {
+            let input = cx.new(|cx| InputState::new(window, cx).placeholder("Search settings"));
+            cx.subscribe_in(
+                &input,
+                window,
+                |this: &mut Self, input, ev: &InputEvent, _, cx| match ev {
+                    InputEvent::Change => {
+                        this.query = input.read(cx).value().to_string();
+                        cx.notify();
+                    }
+                    InputEvent::PressEnter { .. } => {
+                        if let Some(first) =
+                            rusty_settings::search::search(&this.engine.catalog, &this.query)
+                                .first()
+                        {
+                            if first.kind == SettingKind::Link {
+                                if let Some(uri) = &first.uri {
+                                    cx.open_url(uri);
+                                }
+                            } else {
+                                this.found = Some(first.id.clone());
+                                this.found_at = Some(std::time::Instant::now());
+                                this.page = first.category.clone();
+                                this.query.clear();
+                            }
+                        }
+                        cx.notify();
+                    }
+                    _ => {}
+                },
+            )
+            .detach();
+            self.search_input = Some(input);
+        }
+        let p = palette(window, &self.settings);
+        let narrow = f32::from(window.bounds().size.width) < 760.0;
         let titlebar = TitleBar::new()
             .h(theme::titlebar_h())
             .bg(p.titlebar_bg)
@@ -247,11 +1171,46 @@ impl Render for V4App {
                     ),
             );
 
-        // Nav column: settings_view.rs::render nav (232px, px_3 pt_5,
-        // title, search box shell, 36px rows, selection pill).
+        let nav_row = |this: &Self, name: &str, icon: L, cx: &mut Context<Self>| {
+            let on = this.page == name && this.query.is_empty();
+            let name_owned = name.to_string();
+            h_flex()
+                .id(SharedString::from(format!("nav-{name}")))
+                .h(px(36.))
+                .px_3()
+                .gap_3()
+                .items_center()
+                .relative()
+                .rounded(theme::RADIUS_SM)
+                .text_sm()
+                .when(on, |d| d.bg(p.selection).child(theme::selection_pill(&p)))
+                .when(!on, |d| d.hover(|s| s.bg(p.hover)))
+                .child(
+                    Icon::new(icon)
+                        .size(px(16.))
+                        .flex_shrink_0()
+                        .text_color(if on { p.accent } else { p.text_secondary }),
+                )
+                .when(!narrow, |d| {
+                    d.child(
+                        div()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .child(name.to_string()),
+                    )
+                })
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.page = name_owned.clone();
+                    this.query.clear();
+                    cx.notify();
+                }))
+        };
+
         let mut nav = v_flex()
             .id("settings-nav")
-            .w(px(NAV_W))
+            .w(px(if narrow { 60. } else { NAV_W }))
             .flex_shrink_0()
             .h_full()
             .overflow_y_scroll()
@@ -259,173 +1218,129 @@ impl Render for V4App {
             .px_3()
             .pt_5()
             .gap_0p5()
-            .child(
-                div()
-                    .px_2()
-                    .pb_3()
-                    .text_xl()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child("Settings"),
-            )
-            .child(
-                h_flex()
-                    .h(px(32.))
-                    .mb_2()
-                    .px_2()
-                    .gap_1()
-                    .items_center()
-                    .rounded(theme::RADIUS_SM)
-                    .bg(p.hover)
-                    .border_1()
-                    .border_color(p.border)
-                    .child(
-                        Icon::new(L::Search)
-                            .size(px(14.))
-                            .flex_shrink_0()
-                            .text_color(p.text_secondary),
-                    )
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(p.text_tertiary)
-                            .child("Search settings"),
-                    ),
-            );
-        for (i, cat) in self.categories.iter().enumerate() {
-            let on = *cat == self.page;
-            let cat_name = cat.clone();
-            nav = nav.child(
-                h_flex()
-                    .id(("set-nav", i))
-                    .h(px(36.))
-                    .px_3()
-                    .gap_3()
-                    .items_center()
-                    .relative()
-                    .rounded(theme::RADIUS_SM)
-                    .text_sm()
-                    .when(on, |d| d.bg(p.selection).child(theme::selection_pill(&p)))
-                    .when(!on, |d| d.hover(|s| s.bg(p.hover)))
-                    .child(
-                        Icon::new(category_icon(cat))
-                            .size(px(16.))
-                            .text_color(if on { p.accent } else { p.text_secondary }),
-                    )
-                    .child(
-                        div()
-                            .min_w_0()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .child(cat.clone()),
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.page = cat_name.clone();
-                        cx.notify();
-                    })),
-            );
-        }
-
-        // One wired category page (Explorer default; any nav pick
-        // renders its toggles through the same card/switch path).
-        let mut cards: Vec<AnyElement> = Vec::new();
-        for (idx, setting) in self
-            .engine
-            .catalog
-            .settings
-            .iter()
-            .filter(|s| s.category == self.page)
-            .enumerate()
-        {
-            let state = self.engine.state(setting).unwrap_or(State::Unknown);
-            let control: AnyElement = match setting.kind {
-                SettingKind::Toggle if !setting.admin => {
-                    let on = state == State::On;
-                    let id = setting.id.clone();
-                    switch(("sw", idx), &p, on, {
-                        let entity = cx.entity().clone();
-                        move |_, cx| {
-                            entity.update(cx, |this, cx| {
-                                let value = if on { "off" } else { "on" };
-                                this.status = match this.engine.apply_setting(&id, value, false) {
-                                    Ok(out) => format!(
-                                        "{} — undo available{}",
-                                        out.description,
-                                        out.restart_notes
-                                            .first()
-                                            .map(|n| format!(" ({n})"))
-                                            .unwrap_or_default()
-                                    ),
-                                    Err(e) => format!("Failed: {e}"),
-                                };
-                                cx.notify();
-                            });
-                        }
-                    })
-                }
-                _ => div()
-                    .text_sm()
-                    .text_color(p.text_secondary)
-                    .child(if setting.admin {
-                        "ADMIN".to_string()
-                    } else {
-                        state.to_string()
-                    })
-                    .into_any_element(),
-            };
-            cards.push(card(
-                &p,
-                category_icon(&setting.category),
-                setting.title.clone(),
-                (!setting.description.is_empty()).then(|| setting.description.clone()),
-                control,
-            ));
-        }
-
-        let body = h_flex().size_full().relative().child(nav).child(
-            div()
-                .relative()
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .child(
+            .when(!narrow, |d| {
+                d.child(
                     div()
-                        .id("settings-page")
-                        .size_full()
-                        .overflow_y_scroll()
-                        .track_scroll(&self.scroll)
-                        .child(
-                            v_flex()
-                                .relative()
-                                .w_full()
-                                .max_w(px(980.))
-                                .px_6()
-                                .pt_5()
-                                .pb_8()
-                                .gap_2()
-                                .child(
-                                    div()
-                                        .pb_2()
-                                        .text_xl()
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .child(self.page.clone()),
-                                )
-                                .children(cards)
-                                .child(
-                                    div()
-                                        .py_2()
-                                        .text_xs()
-                                        .text_color(p.text_secondary)
-                                        .child(self.status.clone()),
-                                ),
-                        ),
+                        .px_2()
+                        .pb_3()
+                        .text_xl()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child("Settings"),
                 )
-                .child(
-                    gpui_kit::component::scroll::Scrollbar::vertical(&self.scroll)
-                        .id("settings-scrollbar")
+            })
+            .when(!narrow, |d| {
+                let input = self.search_input.clone().unwrap();
+                d.child(div().mb_2().child(Input::new(&input)))
+            });
+        for (name, icon) in PAGES {
+            nav = nav.child(nav_row(self, name, *icon, cx));
+        }
+        for (group, cats) in GROUPS {
+            let collapsed = self.collapsed.contains(*group);
+            if !narrow {
+                let g = group.to_string();
+                nav = nav.child(
+                    h_flex()
+                        .id(SharedString::from(format!("group-{group}")))
+                        .h(px(30.))
+                        .px_2()
+                        .pt_2()
+                        .gap_1()
+                        .items_center()
+                        .text_xs()
+                        .text_color(p.text_tertiary)
+                        .child(div().flex_1().child(group.to_uppercase()))
+                        .child(
+                            Icon::new(if collapsed {
+                                L::ChevronRight
+                            } else {
+                                L::ChevronDown
+                            })
+                            .size(px(13.)),
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if !this.collapsed.remove(&g) {
+                                this.collapsed.insert(g.clone());
+                            }
+                            cx.notify();
+                        })),
+                );
+            }
+            if !collapsed || narrow {
+                for cat in *cats {
+                    if self
+                        .engine
+                        .catalog
+                        .settings
+                        .iter()
+                        .any(|s| &s.category == cat)
+                    {
+                        nav = nav.child(nav_row(self, cat, category_icon(cat), cx));
+                    }
+                }
+            }
+        }
+
+        let title = if self.query.is_empty() {
+            self.page.clone()
+        } else {
+            "Search".into()
+        };
+        let cards = self.page_body(&p, cx);
+        let body = h_flex()
+            .size_full()
+            .relative()
+            .child(
+                div().relative().h_full().bg(p.sidebar_bg).child(nav).child(
+                    gpui_kit::component::scroll::Scrollbar::vertical(&self.nav_scroll)
+                        .id("nav-scrollbar")
                         .mode(gpui_kit::component::scroll::ScrollbarMode::Always),
                 ),
-        );
+            )
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .child(
+                        div()
+                            .id("settings-page")
+                            .size_full()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.scroll)
+                            .child(
+                                v_flex()
+                                    .relative()
+                                    .w_full()
+                                    .max_w(px(980.))
+                                    .px_6()
+                                    .pt_5()
+                                    .pb_8()
+                                    .gap_2()
+                                    .child(
+                                        div()
+                                            .pb_2()
+                                            .text_xl()
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .child(title),
+                                    )
+                                    .children(cards)
+                                    .child(
+                                        div()
+                                            .py_2()
+                                            .text_xs()
+                                            .text_color(p.text_secondary)
+                                            .child(self.status.clone()),
+                                    ),
+                            ),
+                    )
+                    .child(
+                        gpui_kit::component::scroll::Scrollbar::vertical(&self.scroll)
+                            .id("settings-scrollbar")
+                            .mode(gpui_kit::component::scroll::ScrollbarMode::Always),
+                    ),
+            );
 
         v_flex()
             .size_full()
@@ -439,57 +1354,88 @@ impl Render for V4App {
 
 fn main() {
     let state_dir = default_state_dir();
+    let settings_path = state_dir.join("settings.toml");
+    let mut app_settings = AppSettings::load(&settings_path);
+    // Dev/screenshot overrides (not persisted).
+    match std::env::var("RS_V4_THEME").as_deref() {
+        Ok("dark") => app_settings.theme = ThemeMode::Dark,
+        Ok("light") => app_settings.theme = ThemeMode::Light,
+        Ok("black") => app_settings.theme = ThemeMode::Black,
+        _ => {}
+    }
+    if let Ok(m) = std::env::var("RS_V4_MATERIAL") {
+        app_settings.material = m;
+    }
+    push_shim_state(&app_settings);
+    // Screenshot/dev overrides: RS_V4_PAGE=Appearance RS_V4_THEME=dark
+    let start_page = std::env::var("RS_V4_PAGE").unwrap_or_else(|_| "Home".into());
     gpui_kit::application()
         .with_assets(gpui_kit::assets::AllAssets)
         .run(move |cx: &mut App| {
-        gpui_kit::init(cx);
-        ui_font::register(cx);
-        {
-            use gpui_kit::component::theme::Theme;
-            Theme::sync_system_appearance(None, cx);
-            Theme::update(cx, |t| {
-                t.background = transparent_black();
-                t.font_family = ui_font::INAL_SANS.into();
+            gpui_kit::init(cx);
+            cx.set_global(settings::Settings {
+                menu_material: settings::MenuMaterial::Automatic,
             });
-        }
-        theme::follow_system_accent(cx);
-        let bounds = Bounds::centered(None, size(px(1100.), px(760.)), cx);
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                window_background: theme::main_window_material(
-                    WindowBackgroundAppearance::MicaBackdrop,
-                ),
-                ..TitleBar::window_options()
-            },
-            move |_, cx| {
-                let state_dir = state_dir.clone();
-                cx.new(move |_| {
-                    let catalog = Catalog::embedded().expect("embedded catalog");
-                    let categories = catalog.categories();
-                    #[cfg(windows)]
-                    let (backend, build) = (
-                        rusty_settings::backend::RegistryBackend,
-                        rusty_settings::win::windows_build(),
-                    );
-                    #[cfg(not(windows))]
-                    let (backend, build) =
-                        (Backend::default(), rusty_settings::DEFAULT_MOCK_BUILD);
-                    let engine =
-                        Engine::new(catalog, backend, state_dir.join("history.json"), build)
-                            .expect("engine");
-                    V4App {
-                        engine,
-                        categories,
-                        page: "Explorer".into(),
-                        status: "Stage 1 exact-ui spike. Every change is snapshot, verified and undoable.".into(),
-                        scroll: ScrollHandle::new(),
-                        nav_scroll: ScrollHandle::new(),
-                    }
-                })
-            },
-        )
-        .detach_and_log_err(cx);
-        cx.activate(true);
-    });
+            ui_font::register(cx);
+            {
+                use gpui_kit::component::theme::Theme;
+                Theme::sync_system_appearance(None, cx);
+                Theme::update(cx, |t| {
+                    t.background = transparent_black();
+                    t.font_family = ui_font::INAL_SANS.into();
+                });
+            }
+            theme::follow_system_accent(cx);
+            let bounds = Bounds::centered(None, size(px(1100.), px(760.)), cx);
+            let material = material_appearance(&app_settings);
+            cx.open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    window_background: material,
+                    ..TitleBar::window_options()
+                },
+                move |_, cx| {
+                    let state_dir = state_dir.clone();
+                    let settings_path = settings_path.clone();
+                    let app_settings = app_settings.clone();
+                    let start_page = start_page.clone();
+                    cx.new(move |_| {
+                        let catalog = Catalog::embedded().expect("embedded catalog");
+                        #[cfg(windows)]
+                        let (backend, build) = (
+                            rusty_settings::backend::RegistryBackend,
+                            rusty_settings::win::windows_build(),
+                        );
+                        #[cfg(not(windows))]
+                        let (backend, build) =
+                            (Backend::default(), rusty_settings::DEFAULT_MOCK_BUILD);
+                        let engine =
+                            Engine::new(catalog, backend, state_dir.join("history.json"), build)
+                                .expect("engine");
+                        let favourites_path = state_dir.join("favourites.json");
+                        V4App {
+                            engine,
+                            settings: app_settings,
+                            settings_path,
+                            favourites: Favourites::load(&favourites_path),
+                            favourites_path,
+                            page: start_page,
+                            status:
+                                "Stage 2 exact UI. Every change is snapshot, verified and undoable."
+                                    .into(),
+                            scroll: ScrollHandle::new(),
+                            nav_scroll: ScrollHandle::new(),
+                            collapsed: HashSet::new(),
+                            search_input: None,
+                            query: String::new(),
+                            found: None,
+                            found_at: None,
+                            preset_preview: None,
+                        }
+                    })
+                },
+            )
+            .detach_and_log_err(cx);
+            cx.activate(true);
+        });
 }
