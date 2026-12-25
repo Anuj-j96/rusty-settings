@@ -40,12 +40,47 @@ use theme::Palette;
 
 #[cfg(windows)]
 type Backend = rusty_settings::backend::RegistryBackend;
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+type Backend = rusty_settings::backend::GsettingsBackend;
+#[cfg(target_os = "macos")]
+type Backend = rusty_settings::backend::DefaultsBackend;
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 type Backend = rusty_settings::backend::MockBackend;
 
+/// Open a native settings page link per-OS.
+fn open_uri(cx: &mut App, uri: &str) {
+    #[cfg(target_os = "linux")]
+    {
+        if let Some(page) = uri.strip_prefix("gnome-control-center:") {
+            let _ = std::process::Command::new("gnome-control-center")
+                .arg(page)
+                .spawn();
+            return;
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("open").arg(uri).spawn();
+        return;
+    }
+    open_uri(cx, uri);
+}
+
+#[cfg(windows)]
+const ABOUT_DESC: &str =
+    "Windows Settings, rebuilt in Rust. 263 settings, instant search, undo for every change.";
+#[cfg(target_os = "linux")]
+const ABOUT_DESC: &str =
+    "Linux (GNOME) beta: 60 settings via gsettings, instant search, undo for every change.";
+#[cfg(target_os = "macos")]
+const ABOUT_DESC: &str =
+    "macOS beta: 45 settings via defaults, instant search, undo for every change. Unsigned build.";
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
+const ABOUT_DESC: &str = "Settings hub in Rust, instant search, undo for every change.";
 const NAV_W: f32 = 232.0;
 const TITLEBAR_LEAD: f32 = 32.0;
 
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 const GROUPS: &[(&str, &[&str])] = &[
     (
         "Personalize",
@@ -92,6 +127,33 @@ const GROUPS: &[(&str, &[&str])] = &[
             "Windows Settings",
         ],
     ),
+];
+#[cfg(target_os = "linux")]
+const GROUPS: &[(&str, &[&str])] = &[
+    ("Personalize", &["Appearance", "Top Bar", "Dock", "Display"]),
+    (
+        "System",
+        &[
+            "Windows",
+            "Input",
+            "Notifications",
+            "Sound",
+            "Files",
+            "Power",
+        ],
+    ),
+    ("Privacy & Security", &["Privacy"]),
+    ("Advanced", &["GNOME Settings"]),
+];
+#[cfg(target_os = "macos")]
+const GROUPS: &[(&str, &[&str])] = &[
+    (
+        "Personalize",
+        &["Appearance", "Dock", "Menu Bar", "Screenshots"],
+    ),
+    ("System", &["Finder", "Input", "Apps", "System"]),
+    ("Privacy & Security", &["Privacy"]),
+    ("Advanced", &["System Settings"]),
 ];
 const PAGES: &[(&str, L)] = &[
     ("Home", L::House),
@@ -397,7 +459,7 @@ impl V4App {
                         .hover(|s| s.bg(p.pressed))
                         .child("Open")
                         .on_click(move |_, _, cx| {
-                            cx.open_url(&uri);
+                            open_uri(cx, &uri);
                         })
                         .into_any_element()
                 }
@@ -1081,7 +1143,13 @@ impl V4App {
                 ));
             }
             "About" => {
-                out.push(self.simple_card(p, L::Settings, "Rusty Settings 4.0.0", "Windows Settings, rebuilt in Rust. 263 settings, instant search, undo for every change.", badge(p, "v4.0.0")));
+                out.push(self.simple_card(
+                    p,
+                    L::Settings,
+                    "Rusty Settings 4.0.0",
+                    ABOUT_DESC,
+                    badge(p, "v4.0.0"),
+                ));
                 out.push(self.simple_card(p, L::Shield, "Safety model", "Snapshot, write, read-back verify, history, exact undo (absent values deleted again). ADMIN settings stay disabled until the elevated helper.", badge(p, "MIT")));
                 out.push(self.simple_card(p, L::Palette, "Exact UI", "Settings UI/window code adapted from RustyFiles (MIT, (c) 2026 Özer Güzel) — see THIRD_PARTY_NOTICES.md. Logo and catalog are ours.", badge(p, "RustyFiles UI")));
                 out.push(self.simple_card(p, L::Keyboard, "Keyboard", "Ctrl+K focuses search. Esc clears it. Enter opens the matching Windows Settings page or jumps to the top tweak.", badge(p, "Ctrl+K")));
@@ -1181,7 +1249,7 @@ impl Render for V4App {
                             .or_else(|| results.first().filter(|s| s.kind == SettingKind::Link))
                         {
                             if let Some(uri) = &link.uri {
-                                cx.open_url(uri);
+                                open_uri(cx, uri);
                                 this.status = format!("Opened {} in Windows Settings", link.title);
                             }
                         } else if let Some(first) = results.first() {
@@ -1507,7 +1575,7 @@ fn main() {
                     let start_page = start_page.clone();
                     let start_query = start_query.clone();
                     cx.new(move |_| {
-                        let catalog = Catalog::embedded().expect("embedded catalog");
+                        let catalog = Catalog::platform().expect("platform catalog");
                         #[cfg(windows)]
                         let (backend, build) = (
                             rusty_settings::backend::RegistryBackend,
