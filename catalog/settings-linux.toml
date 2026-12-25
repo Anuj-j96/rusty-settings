@@ -1,0 +1,1289 @@
+# Rusty Settings — Linux (GNOME) catalog. key=gsettings schema, value_name=key.
+# Beta: GNOME/dconf only. Every change snapshot + undo like Windows.
+[[setting]]
+id="linux.color_scheme"
+title="Dark mode"
+description="GNOME colour scheme."
+category="Appearance"
+keywords=["dark","theme"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="dark"
+label="Dark"
+[[setting.options.targets]]
+key="org.gnome.desktop.interface"
+value_name="color-scheme"
+value_kind="string"
+value="prefer-dark"
+default_when_absent="default"
+[[setting.options]]
+id="light"
+label="Light"
+[[setting.options.targets]]
+key="org.gnome.desktop.interface"
+value_name="color-scheme"
+value_kind="string"
+value="prefer-light"
+default_when_absent="default"
+[[setting.options]]
+id="default"
+label="Default"
+[[setting.options.targets]]
+key="org.gnome.desktop.interface"
+value_name="color-scheme"
+value_kind="string"
+value="default"
+default_when_absent="default"
+
+[[setting]]
+id="linux.animations"
+title="Animations"
+description="Interface animations on/off."
+category="Appearance"
+keywords=["animation","motion"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.interface"
+value_name="enable-animations"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.hot_corners"
+title="Hot corners"
+description="Top-left corner opens Activities."
+category="Appearance"
+keywords=["activities","corner"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.interface"
+value_name="enable-hot-corners"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.locate_pointer"
+title="Locate pointer"
+description="Press Ctrl to highlight pointer."
+category="Appearance"
+keywords=["mouse","cursor"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.interface"
+value_name="locate-pointer"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="linux.cursor_blink"
+title="Cursor blink"
+description="Text cursor blinking."
+category="Appearance"
+keywords=["text"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.interface"
+value_name="cursor-blink"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.font_antialiasing"
+title="Font antialiasing"
+description="Text smoothing style."
+category="Appearance"
+keywords=["font","text"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="rgba"
+label="Subpixel (RGBA)"
+[[setting.options.targets]]
+key="org.gnome.desktop.interface"
+value_name="font-antialiasing"
+value_kind="string"
+value="rgba"
+default_when_absent="grayscale"
+[[setting.options]]
+id="grayscale"
+label="Grayscale"
+[[setting.options.targets]]
+key="org.gnome.desktop.interface"
+value_name="font-antialiasing"
+value_kind="string"
+value="grayscale"
+default_when_absent="grayscale"
+[[setting.options]]
+id="none"
+label="None"
+[[setting.options.targets]]
+key="org.gnome.desktop.interface"
+value_name="font-antialiasing"
+value_kind="string"
+value="none"
+default_when_absent="grayscale"
+
+[[setting]]
+id="linux.font_hinting"
+title="Font hinting"
+description="Font hinting strength."
+category="Appearance"
+keywords=["font","text"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="slight"
+label="Slight"
+[[setting.options.targets]]
+key="org.gnome.desktop.interface"
+value_name="font-hinting"
+value_kind="string"
+value="slight"
+default_when_absent="slight"
+[[setting.options]]
+id="medium"
+label="Medium"
+[[setting.options.targets]]
+key="org.gnome.desktop.interface"
+value_name="font-hinting"
+value_kind="string"
+value="medium"
+default_when_absent="slight"
+[[setting.options]]
+id="full"
+label="Full"
+[[setting.options.targets]]
+key="org.gnome.desktop.interface"
+value_name="font-hinting"
+value_kind="string"
+value="full"
+default_when_absent="slight"
+[[setting.options]]
+id="none"
+label="None"
+[[setting.options.targets]]
+key="org.gnome.desktop.interface"
+value_name="font-hinting"
+value_kind="string"
+value="none"
+default_when_absent="slight"
+
+[[setting]]
+id="linux.battery_percentage"
+title="Battery percentage"
+description="Show % next to battery icon."
+category="Top Bar"
+keywords=["battery"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.interface"
+value_name="show-battery-percentage"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="linux.clock_weekday"
+title="Clock: weekday"
+description="Show weekday in top bar clock."
+category="Top Bar"
+keywords=["clock","date"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.interface"
+value_name="clock-show-weekday"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="linux.clock_date"
+title="Clock: date"
+description="Show date in top bar clock."
+category="Top Bar"
+keywords=["clock","date"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.interface"
+value_name="clock-show-date"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.clock_seconds"
+title="Clock: seconds"
+description="Show seconds in top bar clock."
+category="Top Bar"
+keywords=["clock","time"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.interface"
+value_name="clock-show-seconds"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="linux.clock_format"
+title="Clock format"
+description="12-hour or 24-hour clock."
+category="Top Bar"
+keywords=["clock","time"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="24h"
+label="24-hour"
+[[setting.options.targets]]
+key="org.gnome.desktop.interface"
+value_name="clock-format"
+value_kind="string"
+value="24h"
+default_when_absent="24h"
+[[setting.options]]
+id="12h"
+label="12-hour"
+[[setting.options.targets]]
+key="org.gnome.desktop.interface"
+value_name="clock-format"
+value_kind="string"
+value="12h"
+default_when_absent="24h"
+
+[[setting]]
+id="linux.dock_position"
+title="Dock position"
+description="Dash-to-Dock position (needs the extension)."
+category="Dock"
+keywords=["dock","dash"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="left"
+label="Left"
+[[setting.options.targets]]
+key="org.gnome.shell.extensions.dash-to-dock"
+value_name="dock-position"
+value_kind="string"
+value="LEFT"
+default_when_absent="LEFT"
+[[setting.options]]
+id="bottom"
+label="Bottom"
+[[setting.options.targets]]
+key="org.gnome.shell.extensions.dash-to-dock"
+value_name="dock-position"
+value_kind="string"
+value="BOTTOM"
+default_when_absent="LEFT"
+[[setting.options]]
+id="right"
+label="Right"
+[[setting.options.targets]]
+key="org.gnome.shell.extensions.dash-to-dock"
+value_name="dock-position"
+value_kind="string"
+value="RIGHT"
+default_when_absent="LEFT"
+
+[[setting]]
+id="linux.dock_autohide"
+title="Dock autohide"
+description="Hide dock until pointer touches edge."
+category="Dock"
+keywords=["dock","hide"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.shell.extensions.dash-to-dock"
+value_name="autohide"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.dock_intellihide"
+title="Dock intellihide"
+description="Hide dock when a window overlaps it."
+category="Dock"
+keywords=["dock","hide"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.shell.extensions.dash-to-dock"
+value_name="intellihide"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.dock_icon_size"
+title="Dock icon size"
+description="Maximum dock icon size."
+category="Dock"
+keywords=["dock","icons"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="32"
+label="32 px"
+[[setting.options.targets]]
+key="org.gnome.shell.extensions.dash-to-dock"
+value_name="dash-max-icon-size"
+value_kind="dword"
+value=32
+default_when_absent=48
+[[setting.options]]
+id="48"
+label="48 px"
+[[setting.options.targets]]
+key="org.gnome.shell.extensions.dash-to-dock"
+value_name="dash-max-icon-size"
+value_kind="dword"
+value=48
+default_when_absent=48
+[[setting.options]]
+id="64"
+label="64 px"
+[[setting.options.targets]]
+key="org.gnome.shell.extensions.dash-to-dock"
+value_name="dash-max-icon-size"
+value_kind="dword"
+value=64
+default_when_absent=48
+
+[[setting]]
+id="linux.dock_show_trash"
+title="Dock: show trash"
+description="Trash icon in dock."
+category="Dock"
+keywords=["dock","trash"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.shell.extensions.dash-to-dock"
+value_name="show-trash"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.dock_click_action"
+title="Dock click action"
+description="Clicking a running app icon."
+category="Dock"
+keywords=["dock","click"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="minimize"
+label="Minimize"
+[[setting.options.targets]]
+key="org.gnome.shell.extensions.dash-to-dock"
+value_name="click-action"
+value_kind="string"
+value="minimize"
+default_when_absent="skip"
+[[setting.options]]
+id="previews"
+label="Show previews"
+[[setting.options.targets]]
+key="org.gnome.shell.extensions.dash-to-dock"
+value_name="click-action"
+value_kind="string"
+value="previews"
+default_when_absent="skip"
+[[setting.options]]
+id="skip"
+label="Do nothing"
+[[setting.options.targets]]
+key="org.gnome.shell.extensions.dash-to-dock"
+value_name="click-action"
+value_kind="string"
+value="skip"
+default_when_absent="skip"
+
+[[setting]]
+id="linux.button_layout"
+title="Window buttons"
+description="Minimize/maximize/close placement."
+category="Windows"
+keywords=["window","buttons","minimize","maximize"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="right"
+label="Right: min, max, close"
+[[setting.options.targets]]
+key="org.gnome.desktop.wm.preferences"
+value_name="button-layout"
+value_kind="string"
+value=":minimize,maximize,close"
+default_when_absent=":close"
+[[setting.options]]
+id="left"
+label="Left: close, min, max"
+[[setting.options.targets]]
+key="org.gnome.desktop.wm.preferences"
+value_name="button-layout"
+value_kind="string"
+value="close,minimize,maximize:"
+default_when_absent=":close"
+[[setting.options]]
+id="close_only"
+label="Right: close only"
+[[setting.options.targets]]
+key="org.gnome.desktop.wm.preferences"
+value_name="button-layout"
+value_kind="string"
+value=":close"
+default_when_absent=":close"
+
+[[setting]]
+id="linux.focus_mode"
+title="Window focus mode"
+description="How windows get focus."
+category="Windows"
+keywords=["focus"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="click"
+label="Click to focus"
+[[setting.options.targets]]
+key="org.gnome.desktop.wm.preferences"
+value_name="focus-mode"
+value_kind="string"
+value="click"
+default_when_absent="click"
+[[setting.options]]
+id="sloppy"
+label="Focus follows mouse"
+[[setting.options.targets]]
+key="org.gnome.desktop.wm.preferences"
+value_name="focus-mode"
+value_kind="string"
+value="sloppy"
+default_when_absent="click"
+[[setting.options]]
+id="mouse"
+label="Mouse focus"
+[[setting.options.targets]]
+key="org.gnome.desktop.wm.preferences"
+value_name="focus-mode"
+value_kind="string"
+value="mouse"
+default_when_absent="click"
+
+[[setting]]
+id="linux.audible_bell"
+title="Audible bell"
+description="System beep on alerts."
+category="Windows"
+keywords=["sound","beep"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.wm.preferences"
+value_name="audible-bell"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.visual_bell"
+title="Visual bell"
+description="Flash window instead of beeping."
+category="Windows"
+keywords=["flash"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.wm.preferences"
+value_name="visual-bell"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="linux.center_new_windows"
+title="Center new windows"
+description="New windows open centered."
+category="Windows"
+keywords=["window","center"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.mutter"
+value_name="center-new-windows"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="linux.edge_tiling"
+title="Edge tiling"
+description="Drag window to edge to tile."
+category="Windows"
+keywords=["snap","tile"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.mutter"
+value_name="edge-tiling"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.dynamic_workspaces"
+title="Dynamic workspaces"
+description="Workspaces created/removed automatically."
+category="Windows"
+keywords=["workspace"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.mutter"
+value_name="dynamic-workspaces"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.mouse_natural_scroll"
+title="Mouse natural scroll"
+description="Scroll direction follows content."
+category="Input"
+keywords=["mouse","scroll"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.peripherals.mouse"
+value_name="natural-scroll"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="linux.mouse_accel"
+title="Mouse acceleration"
+description="Pointer acceleration profile."
+category="Input"
+keywords=["mouse","gaming"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="default"
+label="Default"
+[[setting.options.targets]]
+key="org.gnome.desktop.peripherals.mouse"
+value_name="accel-profile"
+value_kind="string"
+value="default"
+default_when_absent="default"
+[[setting.options]]
+id="flat"
+label="Flat (gaming)"
+[[setting.options.targets]]
+key="org.gnome.desktop.peripherals.mouse"
+value_name="accel-profile"
+value_kind="string"
+value="flat"
+default_when_absent="default"
+[[setting.options]]
+id="adaptive"
+label="Adaptive"
+[[setting.options.targets]]
+key="org.gnome.desktop.peripherals.mouse"
+value_name="accel-profile"
+value_kind="string"
+value="adaptive"
+default_when_absent="default"
+
+[[setting]]
+id="linux.left_handed"
+title="Left-handed mouse"
+description="Swap mouse buttons."
+category="Input"
+keywords=["mouse","left"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.peripherals.mouse"
+value_name="left-handed"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="linux.tap_to_click"
+title="Tap to click"
+description="Tap touchpad to click."
+category="Input"
+keywords=["touchpad","tap"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.peripherals.touchpad"
+value_name="tap-to-click"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="linux.touchpad_natural_scroll"
+title="Touchpad natural scroll"
+description="Scroll direction follows content."
+category="Input"
+keywords=["touchpad","scroll"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.peripherals.touchpad"
+value_name="natural-scroll"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.disable_while_typing"
+title="Disable touchpad while typing"
+description="Ignore touchpad while typing."
+category="Input"
+keywords=["touchpad","typing"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.peripherals.touchpad"
+value_name="disable-while-typing"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.two_finger_scroll"
+title="Two-finger scrolling"
+description="Scroll with two fingers."
+category="Input"
+keywords=["touchpad","scroll"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.peripherals.touchpad"
+value_name="two-finger-scrolling-enabled"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.remember_recent"
+title="Remember recent files"
+description="Keep recent-files history."
+category="Privacy"
+keywords=["recent","history","privacy"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.privacy"
+value_name="remember-recent-files"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.remove_old_trash"
+title="Auto-empty trash"
+description="Delete old trash automatically."
+category="Privacy"
+keywords=["trash","privacy"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.privacy"
+value_name="remove-old-trash-files"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="linux.remove_old_temp"
+title="Auto-delete temp files"
+description="Delete old temporary files."
+category="Privacy"
+keywords=["temp","privacy"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.privacy"
+value_name="remove-old-temp-files"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="linux.old_files_age"
+title="Old files age"
+description="Age before auto-cleanup (days)."
+category="Privacy"
+keywords=["cleanup","trash"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="7"
+label="7 days"
+[[setting.options.targets]]
+key="org.gnome.desktop.privacy"
+value_name="old-files-age"
+value_kind="dword"
+value=7
+default_when_absent=30
+[[setting.options]]
+id="30"
+label="30 days"
+[[setting.options.targets]]
+key="org.gnome.desktop.privacy"
+value_name="old-files-age"
+value_kind="dword"
+value=30
+default_when_absent=30
+[[setting.options]]
+id="90"
+label="90 days"
+[[setting.options.targets]]
+key="org.gnome.desktop.privacy"
+value_name="old-files-age"
+value_kind="dword"
+value=90
+default_when_absent=30
+
+[[setting]]
+id="linux.usage_stats"
+title="Send usage statistics"
+description="Anonymous software usage stats."
+category="Privacy"
+keywords=["telemetry","privacy"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.privacy"
+value_name="send-software-usage-stats"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="linux.problem_reports"
+title="Problem reports"
+description="Report technical problems."
+category="Privacy"
+keywords=["telemetry","privacy"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.privacy"
+value_name="report-technical-problems"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.sleep_ac"
+title="Sleep on AC power"
+description="What happens when idle on charger."
+category="Power"
+keywords=["sleep","suspend","power"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="nothing"
+label="Never sleep"
+[[setting.options.targets]]
+key="org.gnome.settings-daemon.plugins.power"
+value_name="sleep-inactive-ac-type"
+value_kind="string"
+value="nothing"
+default_when_absent="suspend"
+[[setting.options]]
+id="suspend"
+label="Suspend"
+[[setting.options.targets]]
+key="org.gnome.settings-daemon.plugins.power"
+value_name="sleep-inactive-ac-type"
+value_kind="string"
+value="suspend"
+default_when_absent="suspend"
+[[setting.options]]
+id="hibernate"
+label="Hibernate"
+[[setting.options.targets]]
+key="org.gnome.settings-daemon.plugins.power"
+value_name="sleep-inactive-ac-type"
+value_kind="string"
+value="hibernate"
+default_when_absent="suspend"
+[[setting.options]]
+id="shutdown"
+label="Shut down"
+[[setting.options.targets]]
+key="org.gnome.settings-daemon.plugins.power"
+value_name="sleep-inactive-ac-type"
+value_kind="string"
+value="shutdown"
+default_when_absent="suspend"
+
+[[setting]]
+id="linux.idle_dim"
+title="Dim screen when idle"
+description="Dim before blanking."
+category="Power"
+keywords=["dim","power"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.settings-daemon.plugins.power"
+value_name="idle-dim"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.ambient"
+title="Ambient light sensor"
+description="Auto brightness from sensor."
+category="Power"
+keywords=["brightness","sensor"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.settings-daemon.plugins.power"
+value_name="ambient-enabled"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.power_button"
+title="Power button action"
+description="Pressing the power button."
+category="Power"
+keywords=["power","button"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="interactive"
+label="Ask"
+[[setting.options.targets]]
+key="org.gnome.settings-daemon.plugins.power"
+value_name="power-button-action"
+value_kind="string"
+value="interactive"
+default_when_absent="interactive"
+[[setting.options]]
+id="suspend"
+label="Suspend"
+[[setting.options.targets]]
+key="org.gnome.settings-daemon.plugins.power"
+value_name="power-button-action"
+value_kind="string"
+value="suspend"
+default_when_absent="interactive"
+[[setting.options]]
+id="hibernate"
+label="Hibernate"
+[[setting.options.targets]]
+key="org.gnome.settings-daemon.plugins.power"
+value_name="power-button-action"
+value_kind="string"
+value="hibernate"
+default_when_absent="interactive"
+[[setting.options]]
+id="shutdown"
+label="Shut down"
+[[setting.options.targets]]
+key="org.gnome.settings-daemon.plugins.power"
+value_name="power-button-action"
+value_kind="string"
+value="shutdown"
+default_when_absent="interactive"
+[[setting.options]]
+id="nothing"
+label="Do nothing"
+[[setting.options.targets]]
+key="org.gnome.settings-daemon.plugins.power"
+value_name="power-button-action"
+value_kind="string"
+value="nothing"
+default_when_absent="interactive"
+
+[[setting]]
+id="linux.night_light"
+title="Night light"
+description="Warmer colours at night."
+category="Display"
+keywords=["night","blue","light"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.settings-daemon.plugins.color"
+value_name="night-light-enabled"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="linux.night_light_auto"
+title="Night light schedule"
+description="Automatic sunset-to-sunrise schedule."
+category="Display"
+keywords=["night","schedule"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.settings-daemon.plugins.color"
+value_name="night-light-schedule-automatic"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.idle_delay"
+title="Screen blank delay"
+description="Blank screen after idle (seconds, 0=never)."
+category="Display"
+keywords=["screen","blank","sleep"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="never"
+label="Never"
+[[setting.options.targets]]
+key="org.gnome.desktop.session"
+value_name="idle-delay"
+value_kind="dword"
+value=0
+default_when_absent=300
+[[setting.options]]
+id="300"
+label="5 minutes"
+[[setting.options.targets]]
+key="org.gnome.desktop.session"
+value_name="idle-delay"
+value_kind="dword"
+value=300
+default_when_absent=300
+[[setting.options]]
+id="600"
+label="10 minutes"
+[[setting.options.targets]]
+key="org.gnome.desktop.session"
+value_name="idle-delay"
+value_kind="dword"
+value=600
+default_when_absent=300
+[[setting.options]]
+id="900"
+label="15 minutes"
+[[setting.options.targets]]
+key="org.gnome.desktop.session"
+value_name="idle-delay"
+value_kind="dword"
+value=900
+default_when_absent=300
+
+[[setting]]
+id="linux.notification_banners"
+title="Notification banners"
+description="Show notification popups."
+category="Notifications"
+keywords=["notifications"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.notifications"
+value_name="show-banners"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.lock_notifications"
+title="Lock screen notifications"
+description="Notifications on lock screen."
+category="Notifications"
+keywords=["notifications","lock"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.notifications"
+value_name="show-in-lock-screen"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.event_sounds"
+title="Event sounds"
+description="Interface event sounds."
+category="Sound"
+keywords=["sound"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.sound"
+value_name="event-sounds"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.volume_above_100"
+title="Volume above 100%"
+description="Allow over-amplification."
+category="Sound"
+keywords=["volume","sound"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.sound"
+value_name="allow-volume-above-100-percent"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="linux.files_view"
+title="Files default view"
+description="Nautilus default view."
+category="Files"
+keywords=["files","nautilus"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="icon"
+label="Icon view"
+[[setting.options.targets]]
+key="org.gnome.nautilus.preferences"
+value_name="default-folder-viewer"
+value_kind="string"
+value="icon-view"
+default_when_absent="icon-view"
+[[setting.options]]
+id="list"
+label="List view"
+[[setting.options.targets]]
+key="org.gnome.nautilus.preferences"
+value_name="default-folder-viewer"
+value_kind="string"
+value="list-view"
+default_when_absent="icon-view"
+
+[[setting]]
+id="linux.files_click"
+title="Files click policy"
+description="Single or double click to open."
+category="Files"
+keywords=["files","click"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="double"
+label="Double click"
+[[setting.options.targets]]
+key="org.gnome.nautilus.preferences"
+value_name="click-policy"
+value_kind="string"
+value="double"
+default_when_absent="double"
+[[setting.options]]
+id="single"
+label="Single click"
+[[setting.options.targets]]
+key="org.gnome.nautilus.preferences"
+value_name="click-policy"
+value_kind="string"
+value="single"
+default_when_absent="double"
+
+[[setting]]
+id="linux.files_sort_dirs_first"
+title="Folders first in Files"
+description="Sort folders before files (GTK chooser)."
+category="Files"
+keywords=["files","sort"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gtk.gtk4.Settings.FileChooser"
+value_name="sort-directories-first"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="linux.search_providers_external"
+title="External search providers"
+description="Allow external search results."
+category="Privacy"
+keywords=["search","privacy"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="org.gnome.desktop.search-providers"
+value_name="disable-external"
+value_kind="dword"
+on_value=0
+off_value=1
+default_when_absent=0
+
+[[setting]]
+id="linux.link.display"
+title="GNOME Settings: Displays"
+description="Open the native settings page."
+category="GNOME Settings"
+keywords=["display"]
+risk="safe"
+kind="link"
+uri="gnome-control-center:display"
+
+[[setting]]
+id="linux.link.wifi"
+title="GNOME Settings: Wi-Fi"
+description="Open the native settings page."
+category="GNOME Settings"
+keywords=["wifi"]
+risk="safe"
+kind="link"
+uri="gnome-control-center:wifi"
+
+[[setting]]
+id="linux.link.bluetooth"
+title="GNOME Settings: Bluetooth"
+description="Open the native settings page."
+category="GNOME Settings"
+keywords=["bluetooth"]
+risk="safe"
+kind="link"
+uri="gnome-control-center:bluetooth"
+
+[[setting]]
+id="linux.link.sound"
+title="GNOME Settings: Sound"
+description="Open the native settings page."
+category="GNOME Settings"
+keywords=["sound"]
+risk="safe"
+kind="link"
+uri="gnome-control-center:sound"
+
+[[setting]]
+id="linux.link.power"
+title="GNOME Settings: Power"
+description="Open the native settings page."
+category="GNOME Settings"
+keywords=["power"]
+risk="safe"
+kind="link"
+uri="gnome-control-center:power"
+
+[[setting]]
+id="linux.link.users"
+title="GNOME Settings: Users"
+description="Open the native settings page."
+category="GNOME Settings"
+keywords=["users"]
+risk="safe"
+kind="link"
+uri="gnome-control-center:users"
+
+[[setting]]
+id="linux.link.about"
+title="GNOME Settings: About"
+description="Open the native settings page."
+category="GNOME Settings"
+keywords=["about"]
+risk="safe"
+kind="link"
+uri="gnome-control-center:about"
+
+[[preset]]
+id="linux_preset_dark_clean"
+title="Dark & clean"
+description="Dark mode, battery %, weekday clock."
+[[preset.actions]]
+setting="linux.color_scheme"
+value="dark"
+[[preset.actions]]
+setting="linux.battery_percentage"
+value="on"
+[[preset.actions]]
+setting="linux.clock_weekday"
+value="on"
+
+[[preset]]
+id="linux_preset_privacy"
+title="Privacy basic"
+description="No recent files, no usage stats, auto-clean."
+[[preset.actions]]
+setting="linux.remember_recent"
+value="off"
+[[preset.actions]]
+setting="linux.usage_stats"
+value="off"
+[[preset.actions]]
+setting="linux.remove_old_trash"
+value="on"
+[[preset.actions]]
+setting="linux.remove_old_temp"
+value="on"
+
