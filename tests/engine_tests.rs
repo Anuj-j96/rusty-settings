@@ -87,6 +87,11 @@ fn search_ranks_title_and_keywords() {
         "classic menu should be findable"
     );
     assert!(search(&catalog, "zzzqqq").is_empty());
+    // Windows Settings search: native page findable by exact keyword.
+    let results = search(&catalog, "bluetooth");
+    assert!(results
+        .iter()
+        .any(|s| s.id == "link.bluetooth" && s.uri.as_deref() == Some("ms-settings:bluetooth")));
 }
 
 #[test]
