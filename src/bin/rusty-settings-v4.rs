@@ -1,4 +1,4 @@
-//! Rusty Settings v4 stage 2: exact RustyFiles UI port.
+//! Rusty Settings v4.0.0: exact RustyFiles UI port (final).
 //! Their stack (rf-gpui fork + gpui-kit 1.0.0), copied modules in
 //! src/v4/ (MIT, (c) 2026 Özer Güzel, THIRD_PARTY_NOTICES.md), our
 //! engine/catalog/pages: Home, Favourites, Presets, History,
@@ -99,6 +99,7 @@ const PAGES: &[(&str, L)] = &[
     ("Presets", L::SlidersHorizontal),
     ("History", L::RotateCcw),
     ("Appearance", L::Palette),
+    ("About", L::Info),
 ];
 
 fn category_icon(cat: &str) -> L {
@@ -163,7 +164,14 @@ fn material_appearance(s: &AppSettings) -> WindowBackgroundAppearance {
 /// readable at default 0.92 (stage-1 wallpaper-bleed fix).
 fn palette(window: &Window, s: &AppSettings) -> Palette {
     let mut p = Palette::for_window(window);
-    if s.material != "solid" && s.theme != ThemeMode::Black {
+    if s.material == "solid" {
+        // Solid must be fully opaque in every theme (dark palette
+        // alphas are tuned for glass and render black otherwise).
+        p.window_bg.a = 1.0;
+        p.content_bg.a = 1.0;
+        p.sidebar_bg.a = 1.0;
+        p.titlebar_bg.a = 1.0;
+    } else if s.theme != ThemeMode::Black {
         let o = s.opacity();
         p.window_bg.a = p.window_bg.a.max(o * 0.85);
         p.content_bg.a = p.content_bg.a.max(o);
@@ -246,6 +254,7 @@ struct V4App {
     found: Option<String>,
     found_at: Option<std::time::Instant>,
     preset_preview: Option<(String, Vec<String>)>,
+    focus: Option<FocusHandle>,
 }
 
 impl V4App {
@@ -280,10 +289,27 @@ impl V4App {
         } else {
             0.0
         };
-        let control: AnyElement = if setting.admin {
-            badge(p, "ADMIN")
-        } else if gated {
-            badge(p, "WINDOWS 11 ONLY")
+        let control: AnyElement = if setting.admin || gated {
+            let msg = if setting.admin {
+                "ADMIN setting: needs the elevated helper (allowlisted catalog IDs only). Disabled until it lands — never written silently."
+            } else {
+                "Needs a newer Windows build than this PC. Disabled here instead of breaking anything."
+            };
+            div()
+                .id(("badge", idx))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.status = msg.into();
+                    cx.notify();
+                }))
+                .child(badge(
+                    p,
+                    if setting.admin {
+                        "ADMIN"
+                    } else {
+                        "WINDOWS 11 ONLY"
+                    },
+                ))
+                .into_any_element()
         } else {
             match setting.kind {
                 SettingKind::Toggle => {
@@ -558,19 +584,55 @@ impl V4App {
                     .into_iter()
                     .cloned()
                     .collect();
+            let (links, tweaks): (Vec<Setting>, Vec<Setting>) = results
+                .into_iter()
+                .partition(|s| s.kind == SettingKind::Link);
             out.push(
                 div()
                     .pb_1()
                     .text_sm()
                     .text_color(p.text_secondary)
                     .child(format!(
-                        "{} result(s) for \"{}\" — Enter opens first deep link",
-                        results.len(),
+                        "{} tweak(s), {} Windows Settings page(s) for \"{}\" — Enter opens the matching Windows page, else jumps to the top tweak",
+                        tweaks.len(),
+                        links.len(),
                         self.query
                     ))
                     .into_any_element(),
             );
-            out.extend(self.cards_for(p, results, cx));
+            if !tweaks.is_empty() {
+                out.push(
+                    div()
+                        .pt_2()
+                        .text_base()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child("Rusty Settings tweaks")
+                        .into_any_element(),
+                );
+                out.extend(self.cards_for(p, tweaks, cx));
+            }
+            if !links.is_empty() {
+                out.push(
+                    div()
+                        .pt_3()
+                        .text_base()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child("Windows Settings pages")
+                        .into_any_element(),
+                );
+                out.extend(self.cards_for(p, links, cx));
+            }
+            if out.len() == 1 {
+                out.push(
+                    div()
+                        .text_sm()
+                        .text_color(p.text_secondary)
+                        .child(
+                            "No matches. Try fewer words, e.g. \"dark\", \"wifi\", \"bluetooth\".",
+                        )
+                        .into_any_element(),
+                );
+            }
             return out;
         }
         match self.page.as_str() {
@@ -1018,6 +1080,12 @@ impl V4App {
                     }),
                 ));
             }
+            "About" => {
+                out.push(self.simple_card(p, L::Settings, "Rusty Settings 4.0.0", "Windows Settings, rebuilt in Rust. 263 settings, instant search, undo for every change.", badge(p, "v4.0.0")));
+                out.push(self.simple_card(p, L::Shield, "Safety model", "Snapshot, write, read-back verify, history, exact undo (absent values deleted again). ADMIN settings stay disabled until the elevated helper.", badge(p, "MIT")));
+                out.push(self.simple_card(p, L::Palette, "Exact UI", "Settings UI/window code adapted from RustyFiles (MIT, (c) 2026 Özer Güzel) — see THIRD_PARTY_NOTICES.md. Logo and catalog are ours.", badge(p, "RustyFiles UI")));
+                out.push(self.simple_card(p, L::Keyboard, "Keyboard", "Ctrl+K focuses search. Esc clears it. Enter opens the matching Windows Settings page or jumps to the top tweak.", badge(p, "Ctrl+K")));
+            }
             category => {
                 let settings: Vec<Setting> = self
                     .engine
@@ -1100,20 +1168,27 @@ impl Render for V4App {
                         cx.notify();
                     }
                     InputEvent::PressEnter { .. } => {
-                        if let Some(first) =
-                            rusty_settings::search::search(&this.engine.catalog, &this.query)
-                                .first()
+                        let results =
+                            rusty_settings::search::search(&this.engine.catalog, &this.query);
+                        let q = this.query.trim().to_lowercase();
+                        // Exact native-page keyword (e.g. "bluetooth") wins:
+                        // Enter opens that ms-settings page.
+                        let native = results.iter().find(|s| {
+                            s.kind == SettingKind::Link
+                                && s.keywords.iter().any(|k| k.to_lowercase() == q)
+                        });
+                        if let Some(link) = native
+                            .or_else(|| results.first().filter(|s| s.kind == SettingKind::Link))
                         {
-                            if first.kind == SettingKind::Link {
-                                if let Some(uri) = &first.uri {
-                                    cx.open_url(uri);
-                                }
-                            } else {
-                                this.found = Some(first.id.clone());
-                                this.found_at = Some(std::time::Instant::now());
-                                this.page = first.category.clone();
-                                this.query.clear();
+                            if let Some(uri) = &link.uri {
+                                cx.open_url(uri);
+                                this.status = format!("Opened {} in Windows Settings", link.title);
                             }
+                        } else if let Some(first) = results.first() {
+                            this.found = Some(first.id.clone());
+                            this.found_at = Some(std::time::Instant::now());
+                            this.page = first.category.clone();
+                            this.query.clear();
                         }
                         cx.notify();
                     }
@@ -1328,7 +1403,19 @@ impl Render for V4App {
                                     .children(cards)
                                     .child(
                                         div()
-                                            .py_2()
+                                            .px_4()
+                                            .py_3()
+                                            .rounded(theme::RADIUS)
+                                            .border_1()
+                                            .border_color(p.border)
+                                            .bg(if self.status.starts_with("Failed") {
+                                                Hsla {
+                                                    a: 0.18,
+                                                    ..gpui_kit::rgb(0xE81123).into()
+                                                }
+                                            } else {
+                                                p.hover
+                                            })
                                             .text_xs()
                                             .text_color(p.text_secondary)
                                             .child(self.status.clone()),
@@ -1342,8 +1429,26 @@ impl Render for V4App {
                     ),
             );
 
+        if self.focus.is_none() {
+            self.focus = Some(cx.focus_handle());
+        }
+        let focus = self.focus.clone().unwrap();
         v_flex()
             .size_full()
+            .track_focus(&focus)
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                let key = event.keystroke.key.as_str();
+                if event.keystroke.modifiers.control && key == "k" {
+                    if let Some(input) = this.search_input.clone() {
+                        let handle = input.read(cx).focus_handle(cx);
+                        window.focus(&handle, cx);
+                    }
+                    cx.notify();
+                } else if key == "escape" && !this.query.is_empty() {
+                    this.query.clear();
+                    cx.notify();
+                }
+            }))
             .bg(p.window_bg)
             .text_color(p.text)
             .font_family(ui_font::INAL_SANS)
@@ -1369,6 +1474,7 @@ fn main() {
     push_shim_state(&app_settings);
     // Screenshot/dev overrides: RS_V4_PAGE=Appearance RS_V4_THEME=dark
     let start_page = std::env::var("RS_V4_PAGE").unwrap_or_else(|_| "Home".into());
+    let start_query = std::env::var("RS_V4_QUERY").unwrap_or_default();
     gpui_kit::application()
         .with_assets(gpui_kit::assets::AllAssets)
         .run(move |cx: &mut App| {
@@ -1399,6 +1505,7 @@ fn main() {
                     let settings_path = settings_path.clone();
                     let app_settings = app_settings.clone();
                     let start_page = start_page.clone();
+                    let start_query = start_query.clone();
                     cx.new(move |_| {
                         let catalog = Catalog::embedded().expect("embedded catalog");
                         #[cfg(windows)]
@@ -1421,16 +1528,17 @@ fn main() {
                             favourites_path,
                             page: start_page,
                             status:
-                                "Stage 2 exact UI. Every change is snapshot, verified and undoable."
+                                "Every change is snapshot, verified and undoable. Ctrl+K to search."
                                     .into(),
                             scroll: ScrollHandle::new(),
                             nav_scroll: ScrollHandle::new(),
                             collapsed: HashSet::new(),
                             search_input: None,
-                            query: String::new(),
+                            query: start_query,
                             found: None,
                             found_at: None,
                             preset_preview: None,
+                            focus: None,
                         }
                     })
                 },
