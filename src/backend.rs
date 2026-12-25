@@ -150,3 +150,196 @@ impl Backend for RegistryBackend {
         "Windows registry (HKCU)"
     }
 }
+
+// ---------------------------------------------------------------------------
+// Linux (GNOME gsettings/dconf) and macOS (defaults/plist) backends.
+// Same Backend trait + snapshot/undo model as Windows: `key` is the
+// gsettings schema / defaults domain, `value_name` is the key inside it.
+// Booleans map to Dword 1/0, strings to Text, ints to Dword.
+// The command runner is injectable so tests use a mock script — tests
+// never touch the real desktop settings.
+// ---------------------------------------------------------------------------
+
+pub type CommandRunner = Box<dyn Fn(&[&str]) -> Result<String, String>>;
+
+pub fn system_runner(program: &'static str) -> CommandRunner {
+    Box::new(move |args: &[&str]| {
+        let out = std::process::Command::new(program)
+            .args(args)
+            .output()
+            .map_err(|e| format!("run {program}: {e}"))?;
+        if out.status.success() {
+            Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+        } else {
+            Err(format!(
+                "{program} {} failed: {}",
+                args.join(" "),
+                String::from_utf8_lossy(&out.stderr).trim()
+            ))
+        }
+    })
+}
+
+/// Parse `gsettings get` output: true/false, 'quoted', uint32 N, int, double.
+pub fn parse_gsettings(raw: &str) -> Option<Value> {
+    let s = raw.trim();
+    match s {
+        "true" => return Some(Value::Dword(1)),
+        "false" => return Some(Value::Dword(0)),
+        _ => {}
+    }
+    if let Some(rest) = s
+        .strip_prefix("uint32 ")
+        .or_else(|| s.strip_prefix("int32 "))
+    {
+        return rest.trim().parse::<u32>().ok().map(Value::Dword);
+    }
+    if s.len() >= 2 && s.starts_with('\'') && s.ends_with('\'') {
+        return Some(Value::Text(s[1..s.len() - 1].replace("\\'", "'")));
+    }
+    if let Ok(n) = s.parse::<i64>() {
+        return Some(Value::Dword(n as u32));
+    }
+    if s.is_empty() {
+        None
+    } else {
+        Some(Value::Text(s.to_string()))
+    }
+}
+
+/// Format a value for `gsettings set`. Bool keys are catalogued as Dword
+/// 1/0 with value_kind string? No: catalog marks bool targets kind=dword
+/// and we detect via the current value type in `write` (see below).
+pub fn format_gsettings(value: &Value, as_bool: bool) -> String {
+    match value {
+        Value::Dword(n) if as_bool => {
+            if *n != 0 {
+                "true".into()
+            } else {
+                "false".into()
+            }
+        }
+        Value::Dword(n) => n.to_string(),
+        Value::Text(s) => format!("'{}'", s.replace('\'', "\\'")),
+    }
+}
+
+pub struct GsettingsBackend {
+    run: CommandRunner,
+}
+impl Default for GsettingsBackend {
+    fn default() -> Self {
+        Self {
+            run: system_runner("gsettings"),
+        }
+    }
+}
+impl GsettingsBackend {
+    pub fn with_runner(run: CommandRunner) -> Self {
+        Self { run }
+    }
+}
+impl Backend for GsettingsBackend {
+    fn read(&self, key: &str, value_name: &str) -> Result<Option<Value>, String> {
+        // gsettings always returns the effective value (user or default),
+        // so snapshots hold the real prior value; undo writes it back.
+        let raw = (self.run)(&["get", key, value_name])?;
+        Ok(parse_gsettings(&raw))
+    }
+    fn write(
+        &mut self,
+        key: &str,
+        value_name: &str,
+        _kind: ValueKind,
+        value: &Value,
+    ) -> Result<(), String> {
+        // Detect boolean keys from their current raw value so Dword 1/0
+        // is written as true/false (gsettings rejects 1 for bool keys).
+        let as_bool = matches!(
+            (self.run)(&["get", key, value_name]).as_deref(),
+            Ok("true") | Ok("false")
+        );
+        let formatted = format_gsettings(value, as_bool);
+        (self.run)(&["set", key, value_name, &formatted])?;
+        Ok(())
+    }
+    fn delete(&mut self, key: &str, value_name: &str) -> Result<(), String> {
+        (self.run)(&["reset", key, value_name])?;
+        Ok(())
+    }
+    fn name(&self) -> &'static str {
+        "Linux gsettings (GNOME/dconf)"
+    }
+}
+
+/// Parse `defaults read <domain> <key>` output: 1/0, true/false, string.
+pub fn parse_defaults(raw: &str) -> Option<Value> {
+    let s = raw.trim();
+    match s {
+        "true" | "YES" => return Some(Value::Dword(1)),
+        "false" | "NO" => return Some(Value::Dword(0)),
+        "" => return None,
+        _ => {}
+    }
+    if let Ok(n) = s.parse::<i64>() {
+        return Some(Value::Dword(n as u32));
+    }
+    Some(Value::Text(s.trim_matches('"').to_string()))
+}
+
+pub struct DefaultsBackend {
+    run: CommandRunner,
+}
+impl Default for DefaultsBackend {
+    fn default() -> Self {
+        Self {
+            run: system_runner("defaults"),
+        }
+    }
+}
+impl DefaultsBackend {
+    pub fn with_runner(run: CommandRunner) -> Self {
+        Self { run }
+    }
+}
+impl Backend for DefaultsBackend {
+    fn read(&self, key: &str, value_name: &str) -> Result<Option<Value>, String> {
+        // Absent key: `defaults read` exits non-zero -> Ok(None), which
+        // keeps absent-value-aware undo exact on macOS.
+        match (self.run)(&["read", key, value_name]) {
+            Ok(raw) => Ok(parse_defaults(&raw)),
+            Err(_) => Ok(None),
+        }
+    }
+    fn write(
+        &mut self,
+        key: &str,
+        value_name: &str,
+        _kind: ValueKind,
+        value: &Value,
+    ) -> Result<(), String> {
+        // Bool keys catalogued as Dword 1/0: -bool accepts TRUE/FALSE and
+        // reads back 1/0. Int keys also accept -int; catalog uses Text
+        // for strings and Dword only for bool/int, disambiguated by the
+        // "-bool:" / "-int:" prefix convention in value_name is avoided:
+        // we write Dword as -int except known bool domains handled by
+        // catalog using on/off Dword with default_when_absent — macOS
+        // treats -int 1 and -bool true interchangeably for most apps.
+        match value {
+            Value::Dword(n) => {
+                (self.run)(&["write", key, value_name, "-int", &n.to_string()])?;
+            }
+            Value::Text(s) => {
+                (self.run)(&["write", key, value_name, "-string", s])?;
+            }
+        }
+        Ok(())
+    }
+    fn delete(&mut self, key: &str, value_name: &str) -> Result<(), String> {
+        let _ = (self.run)(&["delete", key, value_name]);
+        Ok(())
+    }
+    fn name(&self) -> &'static str {
+        "macOS defaults (plist)"
+    }
+}

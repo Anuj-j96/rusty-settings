@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Rusty Settings
+Comment=Settings hub with undo for every change (GNOME beta)
+Exec=rusty-settings
+Icon=rusty-settings
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=settings;gnome;dark mode;tweaks;

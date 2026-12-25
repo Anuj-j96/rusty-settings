@@ -1,0 +1,105 @@
+name: Release
+
+# Push a tag like v4.0.0 -> builds Windows setup + portable, Linux
+# AppImage + tar.gz, macOS .app zip, and attaches them to a GitHub
+# Release. workflow_dispatch builds the same files as artifacts only.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build release exe
+        run: cargo build --release --bin rusty-settings-v4
+      - name: Stage RustySettings.exe + portable zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/stage | Out-Null
+          Copy-Item target/release/rusty-settings-v4.exe dist/stage/RustySettings.exe
+          Copy-Item LICENSE,THIRD_PARTY_NOTICES.md dist/stage/
+          Compress-Archive -Path dist/stage/* -DestinationPath dist/RustySettings-Windows-Portable.zip
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: Build installer
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\RustySettings.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            dist/RustySettings-Setup.exe
+            dist/RustySettings-Windows-Portable.zip
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: System libraries for GPUI
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcb1-dev libfontconfig1-dev libfreetype6-dev
+      - name: Build release binary
+        run: cargo build --release --bin rusty-settings-v4
+      - name: Package tar.gz + AppImage
+        run: |
+          mkdir -p dist
+          bash packaging/linux/build-appimage.sh target/release/rusty-settings-v4 dist
+          tar -czf dist/RustySettings-Linux.tar.gz -C dist/appdir usr
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            dist/RustySettings-Linux-x86_64.AppImage
+            dist/RustySettings-Linux.tar.gz
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build release binary
+        run: cargo build --release --bin rusty-settings-v4
+      - name: Package .app zip (+ dmg if hdiutil works)
+        run: |
+          mkdir -p dist
+          bash packaging/macos/build-app.sh target/release/rusty-settings-v4 dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: |
+            dist/RustySettings-macOS.zip
+            dist/RustySettings-macOS.dmg
+          if-no-files-found: warn
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true
+          body: |
+            **Download:** Windows users take `RustySettings-Setup.exe`
+            (or the portable zip). Linux: AppImage or tar.gz (GNOME
+            beta). macOS: .app zip (beta, unsigned — right-click →
+            Open on first launch).
+
+            Windows installer is unsigned for now, so SmartScreen may
+            warn "unknown publisher": More info → Run anyway.

@@ -1,0 +1,906 @@
+# Rusty Settings — macOS catalog. key=defaults domain, value_name=key.
+# Beta: defaults/plist only, unsigned app (Gatekeeper warning expected).
+[[setting]]
+id="mac.dark_mode"
+title="Dark mode"
+description="macOS dark appearance (off = Light)."
+category="Appearance"
+keywords=["dark","theme"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="NSGlobalDomain"
+value_name="AppleInterfaceStyle"
+value_kind="string"
+on_value="Dark"
+off_delete=true
+default_when_absent="Light"
+
+[[setting]]
+id="mac.scroll_bars"
+title="Scroll bars"
+description="When scroll bars show."
+category="Appearance"
+keywords=["scrollbar"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="automatic"
+label="Automatic"
+[[setting.options.targets]]
+key="NSGlobalDomain"
+value_name="AppleShowScrollBars"
+value_kind="string"
+value="Automatic"
+default_when_absent="Automatic"
+[[setting.options]]
+id="scrolling"
+label="When scrolling"
+[[setting.options.targets]]
+key="NSGlobalDomain"
+value_name="AppleShowScrollBars"
+value_kind="string"
+value="WhenScrolling"
+default_when_absent="Automatic"
+[[setting.options]]
+id="always"
+label="Always"
+[[setting.options.targets]]
+key="NSGlobalDomain"
+value_name="AppleShowScrollBars"
+value_kind="string"
+value="Always"
+default_when_absent="Automatic"
+
+[[setting]]
+id="mac.window_animations"
+title="Window animations"
+description="Animate opening windows."
+category="Appearance"
+keywords=["animation"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="NSGlobalDomain"
+value_name="NSAutomaticWindowAnimationsEnabled"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="mac.save_panel_expanded"
+title="Expanded save panel"
+description="Save dialog opens expanded."
+category="Appearance"
+keywords=["save","dialog"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="NSGlobalDomain"
+value_name="NSNavPanelExpandedStateForSaveMode"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="mac.icloud_default"
+title="Save to iCloud by default"
+description="New documents default to iCloud."
+category="Appearance"
+keywords=["icloud","save"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="NSGlobalDomain"
+value_name="NSDocumentSaveNewDocumentsToCloud"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="mac.press_and_hold"
+title="Press-and-hold accents"
+description="Off = fast key repeat instead."
+category="Input"
+keywords=["keyboard","repeat","accent"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="NSGlobalDomain"
+value_name="ApplePressAndHoldEnabled"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="mac.key_repeat"
+title="Key repeat speed"
+description="Lower = faster repeat."
+category="Input"
+keywords=["keyboard","repeat"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="fast"
+label="Fast (2)"
+[[setting.options.targets]]
+key="NSGlobalDomain"
+value_name="KeyRepeat"
+value_kind="dword"
+value=2
+default_when_absent=6
+[[setting.options]]
+id="normal"
+label="Normal (6)"
+[[setting.options.targets]]
+key="NSGlobalDomain"
+value_name="KeyRepeat"
+value_kind="dword"
+value=6
+default_when_absent=6
+[[setting.options]]
+id="slow"
+label="Slow (15)"
+[[setting.options.targets]]
+key="NSGlobalDomain"
+value_name="KeyRepeat"
+value_kind="dword"
+value=15
+default_when_absent=6
+
+[[setting]]
+id="mac.initial_key_repeat"
+title="Key repeat delay"
+description="Delay before repeat starts."
+category="Input"
+keywords=["keyboard","delay"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="short"
+label="Short (15)"
+[[setting.options.targets]]
+key="NSGlobalDomain"
+value_name="InitialKeyRepeat"
+value_kind="dword"
+value=15
+default_when_absent=25
+[[setting.options]]
+id="normal"
+label="Normal (25)"
+[[setting.options.targets]]
+key="NSGlobalDomain"
+value_name="InitialKeyRepeat"
+value_kind="dword"
+value=25
+default_when_absent=25
+[[setting.options]]
+id="long"
+label="Long (35)"
+[[setting.options.targets]]
+key="NSGlobalDomain"
+value_name="InitialKeyRepeat"
+value_kind="dword"
+value=35
+default_when_absent=25
+
+[[setting]]
+id="mac.natural_scroll"
+title="Natural scrolling"
+description="Scroll direction follows content."
+category="Input"
+keywords=["scroll","mouse","trackpad"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="NSGlobalDomain"
+value_name="com.apple.swipescrolldirection"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="mac.show_extensions"
+title="Show file extensions"
+description="Always show extensions in Finder."
+category="Finder"
+keywords=["finder","extensions"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="NSGlobalDomain"
+value_name="AppleShowAllExtensions"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="mac.dock_autohide"
+title="Dock autohide"
+description="Hide Dock until pointer touches edge."
+category="Dock"
+keywords=["dock","hide"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.dock"
+value_name="autohide"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="mac.dock_orientation"
+title="Dock position"
+description="Dock screen edge."
+category="Dock"
+keywords=["dock","position"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="bottom"
+label="Bottom"
+[[setting.options.targets]]
+key="com.apple.dock"
+value_name="orientation"
+value_kind="string"
+value="bottom"
+default_when_absent="bottom"
+[[setting.options]]
+id="left"
+label="Left"
+[[setting.options.targets]]
+key="com.apple.dock"
+value_name="orientation"
+value_kind="string"
+value="left"
+default_when_absent="bottom"
+[[setting.options]]
+id="right"
+label="Right"
+[[setting.options.targets]]
+key="com.apple.dock"
+value_name="orientation"
+value_kind="string"
+value="right"
+default_when_absent="bottom"
+
+[[setting]]
+id="mac.dock_tilesize"
+title="Dock icon size"
+description="Dock tile size in px."
+category="Dock"
+keywords=["dock","icons"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="36"
+label="36 px"
+[[setting.options.targets]]
+key="com.apple.dock"
+value_name="tilesize"
+value_kind="dword"
+value=36
+default_when_absent=48
+[[setting.options]]
+id="48"
+label="48 px"
+[[setting.options.targets]]
+key="com.apple.dock"
+value_name="tilesize"
+value_kind="dword"
+value=48
+default_when_absent=48
+[[setting.options]]
+id="64"
+label="64 px"
+[[setting.options.targets]]
+key="com.apple.dock"
+value_name="tilesize"
+value_kind="dword"
+value=64
+default_when_absent=48
+
+[[setting]]
+id="mac.dock_magnification"
+title="Dock magnification"
+description="Icons grow on hover."
+category="Dock"
+keywords=["dock","zoom"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.dock"
+value_name="magnification"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="mac.dock_show_recents"
+title="Dock recent apps"
+description="Show recent apps in Dock."
+category="Dock"
+keywords=["dock","recent"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.dock"
+value_name="show-recents"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="mac.dock_minimize_to_app"
+title="Minimize into app icon"
+description="Minimized windows go into app icon."
+category="Dock"
+keywords=["dock","minimize"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.dock"
+value_name="minimize-to-application"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="mac.dock_launch_animation"
+title="Dock launch animation"
+description="Bounce animation on launch."
+category="Dock"
+keywords=["dock","animation"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.dock"
+value_name="launchanim"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="mac.dock_static_only"
+title="Dock: running apps only"
+description="Show only running apps."
+category="Dock"
+keywords=["dock","running"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.dock"
+value_name="static-only"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="mac.dock_mru_spaces"
+title="Auto-rearrange Spaces"
+description="Spaces reorder by recent use."
+category="Dock"
+keywords=["spaces","mission","control"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.dock"
+value_name="mru-spaces"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="mac.finder_hidden_files"
+title="Show hidden files"
+description="Hidden files visible in Finder."
+category="Finder"
+keywords=["finder","hidden"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.finder"
+value_name="AppleShowAllFiles"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="mac.finder_pathbar"
+title="Finder path bar"
+description="Show path bar in Finder."
+category="Finder"
+keywords=["finder","path"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.finder"
+value_name="ShowPathbar"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="mac.finder_statusbar"
+title="Finder status bar"
+description="Show status bar in Finder."
+category="Finder"
+keywords=["finder","status"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.finder"
+value_name="ShowStatusBar"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="mac.finder_view_style"
+title="Finder default view"
+description="Default Finder view style."
+category="Finder"
+keywords=["finder","view"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="icon"
+label="Icon"
+[[setting.options.targets]]
+key="com.apple.finder"
+value_name="FXPreferredViewStyle"
+value_kind="string"
+value="icnv"
+default_when_absent="icnv"
+[[setting.options]]
+id="list"
+label="List"
+[[setting.options.targets]]
+key="com.apple.finder"
+value_name="FXPreferredViewStyle"
+value_kind="string"
+value="Nlsv"
+default_when_absent="icnv"
+[[setting.options]]
+id="column"
+label="Column"
+[[setting.options.targets]]
+key="com.apple.finder"
+value_name="FXPreferredViewStyle"
+value_kind="string"
+value="clmv"
+default_when_absent="icnv"
+[[setting.options]]
+id="gallery"
+label="Gallery"
+[[setting.options.targets]]
+key="com.apple.finder"
+value_name="FXPreferredViewStyle"
+value_kind="string"
+value="glyv"
+default_when_absent="icnv"
+
+[[setting]]
+id="mac.finder_search_scope"
+title="Finder search scope"
+description="Default search scope."
+category="Finder"
+keywords=["finder","search"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="folder"
+label="Current folder"
+[[setting.options.targets]]
+key="com.apple.finder"
+value_name="FXDefaultSearchScope"
+value_kind="string"
+value="SCcf"
+default_when_absent="SCsp"
+[[setting.options]]
+id="mac"
+label="This Mac"
+[[setting.options.targets]]
+key="com.apple.finder"
+value_name="FXDefaultSearchScope"
+value_kind="string"
+value="SCsp"
+default_when_absent="SCsp"
+[[setting.options]]
+id="previous"
+label="Previous scope"
+[[setting.options.targets]]
+key="com.apple.finder"
+value_name="FXDefaultSearchScope"
+value_kind="string"
+value="SCev"
+default_when_absent="SCsp"
+
+[[setting]]
+id="mac.finder_folders_first"
+title="Folders first in Finder"
+description="Sort folders before files."
+category="Finder"
+keywords=["finder","sort"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.finder"
+value_name="_FXSortFoldersFirst"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="mac.finder_extension_warning"
+title="Extension change warning"
+description="Warn when changing file extension."
+category="Finder"
+keywords=["finder","extension"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.finder"
+value_name="FXEnableExtensionChangeWarning"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="mac.finder_quit_menu"
+title="Finder quit menu"
+description="Add Quit to Finder menu."
+category="Finder"
+keywords=["finder","quit"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.finder"
+value_name="QuitMenuItem"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="mac.screenshot_type"
+title="Screenshot format"
+description="Screenshot file format."
+category="Screenshots"
+keywords=["screenshot","format"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="png"
+label="PNG"
+[[setting.options.targets]]
+key="com.apple.screencapture"
+value_name="type"
+value_kind="string"
+value="png"
+default_when_absent="png"
+[[setting.options]]
+id="jpg"
+label="JPG"
+[[setting.options.targets]]
+key="com.apple.screencapture"
+value_name="type"
+value_kind="string"
+value="jpg"
+default_when_absent="png"
+[[setting.options]]
+id="pdf"
+label="PDF"
+[[setting.options.targets]]
+key="com.apple.screencapture"
+value_name="type"
+value_kind="string"
+value="pdf"
+default_when_absent="png"
+
+[[setting]]
+id="mac.screenshot_shadow"
+title="Screenshot window shadow"
+description="Shadow around window screenshots."
+category="Screenshots"
+keywords=["screenshot","shadow"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.screencapture"
+value_name="disable-shadow"
+value_kind="dword"
+on_value=0
+off_value=1
+default_when_absent=0
+
+[[setting]]
+id="mac.screenshot_date"
+title="Screenshot date in name"
+description="Include date in screenshot filename."
+category="Screenshots"
+keywords=["screenshot","date"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.screencapture"
+value_name="include-date"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="mac.clock_seconds"
+title="Menu bar clock seconds"
+description="Show seconds in menu bar clock."
+category="Menu Bar"
+keywords=["clock","seconds"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.menuextra.clock"
+value_name="ShowSeconds"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="mac.trackpad_tap"
+title="Tap to click (trackpad)"
+description="Tap trackpad to click."
+category="Input"
+keywords=["trackpad","tap"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.AppleMultitouchTrackpad"
+value_name="Clicking"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="mac.auto_update_check"
+title="Check for updates"
+description="Automatic software update checks."
+category="System"
+keywords=["update"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.SoftwareUpdate"
+value_name="AutomaticCheckEnabled"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="mac.app_auto_update"
+title="Auto-update App Store apps"
+description="Automatic app updates."
+category="System"
+keywords=["update","apps"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.commerce"
+value_name="AutoUpdate"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="mac.no_ds_store_network"
+title="No .DS_Store on network"
+description="Don't write .DS_Store to network drives."
+category="Finder"
+keywords=["ds_store","network"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.desktopservices"
+value_name="DSDontWriteNetworkStores"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="mac.no_ds_store_usb"
+title="No .DS_Store on USB"
+description="Don't write .DS_Store to USB drives."
+category="Finder"
+keywords=["ds_store","usb"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.desktopservices"
+value_name="DSDontWriteUSBStores"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="mac.screensaver_password"
+title="Password after screensaver"
+description="Require password after screensaver."
+category="Privacy"
+keywords=["password","lock","privacy"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.screensaver"
+value_name="askForPassword"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=0
+
+[[setting]]
+id="mac.screensaver_delay"
+title="Password delay"
+description="Delay before password required (seconds)."
+category="Privacy"
+keywords=["password","lock"]
+risk="safe"
+kind="enum"
+[[setting.options]]
+id="0"
+label="Immediately"
+[[setting.options.targets]]
+key="com.apple.screensaver"
+value_name="askForPasswordDelay"
+value_kind="dword"
+value=0
+default_when_absent=0
+[[setting.options]]
+id="60"
+label="1 minute"
+[[setting.options.targets]]
+key="com.apple.screensaver"
+value_name="askForPasswordDelay"
+value_kind="dword"
+value=60
+default_when_absent=0
+[[setting.options]]
+id="300"
+label="5 minutes"
+[[setting.options.targets]]
+key="com.apple.screensaver"
+value_name="askForPasswordDelay"
+value_kind="dword"
+value=300
+default_when_absent=0
+
+[[setting]]
+id="mac.textedit_rich"
+title="TextEdit rich text"
+description="TextEdit opens in rich text mode."
+category="Apps"
+keywords=["textedit"]
+risk="safe"
+kind="toggle"
+[[setting.targets]]
+key="com.apple.TextEdit"
+value_name="RichText"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
+
+[[setting]]
+id="mac.link.displays"
+title="System Settings: Displays"
+description="Open the native settings page."
+category="System Settings"
+keywords=["displays"]
+risk="safe"
+kind="link"
+uri="x-apple.systempreferences:com.apple.preference.displays"
+
+[[setting]]
+id="mac.link.wifi"
+title="System Settings: Wi-Fi"
+description="Open the native settings page."
+category="System Settings"
+keywords=["wifi"]
+risk="safe"
+kind="link"
+uri="x-apple.systempreferences:com.apple.preference.network"
+
+[[setting]]
+id="mac.link.bluetooth"
+title="System Settings: Bluetooth"
+description="Open the native settings page."
+category="System Settings"
+keywords=["bluetooth"]
+risk="safe"
+kind="link"
+uri="x-apple.systempreferences:com.apple.preference.bluetooth"
+
+[[setting]]
+id="mac.link.sound"
+title="System Settings: Sound"
+description="Open the native settings page."
+category="System Settings"
+keywords=["sound"]
+risk="safe"
+kind="link"
+uri="x-apple.systempreferences:com.apple.preference.sound"
+
+[[setting]]
+id="mac.link.privacy"
+title="System Settings: Privacy"
+description="Open the native settings page."
+category="System Settings"
+keywords=["privacy"]
+risk="safe"
+kind="link"
+uri="x-apple.systempreferences:com.apple.preference.security"
+
+[[setting]]
+id="mac.link.general"
+title="System Settings: General"
+description="Open the native settings page."
+category="System Settings"
+keywords=["general"]
+risk="safe"
+kind="link"
+uri="x-apple.systempreferences:com.apple.preference.general"
+
+[[preset]]
+id="mac_preset_finder_pro"
+title="Finder pro"
+description="Extensions, path/status bar, folders first."
+[[preset.actions]]
+setting="mac.show_extensions"
+value="on"
+[[preset.actions]]
+setting="mac.finder_pathbar"
+value="on"
+[[preset.actions]]
+setting="mac.finder_statusbar"
+value="on"
+[[preset.actions]]
+setting="mac.finder_folders_first"
+value="on"
+
+[[preset]]
+id="mac_preset_dock_clean"
+title="Dock clean"
+description="Autohide, no recents, minimize into icon."
+[[preset.actions]]
+setting="mac.dock_autohide"
+value="on"
+[[preset.actions]]
+setting="mac.dock_show_recents"
+value="off"
+[[preset.actions]]
+setting="mac.dock_minimize_to_app"
+value="on"
+

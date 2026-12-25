@@ -50,3 +50,25 @@ differs visually is a bug in the copy.
 - Windows 10: no Mica material — palette paints its own ground /
   Acrylic fallback per upstream `window_material`; the window will
   not be pixel-identical to Windows 11 there.
+
+## Cross-platform release (2026-12-25)
+
+- Windows behaviour/catalog unchanged (263 entries). Linux (GNOME,
+  60 entries via `gsettings`/dconf) and macOS (45 entries via
+  `defaults`/plist) are beta catalogs on the same engine: snapshot,
+  write, read-back verify, history, undo. `key` = gsettings schema /
+  defaults domain, `value_name` = key inside it.
+- Linux undo note: `gsettings get` always returns the effective value
+  (user or default), so snapshots hold the real prior value and undo
+  writes it back; delete = `gsettings reset`.
+- macOS undo note: absent keys read as absent, so absent-value-aware
+  undo is exact (delete = `defaults delete`). Dword values are written
+  with `-int`; most macOS apps treat `-int 1/0` and `-bool` alike.
+- Packaging: Windows Inno Setup installer + portable zip, Linux
+  AppImage + tar.gz + .desktop, macOS .app zip (+dmg in CI). All
+  unsigned: SmartScreen (Windows) and Gatekeeper (macOS) warnings are
+  expected and documented in README. No Apple notarization without a
+  paid Developer ID.
+- GitHub Actions `release.yml` builds all three on tag `v*` and
+  attaches files to the GitHub Release; `workflow_dispatch` builds
+  artifacts only.

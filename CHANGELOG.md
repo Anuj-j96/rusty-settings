@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — cross-platform release packaging (2026-12-25)
+
+- Windows: Inno Setup installer (`installer/RustySettings.iss`),
+  portable `RustySettings.exe` zip, GitHub Actions release workflow
+  (tag `v*` builds Windows/Linux/macOS and publishes a GitHub Release
+  with setup file; README Download links there). Unsigned for now —
+  SmartScreen warning documented.
+- Linux beta: real GNOME backend via `gsettings`/dconf, 60-entry
+  catalog, same snapshot/undo model, AppImage + tar.gz + .desktop
+  packaging.
+- macOS beta: `defaults`/plist backend, 45-entry catalog, .app bundle
+  script + CI job (zip/dmg). Unsigned, Gatekeeper warning documented.
+- README rewritten in simple English + 9 translations (hi, es, fr,
+  de, pt-BR, ru, ja, zh-CN, ar) with language switcher.
+- Windows catalog/behaviour unchanged (263 entries).
+
 ## v4.0.0 — 2026-12-24 (exact RustyFiles UI)
 
 - Settings UI/window rebuilt on RustyFiles' actual code + exact stack

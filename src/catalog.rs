@@ -3,6 +3,8 @@ use serde::Deserialize;
 use std::collections::HashSet;
 
 pub const EMBEDDED_CATALOG: &str = include_str!("../catalog/settings.toml");
+pub const LINUX_CATALOG: &str = include_str!("../catalog/settings-linux.toml");
+pub const MACOS_CATALOG: &str = include_str!("../catalog/settings-macos.toml");
 
 #[derive(Debug, Deserialize)]
 struct CatalogFile {
@@ -21,6 +23,23 @@ pub struct Catalog {
 impl Catalog {
     pub fn embedded() -> Result<Catalog, String> {
         Self::parse(EMBEDDED_CATALOG)
+    }
+
+    /// Catalog for the OS this binary runs on: Windows 263 entries,
+    /// Linux GNOME beta, macOS beta. Windows behaviour unchanged.
+    pub fn platform() -> Result<Catalog, String> {
+        #[cfg(target_os = "linux")]
+        {
+            Self::parse(LINUX_CATALOG)
+        }
+        #[cfg(target_os = "macos")]
+        {
+            Self::parse(MACOS_CATALOG)
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        {
+            Self::embedded()
+        }
     }
 
     pub fn parse(text: &str) -> Result<Catalog, String> {
@@ -69,8 +88,15 @@ impl Catalog {
             match s.kind {
                 SettingKind::Link => {
                     let uri = s.uri.as_deref().unwrap_or("");
-                    if !uri.starts_with("ms-settings:") {
-                        return Err(format!("link {}: uri must be ms-settings:*", s.id));
+                    let ok = [
+                        "ms-settings:",
+                        "gnome-control-center:",
+                        "x-apple.systempreferences:",
+                    ]
+                    .iter()
+                    .any(|p| uri.starts_with(p));
+                    if !ok {
+                        return Err(format!("link {}: unsupported uri {uri}", s.id));
                     }
                     if !s.targets.is_empty() || !s.options.is_empty() {
                         return Err(format!("link {}: must not have targets/options", s.id));
