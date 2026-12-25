@@ -5,13 +5,25 @@
 <h1 align="center">Rusty Settings</h1>
 
 <p align="center">
-  <strong>Windows Settings, rebuilt in Rust — 263 settings, instant search,<br>
-  and undo for every single change.</strong>
+  <strong>All your computer settings in one fast app — with undo for every change.</strong>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> ·
+  <a href="README.hi.md">हिन्दी</a> ·
+  <a href="README.es.md">Español</a> ·
+  <a href="README.fr.md">Français</a> ·
+  <a href="README.de.md">Deutsch</a> ·
+  <a href="README.pt-BR.md">Português</a> ·
+  <a href="README.ru.md">Русский</a> ·
+  <a href="README.ja.md">日本語</a> ·
+  <a href="README.zh-CN.md">简体中文</a> ·
+  <a href="README.ar.md">العربية</a>
 </p>
 
 <p align="center">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-stable-orange?style=flat-square&logo=rust">
-  <img alt="Platform" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows">
+  <img alt="Platform" src="https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20macOS-0078D4?style=flat-square">
   <img alt="Version" src="https://img.shields.io/badge/version-v4.0.0-E8683A?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-green?style=flat-square">
   <img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square">
@@ -23,143 +35,140 @@
 
 ---
 
-## Why Rusty Settings?
+## What is this?
 
-Windows Settings is fine at being Windows Settings. It is bad at finding
-things fast, exposing power-user tweaks, and undoing changes.
+Rusty Settings is a small, free, open-source app that puts hundreds of
+computer settings in one place. You can search for a setting, change it
+with one click, and **undo it any time** if you don't like the result.
 
-Existing tweak tools are powerful but often unsafe: no preview, no undo,
-admin-by-default, mystery registry writes.
+It does not replace your system's Settings app. It changes the same real
+settings your system uses, and for anything else it opens the correct
+system page for you.
 
-**Rusty Settings is the opposite.** It does not reimplement Windows
-Settings — it reads and writes the same underlying settings Windows
-itself uses, through a declarative TOML catalog, and deep-links
-(`ms-settings:`) to the native pages for everything else. Every change
-is snapshotted first, verified after writing, and can be undone exactly.
+| System | Settings included | Status |
+|---|---|---|
+| **Windows 10 / 11** | 263 settings | ✅ Ready |
+| **Linux (GNOME)** | 60 settings | 🧪 Beta |
+| **macOS** | 45 settings | 🧪 Beta |
 
-## ✨ Features
+## ⬇️ Download
 
-| | |
+**[⬇️ Download the latest version](https://github.com/Anuj-j96/rusty-settings/releases/latest)**
+
+Pick the file for your computer:
+
+| Your computer | File to download |
 |---|---|
-| 🧩 **263 settings** | 173 toggles + 30 enums + 60 `ms-settings:` deep links across **26 categories** — Personalization, Taskbar, Explorer, Privacy, System, Accessibility, Gaming, Display, Network, Security, Developer and more |
-| 🔎 **Instant search** | Ranked fuzzy search over title, keywords and category — try `dark`, `wifi`, `right click menu` |
-| ↩️ **Undo everything** | Every change snapshots the old value first — including *"value was absent"*. Undo restores the exact previous state; absent values are deleted again, never replaced with a guessed default |
-| 🎛️ **8 presets** | Clean Taskbar, Privacy Basic, Explorer Pro… with preview-before-apply and single batch undo |
-| ⭐ **Favourites** | Star any setting for one-click access from the Favourites page |
-| 🎨 **Exact RustyFiles UI** | v4 UI/window code adapted from RustyFiles (MIT) on its rf-gpui + gpui-kit stack: grouped nav, exact dropdowns, Inal Sans, Dark/Light/Black/System themes, HyperGlass/Mica/Acrylic/Solid materials with opacity + blur sliders |
-| 🪟 **Windows Settings search** | Search lists Rusty tweaks and native Windows Settings pages separately — type `bluetooth`, press Enter, the native page opens |
-| 🛡️ **Safe by design** | 201 settings live now (HKCU + deep links). 62 ADMIN settings (HKLM policy, services, tasks, Appx debloat) are badged **ADMIN** and disabled until the elevated helper lands — never written silently |
-| 🪟 **Build-aware** | Settings that need a newer Windows build are badged (e.g. **WINDOWS 11 ONLY**) and refused instead of breaking |
-| ⌨️ **CLI included** | Same engine in the terminal: `list`, `search`, `get`, `set`, `open`, `presets`, `undo`, `history` |
+| Windows | `RustySettings-Setup.exe` (installer) — or `RustySettings-Windows-Portable.zip` if you don't want to install |
+| Linux | `RustySettings-Linux-x86_64.AppImage` — or `RustySettings-Linux.tar.gz` |
+| macOS | `RustySettings-macOS.zip` |
+
+> **Windows note:** the installer is not code-signed yet, so Windows may
+> show an "unknown publisher" warning. Click **More info → Run anyway**.
+>
+> **macOS note:** the app is not signed by Apple yet. On first launch,
+> **right-click the app → Open**.
 
 ## 📸 Screenshots
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/v4-final-home.png" alt="Home" width="440"><br><sub><b>Home</b> — quick setup & quick access</sub></td>
-    <td align="center"><img src="docs/screenshots/v4-final-appearance.png" alt="Appearance" width="440"><br><sub><b>Appearance</b> — themes, accents, HyperGlass sliders</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-home.png" alt="Home" width="440"><br><sub><b>Home</b> — quick setup</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-appearance.png" alt="Appearance" width="440"><br><sub><b>Appearance</b> — themes and glass effect</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/v4-final-category.png" alt="Category page" width="440"><br><sub><b>Category</b> — grouped settings with spring toggles</sub></td>
-    <td align="center"><img src="docs/screenshots/v4-final-search.png" alt="Search" width="440"><br><sub><b>Search</b> — instant results across all 263 settings</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-category.png" alt="Category page" width="440"><br><sub><b>Categories</b> — simple on/off switches</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-search.png" alt="Search" width="440"><br><sub><b>Search</b> — find any setting fast</sub></td>
   </tr>
 </table>
 
-<sub>Screenshots rendered from the v4.0.0 exact-UI build. Toggle states shown are
-defaults; on your PC the app reads your real Windows settings.</sub>
+## ✨ What can it do?
 
-## ⬇️ Download
+- 🔎 **Find settings fast** — type `dark`, `wifi` or `bluetooth` and get
+  results instantly. Press `Ctrl+K` to search from anywhere.
+- ↩️ **Undo everything** — every change is saved before it happens.
+  One click puts things back exactly as they were.
+- ⭐ **Favourites** — star the settings you use most.
+- 🎛️ **Presets** — ready-made groups of settings (for example
+  "Privacy Basic"). You see what will change before you apply it.
+- 🎨 **Nice look** — dark, light and black themes, glass effect with
+  blur and transparency controls.
+- 🛡️ **Safe by design** — settings that need admin rights are clearly
+  marked **ADMIN** and stay off until the safe admin helper is ready.
+  Nothing is changed silently.
+- ⌨️ **Command line too** — the same settings work in a terminal:
+  `search`, `get`, `set`, `presets`, `undo`, `history`.
 
-**[Download the latest release](https://github.com/Anuj-j96/rusty-settings/releases/latest)**
-— setup installer + portable exe land there with the v4.0.0 release
-(installer is the immediate next step after v4). Until then, build
-from source below.
+## 🚀 How to use
 
-## 🚀 Build & run (Windows)
+1. Download and open the app (see [Download](#️-download) above).
+2. Search for a setting, or pick a category on the left.
+3. Click the switch to turn it on or off. That's it — it applies right away.
+4. Changed your mind? Open **History** and click **Undo**.
 
-Requires Rust (stable, MSVC toolchain) — https://rustup.rs
+Some settings need a restart or sign-out to fully apply. The app tells
+you when that happens — it never restarts anything by itself.
 
-```bat
+## 🔒 Is it safe?
+
+Yes — safety is the main idea of this app:
+
+1. Before any change, the app saves the old value.
+2. After changing, it reads the value back to check it worked.
+3. If something fails halfway, it puts everything back.
+4. **Undo** restores the exact old state — even if there was no value
+   before, undo removes the value again instead of guessing.
+5. Admin settings are blocked until a safe, limited admin helper exists.
+
+## 📊 How much memory does it use?
+
+Real numbers measured on Windows 10 (Task Manager), no marketing math:
+
+| Version | Memory |
+|---|---|
+| v4.0.0 (current) | **44.4 MB** |
+| v2–v3 | 57.4 MB |
+| v1.1.0 (old simple version) | 1.9 MB |
+| Windows Settings app (for comparison) | about 50–150 MB |
+
+## 🛠️ Build from source
+
+You need [Rust](https://rustup.rs) installed. Then:
+
+```bash
 git clone https://github.com/Anuj-j96/rusty-settings.git
 cd rusty-settings
 cargo build --release --bin rusty-settings-v4
-target\release\rusty-settings-v4.exe
 ```
 
-CLI:
-
-```bat
-target\release\rusty-settings-cli.exe search dark
-target\release\rusty-settings-cli.exe presets
-target\release\rusty-settings-cli.exe undo
-```
-
-State (history + preferences) lives in `%APPDATA%\RustySettings\`.
-On Linux/macOS the CLI runs against a clearly-labelled mock backend so
-the engine can be tested anywhere.
-
-## 📊 RAM honesty
-
-Real numbers, measured in Task Manager on Windows 10 — no marketing math:
-
-| Build | Idle RAM |
-|---|---|
-| v1.1.0 (native Win32 GDI GUI) | **1.9 MB** |
-| v2.0.0–v3.0.0 (GPUI, RustyFiles-style UI) | **57.4 MB** |
-| v4.0.0 (exact RustyFiles UI, rf-gpui + gpui-kit) | **44.4 MB stable** |
-| Windows Settings (for comparison) | ~50–150 MB |
-
-v4 figure measured by the maintainer on Windows 10 (Stage 1 exact-UI
-build, same stack as final). UI came first; further RAM optimization
-is a planned later phase.
-The GDI line is preserved in history if you want the featherweight build.
-
-## 🔒 Safety model
-
-1. **Catalog is data** (`catalog/settings.toml`), validated at load:
-   unique ids, value kinds must match, presets must reference real
-   settings/options.
-2. **Apply** = snapshot → write → read-back verify → append history.
-   Any failure rolls back the values already written in that batch.
-3. **Undo** = replay the snapshot exactly, then verify.
-4. **Admin stays gated**: HKLM writes are blocked until the elevated
-   helper (allowlist of catalog IDs only, never raw registry paths).
-5. Explorer is never force-restarted silently — the app tells you when
-   a restart or sign-out is needed.
-
-## 🗺️ Roadmap
-
-- [ ] **v3.1** — elevated allowlisted helper → unlocks the 62 ADMIN settings
-- [ ] Startup / apps / context-menu managers
-- [ ] Services, scheduled tasks, power plans
-- [ ] Opt-in debloat (restore-first, never in presets)
-- [x] v4.0.0 exact RustyFiles UI (rf-gpui + gpui-kit, grouped nav, exact dropdowns)
-- [ ] Installer + GitHub Releases setup file (next)
-- [ ] Linux, then macOS backends
-- [ ] RAM optimization phase
+The finished app is in `target/release/` (`rusty-settings-v4.exe` on
+Windows). The same code builds on Windows, Linux and macOS — each system
+automatically gets its own settings list.
 
 ## 🤝 Contributing
 
-**Fully open source — anyone can contribute.** Fork, branch, and open a
-pull request. Every PR is reviewed and verified by the maintainers
-before it merges; nothing ships unverified.
+**Anyone can contribute.** Fork the project, make your change, and open
+a pull request. Every pull request is checked by the maintainers before
+it is merged — nothing ships unchecked.
 
-Great first contributions: new catalog settings (they're just TOML),
-Windows 11 testing, UI polish, docs.
+Easy first contributions: add a new setting (it's just a small text
+entry), test on Windows 11 / Linux / macOS, fix words in the docs, or
+translate this README.
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before your first PR.
+Please read [CONTRIBUTING.md](CONTRIBUTING.md) before your first pull
+request.
 
-## 🙏 Acknowledgments
+## 🙏 Credits
 
-Settings UI/window code adapted from
-[RustyFiles](https://github.com/gelenmedya/rustyfiles) by Özer Güzel
-(gelenmedya), used under the MIT License — see
-[ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md). Settings engine, catalog and
-safety model are original to this project.
+The settings window design is adapted from
+[RustyFiles](https://github.com/gelenmedya/rustyfiles) by Özer Güzel,
+used under the MIT License — see [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md)
+and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The settings
+engine, the settings list and the safety system are original to this
+project.
 
 ## 📄 License
 
-MIT — see [LICENSE](LICENSE). Architecture notes:
-[ARCHITECTURE.md](ARCHITECTURE.md).
+MIT — free to use, copy and change. See [LICENSE](LICENSE).
 
-<p align="center"><sub>Built by a diploma student who got tired of hunting through Windows Settings. 🦀</sub></p>
+<p align="center"><sub>Built by a diploma student who got tired of hunting through Settings. 🦀</sub></p>
