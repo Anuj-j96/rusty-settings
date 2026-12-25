@@ -8,8 +8,9 @@ use std::path::Path;
 #[serde(rename_all = "lowercase")]
 pub enum ThemeMode {
     Light,
-    Dark,
     #[default]
+    Dark,
+    Black,
     System,
 }
 impl ThemeMode {
@@ -17,20 +18,22 @@ impl ThemeMode {
         match self {
             ThemeMode::Light => "Light",
             ThemeMode::Dark => "Dark",
+            ThemeMode::Black => "Black",
             ThemeMode::System => "System",
         }
     }
     pub fn next(self) -> Self {
         match self {
             ThemeMode::System => ThemeMode::Dark,
-            ThemeMode::Dark => ThemeMode::Light,
+            ThemeMode::Dark => ThemeMode::Black,
+            ThemeMode::Black => ThemeMode::Light,
             ThemeMode::Light => ThemeMode::System,
         }
     }
     /// Resolve System against Windows' AppsUseLightTheme (dark if unknown).
     pub fn is_dark(self, system_light: Option<bool>) -> bool {
         match self {
-            ThemeMode::Dark => true,
+            ThemeMode::Dark | ThemeMode::Black => true,
             ThemeMode::Light => false,
             ThemeMode::System => !system_light.unwrap_or(false),
         }
@@ -49,6 +52,8 @@ pub struct AppSettings {
     pub hyperglass_blur: f32,
     /// HyperGlass surface opacity 0.4..=1.0.
     pub hyperglass_opacity: f32,
+    /// Background material: glass | mica | acrylic | solid (v4).
+    pub material: String,
     /// Compact row density (RustyFiles-style spacing choice).
     pub compact: bool,
     /// Preference: show admin-only features (no elevation until v2.1 helper).
@@ -60,12 +65,13 @@ pub struct AppSettings {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
-            theme: ThemeMode::System,
+            theme: ThemeMode::Dark,
             accent: "#E8683A".into(),
             animations: true,
             hyperglass: true,
             hyperglass_blur: 18.0,
-            hyperglass_opacity: 0.85,
+            hyperglass_opacity: 0.92,
+            material: "glass".into(),
             compact: false,
             admin_features: false,
             start_page: "Home".into(),

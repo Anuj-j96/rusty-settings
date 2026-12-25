@@ -1,6 +1,6 @@
 [package]
 name = "rusty-settings"
-version = "3.0.0"
+version = "4.0.0"
 edition = "2021"
 description = "Rusty Settings: lightweight native Rust Windows settings hub — declarative HKCU catalog, snapshot/undo, ms-settings deep links"
 license = "MIT"
@@ -26,8 +26,18 @@ serde_json = "1"
 toml = "0.8"
 # v2 GPUI shell (Zed's framework). Plain gpui + platform only:
 # gpui-component (60+ components) evaluated and rejected for size/deps.
-gpui = { version = "0.3", default-features = false, features = ["windows-manifest"] }
+gpui = { version = "0.3", default-features = false }
 gpui_platform = { version = "0.3", default-features = false }
+# v4 exact-ui stage 1: RustyFiles exact stack (gpui-kit on rf-gpui fork, patched below)
+gpui-kit = "=1.0.0"
+# pin kit family to upstream lock (brief: stay on their lock)
+gpui-base = "=1.0.0"
+gpui-kit-assets = "=1.0.0"
+log = "0.4"
+futures = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.6"
 
 [profile.release]
 opt-level = "z"
@@ -35,3 +45,28 @@ lto = "fat"
 codegen-units = 1
 strip = true
 panic = "abort"
+
+[patch.crates-io]
+# rf-gpui: our fork of the official GPUI (github.com/gelenmedya/rf-gpui, branch `rf`; what it carries is in its FORK.md).
+# Every gpui crate comes from it, and gpui-component 1.0 with the one line the newer GPUI needs (its `compat` folder).
+gpui_bench_metrics = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }
+gpui_derive_refineable = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }
+gpui = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }
+gpui-macros = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }
+gpui_platform = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }
+gpui_platform_apple = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }
+gpui_platform_ios = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }
+gpui_platform_linux = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }
+gpui_platform_macos = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }
+gpui_platform_web = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }
+gpui_platform_windows = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }
+gpui_renderer_d3d11 = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }
+gpui_renderer_metal = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }
+gpui_renderer_wgpu = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }
+gpui_scheduler = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }
+gpui_shared_string = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }
+gpui_util = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }
+gpui_http_client = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }
+gpui_refineable = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }
+gpui_sum_tree = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }
+gpui-component = { git = "https://github.com/gelenmedya/rf-gpui", rev = "95d23998b9da22d534b9f6d49574acea7cf2dfb6" }

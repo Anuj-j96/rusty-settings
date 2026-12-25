@@ -1,5 +1,23 @@
 # Changelog
 
+## v4.0.0 — 2026-12-24 (exact RustyFiles UI)
+
+- Settings UI/window rebuilt on RustyFiles' actual code + exact stack
+  (rf-gpui fork + gpui-kit 1.0.0, MIT + attribution, pinned
+  rustyfiles @35ed0f0): copied theme/liquid/font/Inal Sans/
+  settings_find/accent/select_box, titlebar Settings chip, grouped
+  collapsible nav with scroll, narrow icon-strip.
+- Home/Favourites/Presets/History/Appearance/About restored in exact
+  UI; all 263 catalog entries (26 categories) reachable: toggles
+  apply+undo with restart hints, enums via exact dropdowns, links
+  Open, ADMIN + WINDOWS 11 ONLY badges explain on click.
+- Search grouped into tweaks + native Windows Settings pages;
+  Enter on `bluetooth` opens the native page. Ctrl+K/Esc keyboard.
+- Materials HyperGlass/Mica/Acrylic/Solid with opacity + blur
+  sliders, readable default; Dark/Light/Black/System themes.
+- Measured on Windows 10 by maintainer: 44.4 MB stable (Stage 1
+  exact-UI build). Next: installer/GitHub Releases, then Linux/macOS.
+
 ## v3.0.0 — 2026-12-22 (catalog complete: 263 entries)
 
 - **All remaining Windows settings ported** from the GDI line catalog:
