@@ -12,13 +12,13 @@
 <p align="center">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-stable-orange?style=flat-square&logo=rust">
   <img alt="Platform" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows">
-  <img alt="Version" src="https://img.shields.io/badge/version-v3.0.0-E8683A?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-v4.0.0-E8683A?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-green?style=flat-square">
   <img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square">
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="Rusty Settings home page" width="900">
+  <img src="docs/screenshots/v4-final-home.png" alt="Rusty Settings home page" width="900">
 </p>
 
 ---
@@ -41,12 +41,13 @@ is snapshotted first, verified after writing, and can be undone exactly.
 
 | | |
 |---|---|
-| 🧩 **263 settings** | 173 toggles + 30 enums + 60 `ms-settings:` deep links across **25 categories** — Personalization, Taskbar, Explorer, Privacy, System, Accessibility, Gaming, Display, Network, Security, Developer and more |
+| 🧩 **263 settings** | 173 toggles + 30 enums + 60 `ms-settings:` deep links across **26 categories** — Personalization, Taskbar, Explorer, Privacy, System, Accessibility, Gaming, Display, Network, Security, Developer and more |
 | 🔎 **Instant search** | Ranked fuzzy search over title, keywords and category — try `dark`, `wifi`, `right click menu` |
 | ↩️ **Undo everything** | Every change snapshots the old value first — including *"value was absent"*. Undo restores the exact previous state; absent values are deleted again, never replaced with a guessed default |
 | 🎛️ **8 presets** | Clean Taskbar, Privacy Basic, Explorer Pro… with preview-before-apply and single batch undo |
 | ⭐ **Favourites** | Star any setting for one-click access from the Favourites page |
-| 🎨 **Themes & HyperGlass** | Light / Dark / System, 6 accent colours, density + animation toggles, frosted-glass look with adjustable blur and opacity sliders |
+| 🎨 **Exact RustyFiles UI** | v4 UI/window code adapted from RustyFiles (MIT) on its rf-gpui + gpui-kit stack: grouped nav, exact dropdowns, Inal Sans, Dark/Light/Black/System themes, HyperGlass/Mica/Acrylic/Solid materials with opacity + blur sliders |
+| 🪟 **Windows Settings search** | Search lists Rusty tweaks and native Windows Settings pages separately — type `bluetooth`, press Enter, the native page opens |
 | 🛡️ **Safe by design** | 201 settings live now (HKCU + deep links). 62 ADMIN settings (HKLM policy, services, tasks, Appx debloat) are badged **ADMIN** and disabled until the elevated helper lands — never written silently |
 | 🪟 **Build-aware** | Settings that need a newer Windows build are badged (e.g. **WINDOWS 11 ONLY**) and refused instead of breaking |
 | ⌨️ **CLI included** | Same engine in the terminal: `list`, `search`, `get`, `set`, `open`, `presets`, `undo`, `history` |
@@ -55,17 +56,24 @@ is snapshotted first, verified after writing, and can be undone exactly.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/home.png" alt="Home" width="440"><br><sub><b>Home</b> — quick setup & quick access</sub></td>
-    <td align="center"><img src="docs/screenshots/appearance.png" alt="Appearance" width="440"><br><sub><b>Appearance</b> — themes, accents, HyperGlass sliders</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-home.png" alt="Home" width="440"><br><sub><b>Home</b> — quick setup & quick access</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-appearance.png" alt="Appearance" width="440"><br><sub><b>Appearance</b> — themes, accents, HyperGlass sliders</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/category.png" alt="Category page" width="440"><br><sub><b>Category</b> — grouped settings with spring toggles</sub></td>
-    <td align="center"><img src="docs/screenshots/search.png" alt="Search" width="440"><br><sub><b>Search</b> — instant results across all 263 settings</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-category.png" alt="Category page" width="440"><br><sub><b>Category</b> — grouped settings with spring toggles</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-search.png" alt="Search" width="440"><br><sub><b>Search</b> — instant results across all 263 settings</sub></td>
   </tr>
 </table>
 
-<sub>Screenshots rendered from the v3.0.0 GPUI build. Toggle states shown are
+<sub>Screenshots rendered from the v4.0.0 exact-UI build. Toggle states shown are
 defaults; on your PC the app reads your real Windows settings.</sub>
+
+## ⬇️ Download
+
+**[Download the latest release](https://github.com/Anuj-j96/rusty-settings/releases/latest)**
+— setup installer + portable exe land there with the v4.0.0 release
+(installer is the immediate next step after v4). Until then, build
+from source below.
 
 ## 🚀 Build & run (Windows)
 
@@ -74,8 +82,8 @@ Requires Rust (stable, MSVC toolchain) — https://rustup.rs
 ```bat
 git clone https://github.com/Anuj-j96/rusty-settings.git
 cd rusty-settings
-cargo build --release
-target\release\rusty-settings.exe
+cargo build --release --bin rusty-settings-v4
+target\release\rusty-settings-v4.exe
 ```
 
 CLI:
@@ -97,10 +105,13 @@ Real numbers, measured in Task Manager on Windows 10 — no marketing math:
 | Build | Idle RAM |
 |---|---|
 | v1.1.0 (native Win32 GDI GUI) | **1.9 MB** |
-| v2.0.0+ (GPUI, RustyFiles-style UI + spring animation) | **~57 MB** |
+| v2.0.0–v3.0.0 (GPUI, RustyFiles-style UI) | **57.4 MB** |
+| v4.0.0 (exact RustyFiles UI, rf-gpui + gpui-kit) | **44.4 MB stable** |
 | Windows Settings (for comparison) | ~50–150 MB |
 
-UI and animation came first; RAM optimization is a planned later phase.
+v4 figure measured by the maintainer on Windows 10 (Stage 1 exact-UI
+build, same stack as final). UI came first; further RAM optimization
+is a planned later phase.
 The GDI line is preserved in history if you want the featherweight build.
 
 ## 🔒 Safety model
@@ -122,9 +133,10 @@ The GDI line is preserved in history if you want the featherweight build.
 - [ ] Startup / apps / context-menu managers
 - [ ] Services, scheduled tasks, power plans
 - [ ] Opt-in debloat (restore-first, never in presets)
-- [ ] Real DWM backdrop blur for HyperGlass
+- [x] v4.0.0 exact RustyFiles UI (rf-gpui + gpui-kit, grouped nav, exact dropdowns)
+- [ ] Installer + GitHub Releases setup file (next)
+- [ ] Linux, then macOS backends
 - [ ] RAM optimization phase
-- [ ] Installer + signed releases
 
 ## 🤝 Contributing
 
@@ -139,7 +151,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before your first PR.
 
 ## 🙏 Acknowledgments
 
-Settings UI layout adapted from
+Settings UI/window code adapted from
 [RustyFiles](https://github.com/gelenmedya/rustyfiles) by Özer Güzel
 (gelenmedya), used under the MIT License — see
 [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md). Settings engine, catalog and
