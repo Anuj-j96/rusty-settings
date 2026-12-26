@@ -1,6 +1,15 @@
 # Changelog
 
-## v4.0.1 — 2026-12-26 (hang fix)
+## v4.0.1 — 2026-12-26 (hang fix + auto-update popup)
+
+- Auto-update popup: once a day, in the background (never blocks the
+  UI, silent offline), the app checks GitHub Releases. If a newer
+  version exists, a banner offers Update now / Later / Skip this
+  version (skip is remembered). Nothing downloads without a click;
+  Update now downloads the right asset for your OS (Windows Setup /
+  Linux AppImage / macOS dmg), verifies its size, and launches the
+  installer (Windows: app closes so files unlock). No new dependency —
+  uses the OS curl.
 
 - Fixed app hanging (Not responding, CPU spin) when clicking Open on a
   Windows Settings link / applying a native-page link: the cross-platform
