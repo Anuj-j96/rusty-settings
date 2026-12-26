@@ -154,3 +154,16 @@ fn defaults_backend_mock_absent_and_roundtrip() {
         None
     );
 }
+
+#[test]
+fn open_uri_wrapper_must_not_recurse() {
+    // v4.0.0 hang: cross-platform open_uri wrapper called itself on
+    // Windows (infinite recursion -> Not responding) instead of
+    // cx.open_url. Guard the exact regression.
+    let src = std::fs::read_to_string("src/bin/rusty-settings-v4.rs").unwrap();
+    assert!(src.contains("cx.open_url(uri)"), "open_uri must delegate to cx.open_url");
+    assert!(
+        !src.contains("\n    open_uri(cx, uri);\n}"),
+        "open_uri wrapper must not call itself"
+    );
+}

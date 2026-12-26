@@ -1,4 +1,4 @@
-//! Rusty Settings v4.0.0: exact RustyFiles UI port (final).
+//! Rusty Settings v4.0.1: exact RustyFiles UI port (final).
 //! Their stack (rf-gpui fork + gpui-kit 1.0.0), copied modules in
 //! src/v4/ (MIT, (c) 2026 Özer Güzel, THIRD_PARTY_NOTICES.md), our
 //! engine/catalog/pages: Home, Favourites, Presets, History,
@@ -63,7 +63,7 @@ fn open_uri(cx: &mut App, uri: &str) {
         let _ = std::process::Command::new("open").arg(uri).spawn();
         return;
     }
-    open_uri(cx, uri);
+    cx.open_url(uri);
 }
 
 #[cfg(windows)]
@@ -193,6 +193,21 @@ fn category_icon(cat: &str) -> L {
     }
 }
 
+
+/// After a successful apply/undo, tell Windows to refresh theme-type
+/// settings (dark mode, transparency...). Without this the registry
+/// value changes but Explorer/apps do not repaint, so the setting
+/// looks like it did not change. Only theme settings broadcast
+/// (WM_SETTINGCHANGE to all windows lags the system otherwise).
+fn notify_if_theme<'a>(ids: impl IntoIterator<Item = &'a str>) {
+    #[cfg(windows)]
+    if ids.into_iter().any(rusty_settings::is_theme_setting) {
+        rusty_settings::win::notify_setting_change();
+    }
+    #[cfg(not(windows))]
+    let _ = ids.into_iter().count();
+}
+
 fn push_shim_state(s: &AppSettings) {
     *settings::THEME.lock().unwrap() = match s.theme {
         ThemeMode::Light => settings::ThemePref::Light,
@@ -316,6 +331,7 @@ struct V4App {
     found: Option<String>,
     found_at: Option<std::time::Instant>,
     preset_preview: Option<(String, Vec<String>)>,
+    page_limit: usize,
     focus: Option<FocusHandle>,
 }
 
@@ -386,14 +402,17 @@ impl V4App {
                                     if on { "off" } else { "on" },
                                     false,
                                 ) {
-                                    Ok(out) => format!(
+                                    Ok(out) => {
+                                        notify_if_theme([id.as_str()]);
+                                        format!(
                                         "{} — undo available{}",
                                         out.description,
                                         out.restart_notes
                                             .first()
                                             .map(|n| format!(" ({n})"))
                                             .unwrap_or_default()
-                                    ),
+                                        )
+                                    }
                                     Err(e) => format!("Failed: {e}"),
                                 };
                                 cx.notify();
@@ -434,6 +453,7 @@ impl V4App {
                                         this.status =
                                             match this.engine.apply_setting(&sid, &oid, false) {
                                                 Ok(out) => {
+                                                    notify_if_theme([sid.as_str()]);
                                                     format!("{} — undo available", out.description)
                                                 }
                                                 Err(e) => format!("Failed: {e}"),
@@ -569,11 +589,37 @@ impl V4App {
         settings: Vec<Setting>,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
-        settings
+        // Cap rendered cards per page: the Windows Settings category has
+        // 60 link rows; rendering all at once froze the release build on
+        // Windows 10 (Not responding). Show more reveals the rest.
+        let total = settings.len();
+        let limit = self.page_limit.min(total);
+        let mut out: Vec<AnyElement> = settings[..limit]
             .iter()
             .enumerate()
             .map(|(i, s)| self.setting_card(p, s, i, cx))
-            .collect()
+            .collect();
+        if total > limit {
+            out.push(
+                div()
+                    .id("show-more-cards")
+                    .px_4()
+                    .py_3()
+                    .rounded(theme::RADIUS)
+                    .border_1()
+                    .border_color(p.border)
+                    .bg(p.hover)
+                    .text_sm()
+                    .hover(|s| s.bg(p.pressed))
+                    .child(format!("Show more ({} of {})", limit, total))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.page_limit += 24;
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+            );
+        }
+        out
     }
 
     fn slider(
@@ -855,10 +901,14 @@ impl V4App {
                                             move |this, _, _, cx| {
                                                 this.status =
                                                     match this.engine.apply_preset(&pid, false) {
-                                                        Ok(out) => format!(
+                                                        Ok(out) => {
+                                                            let ids: Vec<String> = this.engine.catalog.preset(&pid).map(|pr| pr.actions.iter().map(|a| a.setting.clone()).collect()).unwrap_or_default();
+                                                            notify_if_theme(ids.iter().map(|i| i.as_str()));
+                                                            format!(
                                                             "{} — single undo available",
                                                             out.description
-                                                        ),
+                                                            )
+                                                        }
                                                         Err(e) => format!("Failed: {e}"),
                                                     };
                                                 this.preset_preview = None;
@@ -1146,9 +1196,9 @@ impl V4App {
                 out.push(self.simple_card(
                     p,
                     L::Settings,
-                    "Rusty Settings 4.0.0",
+                    "Rusty Settings 4.0.1",
                     ABOUT_DESC,
-                    badge(p, "v4.0.0"),
+                    badge(p, "v4.0.1"),
                 ));
                 out.push(self.simple_card(p, L::Shield, "Safety model", "Snapshot, write, read-back verify, history, exact undo (absent values deleted again). ADMIN settings stay disabled until the elevated helper.", badge(p, "MIT")));
                 out.push(self.simple_card(p, L::Palette, "Exact UI", "Settings UI/window code adapted from RustyFiles (MIT, (c) 2026 Özer Güzel) — see THIRD_PARTY_NOTICES.md. Logo and catalog are ours.", badge(p, "RustyFiles UI")));
@@ -1347,6 +1397,7 @@ impl Render for V4App {
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.page = name_owned.clone();
                     this.query.clear();
+                    this.page_limit = 24;
                     cx.notify();
                 }))
         };
@@ -1606,6 +1657,7 @@ fn main() {
                             found: None,
                             found_at: None,
                             preset_preview: None,
+                            page_limit: 24,
                             focus: None,
                         }
                     })

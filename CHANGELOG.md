@@ -1,5 +1,18 @@
 # Changelog
 
+## v4.0.1 — 2026-12-26 (hang fix)
+
+- Fixed app hanging (Not responding, CPU spin) when clicking Open on a
+  Windows Settings link / applying a native-page link: the cross-platform
+  `open_uri` wrapper called itself infinitely on Windows instead of
+  `cx.open_url`. Regression test added. That freeze also made every
+  other button look dead until force-stop.
+- Windows Settings category (60 link rows) now renders 24 cards at a
+  time with Show more, instead of all 60 at once freezing the window.
+- Theme-type settings (dark mode, transparency) now broadcast
+  WM_SETTINGCHANGE after apply/preset, so Windows actually refreshes
+  instead of the change looking like it did nothing.
+
 ## Unreleased — cross-platform release packaging (2026-12-25)
 
 - Windows: Inno Setup installer (`installer/RustySettings.iss`),
