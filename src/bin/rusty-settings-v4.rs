@@ -112,7 +112,7 @@ fn open_uri(cx: &mut App, uri: &str) {
 
 #[cfg(windows)]
 const ABOUT_DESC: &str =
-    "Windows Settings, rebuilt in Rust. 265 settings, instant search, undo for every change.";
+    "Windows Settings, rebuilt in Rust. 239 settings (210 native), instant search, undo for every change.";
 #[cfg(target_os = "linux")]
 const ABOUT_DESC: &str =
     "Linux (GNOME) beta: 60 settings via gsettings, instant search, undo for every change.";
@@ -168,7 +168,7 @@ const GROUPS: &[(&str, &[&str])] = &[
             "Search",
             "Admin",
             "Debloat",
-            "Windows Settings",
+            "Remaining Windows links",
         ],
     ),
 ];
@@ -203,6 +203,9 @@ const PAGES: &[(&str, L)] = &[
     ("Home", L::House),
     ("Favourites", L::Star),
     ("Presets", L::SlidersHorizontal),
+    ("Wi-Fi", L::Wifi),
+    ("Bluetooth", L::Bluetooth),
+    ("Display & sound", L::Monitor),
     ("Per-app audio", L::Volume2),
     ("History", L::RotateCcw),
     ("Appearance", L::Palette),
@@ -382,6 +385,11 @@ struct V4App {
     update_checked: bool,
     audio: Option<rusty_settings::audio::AudioSnapshot>,
     audio_loading: bool,
+    wifi: Option<rusty_settings::native::WifiSnapshot>,
+    bt: Option<rusty_settings::native::BtSnapshot>,
+    native_loading: bool,
+    brightness: Option<u8>,
+    volume: Option<(f32, bool)>,
 }
 
 impl V4App {
@@ -639,7 +647,7 @@ impl V4App {
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         // Cap rendered cards per page: the Windows Settings category has
-        // 60 link rows; rendering all at once froze the release build on
+        // 29 link rows; rendering all at once froze the release build on
         // Windows 10 (Not responding). Show more reveals the rest.
         let total = settings.len();
         let limit = self.page_limit.min(total);
@@ -786,18 +794,6 @@ impl V4App {
                             this.ensure_audio(cx);
                             cx.notify();
                         })),
-                )
-                .child(
-                    div()
-                        .id("audio-mixer")
-                        .px_3().py_1()
-                        .rounded(theme::RADIUS_SM)
-                        .border_1().border_color(p.border).bg(p.hover).text_sm()
-                        .hover(|s| s.bg(p.pressed))
-                        .child("Open volume mixer")
-                        .on_click(|_, _, cx| {
-                            open_uri(cx, "ms-settings:apps-volume");
-                        }),
                 )
                 .into_any_element(),
         );
@@ -997,6 +993,325 @@ impl V4App {
         cx.notify();
     }
 
+    fn ensure_native(&mut self, cx: &mut Context<Self>) {
+        if self.native_loading || (self.wifi.is_some() && self.bt.is_some()) {
+            return;
+        }
+        self.native_loading = true;
+        cx.spawn(async move |this, cx| {
+            let (wifi, bt, brightness, volume) = cx
+                .background_spawn(async {
+                    if std::env::var("RS_V4_NATIVE_MOCK").as_deref() == Ok("1") {
+                        (
+                            rusty_settings::native::mock_wifi(),
+                            rusty_settings::native::mock_bluetooth(),
+                            Some(70),
+                            Some((0.6, false)),
+                        )
+                    } else {
+                        (
+                            rusty_settings::native::wifi_snapshot(),
+                            rusty_settings::native::bluetooth_snapshot(),
+                            rusty_settings::native::brightness(),
+                            rusty_settings::audio::master_volume(),
+                        )
+                    }
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.wifi = Some(wifi);
+                this.bt = Some(bt);
+                this.brightness = brightness;
+                this.volume = volume;
+                this.native_loading = false;
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn native_action(
+        &mut self,
+        action: impl FnOnce() -> Result<String, String> + Send + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        cx.spawn(async move |this, cx| {
+            let result = cx.background_spawn(async move { action() }).await;
+            let _ = this.update(cx, |this, cx| {
+                this.status = match result {
+                    Ok(m) => m,
+                    Err(e) => format!("Failed: {e}"),
+                };
+                this.wifi = None;
+                this.bt = None;
+                this.ensure_native(cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn native_page(&mut self, p: &Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut out: Vec<AnyElement> = Vec::new();
+        let refresh = div()
+            .id("native-refresh")
+            .px_3()
+            .py_1()
+            .rounded(theme::RADIUS_SM)
+            .border_1()
+            .border_color(p.border)
+            .bg(p.hover)
+            .text_sm()
+            .hover(|s| s.bg(p.pressed))
+            .child("Refresh")
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.wifi = None;
+                this.bt = None;
+                this.ensure_native(cx);
+                cx.notify();
+            }))
+            .into_any_element();
+        if self.native_loading && self.wifi.is_none() {
+            out.push(
+                div()
+                    .text_sm()
+                    .text_color(p.text_secondary)
+                    .child("Reading native state…")
+                    .into_any_element(),
+            );
+            return out;
+        }
+        match self.page.as_str() {
+            "Wi-Fi" => {
+                out.push(h_flex().gap_3().items_center()
+                    .child(div().flex_1().text_sm().text_color(p.text_secondary)
+                        .child("Native Wi-Fi — connect/disconnect here, no Windows Settings redirect. Saved networks connect in one click; first-time password join is Phase 2."))
+                    .child(refresh).into_any_element());
+                if let Some(w) = self.wifi.clone() {
+                    if let Some(note) = &w.note {
+                        out.push(
+                            div()
+                                .text_sm()
+                                .text_color(p.text_secondary)
+                                .child(note.clone())
+                                .into_any_element(),
+                        );
+                    }
+                    out.push(
+                        div()
+                            .text_xs()
+                            .text_color(p.text_tertiary)
+                            .child(format!(
+                                "Interface: {} · State: {}{}",
+                                w.interface.clone().unwrap_or_else(|| "none".into()),
+                                w.state,
+                                w.connected_ssid
+                                    .as_ref()
+                                    .map(|s| format!(" · Connected: {s}"))
+                                    .unwrap_or_default()
+                            ))
+                            .into_any_element(),
+                    );
+                    if w.connected_ssid.is_some() {
+                        out.push(
+                            div()
+                                .id("wifi-disconnect")
+                                .px_3()
+                                .py_1()
+                                .rounded(theme::RADIUS_SM)
+                                .border_1()
+                                .border_color(p.border)
+                                .bg(p.hover)
+                                .text_sm()
+                                .hover(|s| s.bg(p.pressed))
+                                .child("Disconnect")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.native_action(rusty_settings::native::wifi_disconnect, cx);
+                                }))
+                                .into_any_element(),
+                        );
+                    }
+                    for (i, n) in w.networks.iter().enumerate() {
+                        let ssid = n.ssid.clone();
+                        let label = if n.connected {
+                            "Connected"
+                        } else if n.saved {
+                            "Connect"
+                        } else {
+                            "Saved profile needed"
+                        };
+                        let mut row = h_flex()
+                            .w_full()
+                            .px_4()
+                            .py_3()
+                            .gap_4()
+                            .items_center()
+                            .rounded(theme::RADIUS)
+                            .bg(p.hover)
+                            .border_1()
+                            .border_color(p.border)
+                            .child(Icon::new(L::Wifi).size(px(18.)).text_color(p.accent))
+                            .child(
+                                v_flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .gap_0p5()
+                                    .child(div().text_sm().child(n.ssid.clone()))
+                                    .child(
+                                        div().text_xs().text_color(p.text_secondary).child(
+                                            format!(
+                                                "{} · {}%",
+                                                n.security,
+                                                n.signal
+                                                    .map(|s| s.to_string())
+                                                    .unwrap_or_else(|| "?".into())
+                                            ),
+                                        ),
+                                    ),
+                            );
+                        if n.saved && !n.connected {
+                            row = row.child(
+                                div()
+                                    .id(("wifi-connect", i))
+                                    .px_3()
+                                    .py_1()
+                                    .rounded(theme::RADIUS_SM)
+                                    .bg(p.accent)
+                                    .text_color(p.accent_text)
+                                    .text_sm()
+                                    .child(label)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        let ssid = ssid.clone();
+                                        this.native_action(
+                                            move || rusty_settings::native::wifi_connect(&ssid),
+                                            cx,
+                                        );
+                                    })),
+                            );
+                        } else {
+                            row = row.child(badge(p, label));
+                        }
+                        out.push(row.into_any_element());
+                    }
+                }
+            }
+            "Bluetooth" => {
+                out.push(h_flex().gap_3().items_center()
+                    .child(div().flex_1().text_sm().text_color(p.text_secondary)
+                        .child("Native Bluetooth device list. Pairing a brand-new device still needs the Windows pairing dialog (OS-only, Phase 2) — everything already paired shows here."))
+                    .child(refresh).into_any_element());
+                if let Some(bt) = self.bt.clone() {
+                    if let Some(note) = &bt.note {
+                        out.push(
+                            div()
+                                .text_sm()
+                                .text_color(p.text_secondary)
+                                .child(note.clone())
+                                .into_any_element(),
+                        );
+                    }
+                    for d in &bt.devices {
+                        out.push(
+                            h_flex()
+                                .w_full()
+                                .px_4()
+                                .py_3()
+                                .gap_4()
+                                .items_center()
+                                .rounded(theme::RADIUS)
+                                .bg(p.hover)
+                                .border_1()
+                                .border_color(p.border)
+                                .child(Icon::new(L::Bluetooth).size(px(18.)).text_color(p.accent))
+                                .child(div().flex_1().text_sm().child(d.name.clone()))
+                                .child(badge(p, &d.status))
+                                .into_any_element(),
+                        );
+                    }
+                }
+            }
+            _ => {
+                out.push(h_flex().gap_3().items_center()
+                    .child(div().flex_1().text_sm().text_color(p.text_secondary)
+                        .child("Native brightness + master volume — changed here, verified by read-back."))
+                    .child(refresh).into_any_element());
+                match self.brightness {
+                    Some(b) => {
+                        out.push(div().text_sm().child("Brightness").into_any_element());
+                        out.push(self.slider(p, "brightness", b as f32 / 100.0,
+                            format!("{b}%"), |this, frac, _, cx| {
+                                let level = (frac * 100.0).round() as u8;
+                                this.brightness = Some(level);
+                                this.native_action(move || rusty_settings::native::set_brightness(level), cx);
+                            }, cx));
+                    }
+                    None => out.push(div().text_sm().text_color(p.text_secondary)
+                        .child("Brightness: unavailable on this display (external monitor / desktop). Use monitor buttons.")
+                        .into_any_element()),
+                }
+                match self.volume {
+                    Some((level, muted)) => {
+                        out.push(div().text_sm().child("Master volume").into_any_element());
+                        out.push(self.slider(
+                            p,
+                            "volume",
+                            level,
+                            format!("{}%", (level * 100.0).round() as u8),
+                            |this, frac, _, cx| {
+                                this.volume = Some((frac, false));
+                                this.native_action(
+                                    move || {
+                                        rusty_settings::audio::set_master_volume(frac).map(|_| {
+                                            format!("Volume {}%", (frac * 100.0).round() as u8)
+                                        })
+                                    },
+                                    cx,
+                                );
+                            },
+                            cx,
+                        ));
+                        let entity = cx.entity().clone();
+                        out.push(
+                            h_flex()
+                                .gap_3()
+                                .items_center()
+                                .child(div().text_sm().child("Mute"))
+                                .child(switch("mute", p, muted, move |_, cx| {
+                                    entity.update(cx, |this, cx| {
+                                        this.volume = Some((level, !muted));
+                                        this.native_action(
+                                            move || {
+                                                rusty_settings::audio::set_muted(!muted).map(|_| {
+                                                    if !muted {
+                                                        "Muted".into()
+                                                    } else {
+                                                        "Unmuted".into()
+                                                    }
+                                                })
+                                            },
+                                            cx,
+                                        );
+                                    });
+                                }))
+                                .into_any_element(),
+                        );
+                    }
+                    None => out.push(
+                        div()
+                            .text_sm()
+                            .text_color(p.text_secondary)
+                            .child("Master volume: no active output device found.")
+                            .into_any_element(),
+                    ),
+                }
+                out.push(div().text_xs().text_color(p.text_tertiary)
+                    .child("Per-app output: Per-app audio page. Night light schedule: Phase 2 (registry blob).")
+                    .into_any_element());
+            }
+        }
+        out
+    }
+
     fn page_body(&mut self, p: &Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut out: Vec<AnyElement> = Vec::new();
         if !self.query.trim().is_empty() {
@@ -1014,13 +1329,51 @@ impl V4App {
                     .text_sm()
                     .text_color(p.text_secondary)
                     .child(format!(
-                        "{} tweak(s), {} Windows Settings page(s) for \"{}\" — Enter opens the matching Windows page, else jumps to the top tweak",
+                        "{} native setting(s), {} remaining Windows link(s) for \"{}\" — Enter stays in Rusty Settings",
                         tweaks.len(),
                         links.len(),
                         self.query
                     ))
                     .into_any_element(),
             );
+            if let Some(page) = rusty_settings::native::query_native_page(&self.query) {
+                let page_owned = page.to_string();
+                out.push(
+                    h_flex()
+                        .id("search-native-page")
+                        .w_full()
+                        .px_4()
+                        .py_3()
+                        .gap_4()
+                        .items_center()
+                        .rounded(theme::RADIUS)
+                        .bg(p.hover)
+                        .border_1()
+                        .border_color(p.accent)
+                        .hover(|s| s.bg(p.pressed))
+                        .child(Icon::new(L::Wifi).size(px(18.)).text_color(p.accent))
+                        .child(
+                            v_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .gap_0p5()
+                                .child(div().text_sm().child(format!("{page} — native")))
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(p.text_secondary)
+                                        .child("Changed inside Rusty Settings, no redirect"),
+                                ),
+                        )
+                        .child(badge(p, "OPEN"))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.page = page_owned.clone();
+                            this.query.clear();
+                            cx.notify();
+                        }))
+                        .into_any_element(),
+                );
+            }
             if rusty_settings::audio::query_matches_audio(&self.query) {
                 out.push(
                     h_flex()
@@ -1061,7 +1414,7 @@ impl V4App {
                         .pt_3()
                         .text_base()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child("Windows Settings pages")
+                        .child("Remaining Windows links (not yet native)")
                         .into_any_element(),
                 );
                 out.extend(self.cards_for(p, links, cx));
@@ -1283,6 +1636,10 @@ impl V4App {
             "Per-app audio" => {
                 self.ensure_audio(cx);
                 out.extend(self.audio_page(p, cx));
+            }
+            "Wi-Fi" | "Bluetooth" | "Display & sound" => {
+                self.ensure_native(cx);
+                out.extend(self.native_page(p, cx));
             }
             "History" => {
                 out.push(
@@ -1677,33 +2034,35 @@ impl Render for V4App {
                         cx.notify();
                     }
                     InputEvent::PressEnter { .. } => {
+                        // Enter stays inside Rusty Settings: native page
+                        // first, else jump to top tweak. Never redirect
+                        // to Windows Settings (Anuj directive v4.2).
                         if rusty_settings::audio::query_matches_audio(&this.query) {
                             this.page = "Per-app audio".into();
                             this.query.clear();
-                            cx.notify();
-                            return;
-                        }
-                        let results =
-                            rusty_settings::search::search(&this.engine.catalog, &this.query);
-                        let q = this.query.trim().to_lowercase();
-                        // Exact native-page keyword (e.g. "bluetooth") wins:
-                        // Enter opens that ms-settings page.
-                        let native = results.iter().find(|s| {
-                            s.kind == SettingKind::Link
-                                && s.keywords.iter().any(|k| k.to_lowercase() == q)
-                        });
-                        if let Some(link) = native
-                            .or_else(|| results.first().filter(|s| s.kind == SettingKind::Link))
+                        } else if let Some(page) =
+                            rusty_settings::native::query_native_page(&this.query)
                         {
-                            if let Some(uri) = &link.uri {
-                                open_uri(cx, uri);
-                                this.status = format!("Opened {} in Windows Settings", link.title);
-                            }
-                        } else if let Some(first) = results.first() {
-                            this.found = Some(first.id.clone());
-                            this.found_at = Some(std::time::Instant::now());
-                            this.page = first.category.clone();
+                            this.page = page.into();
                             this.query.clear();
+                        } else {
+                            let results =
+                                rusty_settings::search::search(&this.engine.catalog, &this.query);
+                            if let Some(first) =
+                                results.iter().find(|s| s.kind != SettingKind::Link)
+                            {
+                                this.found = Some(first.id.clone());
+                                this.found_at = Some(std::time::Instant::now());
+                                this.page = first.category.clone();
+                                this.query.clear();
+                            } else if let Some(first) = results.first() {
+                                this.found = Some(first.id.clone());
+                                this.found_at = Some(std::time::Instant::now());
+                                this.page = first.category.clone();
+                                this.query.clear();
+                                this.status =
+                                    "No native control yet for this — shown in Remaining Windows links".into();
+                            }
                         }
                         cx.notify();
                     }
@@ -2184,6 +2543,11 @@ fn main() {
                             update_checked: false,
                             audio: None,
                             audio_loading: false,
+                            wifi: None,
+                            bt: None,
+                            native_loading: false,
+                            brightness: None,
+                            volume: None,
                         }
                     })
                 },

@@ -13,7 +13,7 @@
 //!   GetPersistedDefaultAudioEndpoint(pid, flow, role, &deviceId)
 //! deviceId is an HSTRING endpoint id; null clears back to default.
 //! Activated via RoGetActivationFactory on the runtime class
-//! "Windows.Media.Internal.AudioPolicyConfigFactory", with a
+//! "Windows.Media.Internal.AudioPolicyConfig", with a
 //! CoCreateInstance fallback. If both fail, snapshot() reports
 //! can_route=false and the UI offers the native volume mixer instead
 //! of faking success. Every HRESULT is checked; nothing panics.
@@ -67,6 +67,13 @@ const IID_POLICY_CONFIG_FACTORY: Guid = guid(
     [0xA7, 0x4F, 0x70, 0x7E, 0x3F, 0xEF, 0x92, 0x58],
 );
 /// PolicyConfigClient CLSID — fallback activation path for the factory.
+/// Build >=21390 (Win11) factory IID; Win10 uses IID_POLICY_CONFIG_FACTORY.
+const IID_POLICY_CONFIG_FACTORY_WIN11: Guid = guid(
+    0xAB3D4648,
+    0xE242,
+    0x459F,
+    [0xB0, 0x2F, 0x54, 0x1C, 0x70, 0x30, 0x63, 0x24],
+);
 const CLSID_POLICY_CONFIG_CLIENT: Guid = guid(
     0x870AF99C,
     0x171D,
@@ -121,6 +128,7 @@ extern "system" {
     fn CloseHandle(h: *mut c_void) -> i32;
 }
 
+type RoInitializeFn = extern "system" fn(u32) -> Hresult;
 type RoGetActivationFactoryFn =
     extern "system" fn(Hstring, *const Guid, *mut *mut c_void) -> Hresult;
 type WindowsCreateStringFn = extern "system" fn(*const u16, u32, *mut Hstring) -> Hresult;
@@ -128,6 +136,7 @@ type WindowsDeleteStringFn = extern "system" fn(Hstring) -> Hresult;
 type WindowsGetStringRawBufferFn = extern "system" fn(Hstring, *mut u32) -> *const u16;
 
 struct Combase {
+    ro_initialize: Option<RoInitializeFn>,
     ro_get_activation_factory: RoGetActivationFactoryFn,
     windows_create_string: WindowsCreateStringFn,
     windows_delete_string: WindowsDeleteStringFn,
@@ -144,15 +153,20 @@ fn combase() -> Option<Combase> {
         }
         let sym = |name: &[u8]| -> Option<*mut c_void> {
             let p = GetProcAddress(module, name.as_ptr());
-            if p.is_null() { None } else { Some(p) }
+            if p.is_null() {
+                None
+            } else {
+                Some(p)
+            }
         };
         Some(Combase {
+            ro_initialize: sym(b"RoInitialize\0").map(|p| std::mem::transmute(p)),
             ro_get_activation_factory: std::mem::transmute(sym(b"RoGetActivationFactory\0")?),
             windows_create_string: std::mem::transmute(sym(b"WindowsCreateString\0")?),
             windows_delete_string: std::mem::transmute(sym(b"WindowsDeleteString\0")?),
-            windows_get_string_raw_buffer: std::mem::transmute(
-                sym(b"WindowsGetStringRawBuffer\0")?,
-            ),
+            windows_get_string_raw_buffer: std::mem::transmute(sym(
+                b"WindowsGetStringRawBuffer\0",
+            )?),
         })
     }
 }
@@ -226,7 +240,9 @@ fn hstring_to_string(s: Hstring) -> String {
     }
     unsafe {
         let mut len = 0u32;
-        let Some(cb) = combase() else { return String::new() };
+        let Some(cb) = combase() else {
+            return String::new();
+        };
         let buf = (cb.windows_get_string_raw_buffer)(s, &mut len);
         if buf.is_null() {
             return String::new();
@@ -235,19 +251,36 @@ fn hstring_to_string(s: Hstring) -> String {
     }
 }
 
+thread_local! {
+    static FACTORY_ERROR: std::cell::Cell<i32> = const { std::cell::Cell::new(0) };
+}
+pub fn factory_error() -> i32 {
+    FACTORY_ERROR.with(|c| c.get())
+}
+
+/// WinRT activation needs RoInitialize (MTA) — plain CoInitializeEx
+/// STA (what GPUI leaves us in) makes RoGetActivationFactory fail on
+/// Win10, which is why v4.1 showed READ-ONLY. EarTrumpet (same API)
+/// initialises MTA. RPC_E_CHANGED_MODE is fine: already initialised.
+fn init_winrt() {
+    if let Some(cb) = combase() {
+        if let Some(ro_init) = cb.ro_initialize {
+            let _ = ro_init(1); // RO_INIT_MULTITHREADED
+        }
+    }
+}
+
 /// Activate IAudioPolicyConfigFactory; None = unavailable on this build.
 fn policy_factory() -> Option<Com> {
+    init_winrt();
     init_com();
     // Primary: WinRT activation of the internal runtime class.
-    if let Some(class_id) = hstring("Windows.Media.Internal.AudioPolicyConfigFactory") {
+    if let Some(class_id) = hstring("Windows.Media.Internal.AudioPolicyConfig") {
         let mut out: *mut c_void = std::ptr::null_mut();
         let hr = match combase() {
             Some(cb) => {
-                let hr = (cb.ro_get_activation_factory)(
-                    class_id,
-                    &IID_POLICY_CONFIG_FACTORY,
-                    &mut out,
-                );
+                let hr =
+                    (cb.ro_get_activation_factory)(class_id, &IID_POLICY_CONFIG_FACTORY, &mut out);
                 (cb.windows_delete_string)(class_id);
                 hr
             }
@@ -256,6 +289,7 @@ fn policy_factory() -> Option<Com> {
         if ok(hr) && !out.is_null() {
             return Some(Com(out));
         }
+        FACTORY_ERROR.with(|c| c.set(hr));
     }
     // Fallback: PolicyConfigClient class, query for the factory IID.
     let mut out: *mut c_void = std::ptr::null_mut();
@@ -277,10 +311,12 @@ fn policy_factory() -> Option<Com> {
 pub fn persisted_output(pid: u32) -> Result<String, String> {
     let factory = policy_factory()
         .ok_or_else(|| "per-app audio routing is unavailable on this Windows build".to_string())?;
-    // IAudioPolicyConfigFactory vtable: IInspectable(3..5),
-    // 6 SetPersisted, 7 GetPersisted, 8 ClearAll.
+    // IAudioPolicyConfigFactory vtable: IUnknown(0..2) +
+    // IInspectable(3..5) + 19 placeholders -> 25 SetPersisted,
+    // 26 GetPersisted, 27 ClearAll (SoundSwitch/EarTrumpet verified;
+    // v4.1 used 6/7 = wrong slots, another READ-ONLY cause).
     let get: extern "system" fn(*mut c_void, u32, i32, i32, *mut Hstring) -> Hresult =
-        unsafe { slot(factory.ptr(), 7) };
+        unsafe { slot(factory.ptr(), 26) };
     let mut device: Hstring = std::ptr::null_mut();
     let hr = get(factory.ptr(), pid, E_RENDER, E_MULTIMEDIA, &mut device);
     if !ok(hr) {
@@ -298,13 +334,16 @@ pub fn persisted_output(pid: u32) -> Result<String, String> {
 }
 
 pub fn set_app_output(pid: u32, device_id: Option<&str>) -> Result<(), String> {
-    let factory = policy_factory().ok_or_else(|| {
-        "per-app audio routing is unavailable on this Windows build — use the volume mixer"
-            .to_string()
-    })?;
+    let factory = policy_factory()
+        .ok_or_else(|| "per-app audio routing is unavailable on this Windows build".to_string())?;
     let set: extern "system" fn(*mut c_void, u32, i32, i32, Hstring) -> Hresult =
-        unsafe { slot(factory.ptr(), 6) };
-    let device_h = match device_id {
+        unsafe { slot(factory.ptr(), 25) };
+    // Factory wants the device-interface path, not bare endpoint id.
+    let iface = device_id.map(|id| {
+        if id.starts_with("\\\\?\\") { id.to_string() }
+        else { format!("\\\\?\\SWD#MMDEVAPI#{{0.0.0.00000000}}.{{{id}}}#{{e6327cad-dcec-4949-ae8a-991e976a79d2}}") }
+    });
+    let device_h = match iface.as_deref() {
         Some(id) => Some(hstring(id).ok_or_else(|| "could not encode device id".to_string())?),
         None => None,
     };
@@ -315,7 +354,7 @@ pub fn set_app_output(pid: u32, device_id: Option<&str>) -> Result<(), String> {
         let hr = set(factory.ptr(), pid, E_RENDER, role, raw);
         if !ok(hr) {
             result = Err(format!(
-                "Windows refused the output change (HRESULT 0x{hr:08X}) — nothing was faked; try the volume mixer"
+                "Windows refused the output change (HRESULT 0x{hr:08X}) — nothing was faked"
             ));
             break;
         }
@@ -520,7 +559,7 @@ pub fn snapshot() -> AudioSnapshot {
     };
     if !ok(hr) || enumerator_ptr.is_null() {
         snap.note = Some(format!(
-            "Could not open Windows audio devices (HRESULT 0x{hr:08X}). Use the volume mixer."
+            "Could not open Windows audio devices (HRESULT 0x{hr:08X})."
         ));
         return snap;
     }
@@ -550,7 +589,7 @@ pub fn snapshot() -> AudioSnapshot {
         &mut coll_ptr,
     )) || coll_ptr.is_null()
     {
-        snap.note = Some("Could not list audio output devices. Use the volume mixer.".into());
+        snap.note = Some("Could not list audio output devices.".into());
         return snap;
     }
     let collection = Com(coll_ptr);
@@ -584,9 +623,8 @@ pub fn snapshot() -> AudioSnapshot {
     snap.can_route = policy_factory().is_some();
     if !snap.can_route {
         snap.note = Some(
-            "Showing current routing. Changing per-app output is unavailable on this Windows build — use Open volume mixer."
-                .into(),
-        );
+            format!("Showing current routing. Changing per-app output is unavailable on this Windows build (factory HRESULT 0x{:08X}).", factory_error())
+                        );
     }
     // Dedupe by pid; resolve app name + current routing.
     let mut seen: Vec<u32> = Vec::new();
@@ -646,4 +684,105 @@ pub fn snapshot() -> AudioSnapshot {
 #[allow(dead_code)]
 fn _wide_anchor(s: &str) -> Vec<u16> {
     wide(s)
+}
+
+const IID_ENDPOINT_VOLUME: Guid = guid(
+    0x5CDF2C82,
+    0x841E,
+    0x4546,
+    [0x97, 0x22, 0x0C, 0xF7, 0x40, 0x78, 0x22, 0x9A],
+);
+
+fn endpoint_volume() -> Option<Com> {
+    init_com();
+    let mut enum_ptr: *mut c_void = std::ptr::null_mut();
+    let hr = unsafe {
+        CoCreateInstance(
+            &CLSID_DEVICE_ENUMERATOR,
+            std::ptr::null_mut(),
+            CLSCTX_ALL,
+            &IID_DEVICE_ENUMERATOR,
+            &mut enum_ptr,
+        )
+    };
+    if !ok(hr) || enum_ptr.is_null() {
+        return None;
+    }
+    let enumerator = Com(enum_ptr);
+    let get_default: extern "system" fn(*mut c_void, i32, i32, *mut *mut c_void) -> Hresult =
+        unsafe { slot(enumerator.ptr(), 4) };
+    let mut dev_ptr: *mut c_void = std::ptr::null_mut();
+    if !ok(get_default(
+        enumerator.ptr(),
+        E_RENDER,
+        E_MULTIMEDIA,
+        &mut dev_ptr,
+    )) || dev_ptr.is_null()
+    {
+        return None;
+    }
+    let device = Com(dev_ptr);
+    // IMMDevice: 3 Activate, 4 OpenPropertyStore, 5 GetId, 6 GetState.
+    let activate: extern "system" fn(
+        *mut c_void,
+        *const Guid,
+        u32,
+        *mut c_void,
+        *mut *mut c_void,
+    ) -> Hresult = unsafe { slot(device.ptr(), 3) };
+    let mut vol_ptr: *mut c_void = std::ptr::null_mut();
+    let hr = activate(
+        device.ptr(),
+        &IID_ENDPOINT_VOLUME,
+        CLSCTX_ALL,
+        std::ptr::null_mut(),
+        &mut vol_ptr,
+    );
+    if ok(hr) && !vol_ptr.is_null() {
+        Some(Com(vol_ptr))
+    } else {
+        None
+    }
+}
+
+/// Master volume 0.0..1.0 + muted, for the native Display & sound page.
+/// IAudioEndpointVolume: 7 SetMasterVolumeLevelScalar,
+/// 9 GetMasterVolumeLevelScalar, 14 SetMute, 15 GetMute.
+pub fn master_volume() -> Option<(f32, bool)> {
+    let vol = endpoint_volume()?;
+    let get: extern "system" fn(*mut c_void, *mut f32) -> Hresult = unsafe { slot(vol.ptr(), 9) };
+    let get_mute: extern "system" fn(*mut c_void, *mut i32) -> Hresult =
+        unsafe { slot(vol.ptr(), 15) };
+    let mut level = 0f32;
+    let mut muted = 0i32;
+    if ok(get(vol.ptr(), &mut level)) {
+        let _ = get_mute(vol.ptr(), &mut muted);
+        Some((level.clamp(0.0, 1.0), muted != 0))
+    } else {
+        None
+    }
+}
+
+pub fn set_master_volume(level: f32) -> Result<(), String> {
+    let vol = endpoint_volume().ok_or("audio output device unavailable")?;
+    let set: extern "system" fn(*mut c_void, f32, *const Guid) -> Hresult =
+        unsafe { slot(vol.ptr(), 7) };
+    let hr = set(vol.ptr(), level.clamp(0.0, 1.0), std::ptr::null());
+    if ok(hr) {
+        Ok(())
+    } else {
+        Err(format!("volume change refused (HRESULT 0x{hr:08X})"))
+    }
+}
+
+pub fn set_muted(muted: bool) -> Result<(), String> {
+    let vol = endpoint_volume().ok_or("audio output device unavailable")?;
+    let set: extern "system" fn(*mut c_void, i32, *const Guid) -> Hresult =
+        unsafe { slot(vol.ptr(), 14) };
+    let hr = set(vol.ptr(), muted as i32, std::ptr::null());
+    if ok(hr) {
+        Ok(())
+    } else {
+        Err(format!("mute change refused (HRESULT 0x{hr:08X})"))
+    }
 }

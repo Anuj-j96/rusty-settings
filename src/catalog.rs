@@ -25,7 +25,7 @@ impl Catalog {
         Self::parse(EMBEDDED_CATALOG)
     }
 
-    /// Catalog for the OS this binary runs on: Windows 265 entries,
+    /// Catalog for the OS this binary runs on: Windows 239 entries (210 native + 29 remaining links),
     /// Linux GNOME beta, macOS beta. Windows behaviour unchanged.
     pub fn platform() -> Result<Catalog, String> {
         #[cfg(target_os = "linux")]

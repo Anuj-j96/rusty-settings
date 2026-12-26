@@ -24,7 +24,7 @@
 <p align="center">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-stable-orange?style=flat-square&logo=rust">
   <img alt="Platform" src="https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20macOS-0078D4?style=flat-square">
-  <img alt="Version" src="https://img.shields.io/badge/version-v4.1.1-E8683A?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-v4.2.0-E8683A?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-green?style=flat-square">
   <img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square">
 </p>
@@ -47,7 +47,7 @@ system page for you.
 
 | System | Settings included | Status |
 |---|---|---|
-| **Windows 10 / 11** | 265 settings | ✅ Ready |
+| **Windows 10 / 11** | 239 settings — 210 native, 29 remaining Windows links | ✅ Ready |
 | **Linux (GNOME)** | 60 settings | 🧪 Beta |
 | **macOS** | 45 settings | 🧪 Beta |
 

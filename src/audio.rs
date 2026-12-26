@@ -6,7 +6,7 @@
 //! IAudioPolicyConfigFactory for per-app persisted endpoints — the same
 //! interface Windows' own volume mixer uses). If that factory is
 //! unavailable we still show devices + sessions + current routing and
-//! offer the native volume mixer; we never fake a successful change.
+//! we never fake a successful change.
 //!
 //! Current routing is shown FIRST (the unplug-headset test): each app
 //! row displays where it plays now before any change control.
@@ -177,5 +177,38 @@ pub fn persisted_output(pid: u32) -> Result<String, String> {
     {
         let _ = pid;
         Err("per-app audio routing is only available on Windows".to_string())
+    }
+}
+
+pub fn master_volume() -> Option<(f32, bool)> {
+    #[cfg(windows)]
+    {
+        crate::audio_win::master_volume()
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+pub fn set_master_volume(level: f32) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        crate::audio_win::set_master_volume(level)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = level;
+        Err("volume control is only available on Windows".into())
+    }
+}
+pub fn set_muted(muted: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        crate::audio_win::set_muted(muted)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = muted;
+        Err("volume control is only available on Windows".into())
     }
 }
