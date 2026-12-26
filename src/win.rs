@@ -1,4 +1,4 @@
-//! Direct Win32 FFI — no `windows` crate, keeping the binary small.
+//! Direct Win32 FFI - no `windows` crate, keeping the binary small.
 //! Only HKCU is ever touched (v1 safety rule, enforced by catalog validation).
 #![cfg(windows)]
 

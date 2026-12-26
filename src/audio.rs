@@ -3,7 +3,7 @@
 //! Windows implementation lives in `audio_win` (Core Audio COM:
 //! IMMDeviceEnumerator for render endpoints, IAudioSessionManager2 /
 //! IAudioSessionControl2 for running app sessions, and the undocumented
-//! IAudioPolicyConfigFactory for per-app persisted endpoints — the same
+//! IAudioPolicyConfigFactory for per-app persisted endpoints - the same
 //! interface Windows' own volume mixer uses). If that factory is
 //! unavailable we still show devices + sessions + current routing and
 //! we never fake a successful change.
@@ -61,13 +61,13 @@ pub fn current_label(routed_device_id: Option<&str>, devices: &[AudioDevice]) ->
             return d.name.clone();
         }
         // Persisted device is gone (unplugged): Windows falls back to
-        // the default endpoint — say exactly that.
+        // the default endpoint - say exactly that.
         if let Some(d) = devices.iter().find(|d| d.is_default) {
             return format!("{} (saved device unavailable)", d.name);
         }
     }
     match devices.iter().find(|d| d.is_default) {
-        Some(d) => format!("System default — {}", d.name),
+        Some(d) => format!("System default - {}", d.name),
         None => "System default".to_string(),
     }
 }
@@ -129,7 +129,7 @@ pub fn mock_snapshot() -> AudioSnapshot {
         devices,
         apps,
         can_route: true,
-        note: Some("Preview with sample data — real app sessions appear on Windows.".into()),
+        note: Some("Preview with sample data - real app sessions appear on Windows.".into()),
     }
 }
 

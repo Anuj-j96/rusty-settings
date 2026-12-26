@@ -1,4 +1,4 @@
-//! Rusty Settings v2 — GPUI shell, RustyFiles settings UI clone.
+//! Rusty Settings v2 - GPUI shell, RustyFiles settings UI clone.
 //! Parts copied/adapted from RustyFiles under MIT (see
 //! ACKNOWLEDGMENTS.md; Copyright (c) 2026 Özer Güzel (gelenmedya)):
 //! settings_view.rs layout (232px nav column, card rows min-h 64,
@@ -223,7 +223,7 @@ impl RustyApp {
         };
         if s.admin {
             self.status = format!(
-                "{} is ADMIN — elevated helper arrives in v3.1, not applied.",
+                "{} is ADMIN - elevated helper arrives in v3.1, not applied.",
                 s.title
             );
             return;
@@ -240,7 +240,7 @@ impl RustyApp {
             Ok(o) => self.after_change(
                 id,
                 format!(
-                    "{} — {} value(s) written & verified. Undo available.",
+                    "{} - {} value(s) written & verified. Undo available.",
                     o.description, o.changed_values
                 ),
             ),
@@ -253,7 +253,7 @@ impl RustyApp {
         };
         if s.admin {
             self.status = format!(
-                "{} is ADMIN — elevated helper arrives in v3.1, not applied.",
+                "{} is ADMIN - elevated helper arrives in v3.1, not applied.",
                 s.title
             );
             return;
@@ -273,7 +273,7 @@ impl RustyApp {
             .unwrap_or(0);
         let next = s.options[idx].id.clone();
         match self.engine.apply_setting(id, &next, false) {
-            Ok(o) => self.after_change(id, format!("{} — verified.", o.description)),
+            Ok(o) => self.after_change(id, format!("{} - verified.", o.description)),
             Err(e) => self.status = e,
         }
     }
@@ -640,7 +640,7 @@ fn section(p: Palette, title: &str, body: Div) -> Div {
 }
 
 /// Segmented slider: 20 clickable segments, filled to `frac`.
-/// Click/drag-position independent and exact — no bounds math.
+/// Click/drag-position independent and exact - no bounds math.
 fn slider_row(
     p: Palette,
     label: &str,
@@ -929,7 +929,7 @@ impl Render for RustyApp {
                 .collect();
             // Responsive 2-column grid (RustyFiles quick setup): each
             // cell flexes to half the card, text wraps inside its own
-            // cell, toggle column is reserved — no overlap at any width.
+            // cell, toggle column is reserved - no overlap at any width.
             let quick_rows: Vec<Div> = quick
                 .chunks(2)
                 .map(|pair| {
@@ -1065,7 +1065,7 @@ impl Render for RustyApp {
                                             match app.engine.apply_preset(&pid, false) {
                                                 Ok(o) => {
                                                     app.status = format!(
-                                                    "{} — {} value(s) verified. Undo available.",
+                                                    "{} - {} value(s) verified. Undo available.",
                                                     o.description, o.changed_values
                                                 )
                                                 }
@@ -1258,7 +1258,7 @@ impl Render for RustyApp {
                 main = main.child(
                     div()
                         .text_color(rgb(p.muted))
-                        .child("Nothing here yet — star a setting to pin it, or search above."),
+                        .child("Nothing here yet - star a setting to pin it, or search above."),
                 );
             }
         }

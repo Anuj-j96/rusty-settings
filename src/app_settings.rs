@@ -1,5 +1,5 @@
 //! Rusty's own settings, persisted as TOML (RustyFiles pattern):
-//! %APPDATA%\RustySettings\settings.toml — theme, accent, animations,
+//! %APPDATA%\RustySettings\settings.toml - theme, accent, animations,
 //! start page, window size. Written only on change; never polled.
 use serde::{Deserialize, Serialize};
 use std::path::Path;

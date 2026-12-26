@@ -1,4 +1,4 @@
-//! Rusty Settings — lightweight native Windows settings hub.
+//! Rusty Settings - lightweight native Windows settings hub.
 //!
 //! The app never reimplements Windows features. It reads/writes the same
 //! underlying HKCU settings through a declarative TOML catalog, with

@@ -1,5 +1,5 @@
 //! v4.1 tests: lid-close (powercfg) + per-app audio model + history
-//! old→new labels. Mock runners only — never touches the real power
+//! old→new labels. Mock runners only - never touches the real power
 //! scheme or audio devices.
 use rusty_settings::audio::{current_label, mock_snapshot, query_matches_audio, AudioDevice};
 use rusty_settings::backend::MockBackend;
@@ -174,7 +174,7 @@ fn audio_current_label_unplug_fallback() {
         },
     ];
     assert_eq!(current_label(Some("hp"), &devices), "Headphones");
-    assert_eq!(current_label(None, &devices), "System default — Speakers");
+    assert_eq!(current_label(None, &devices), "System default - Speakers");
     // Headset unplugged: persisted device gone -> honest fallback label.
     let only_speakers = vec![devices[1].clone()];
     assert_eq!(

@@ -21,7 +21,7 @@ struct Opts {
 }
 
 fn usage() -> &'static str {
-    "Rusty Settings — CLI\n\
+    "Rusty Settings - CLI\n\
      Usage: rusty-settings-cli [--state <dir>] [--build <n>] [--force] <command>\n\
      Commands:\n\
      \x20 list [category]        list settings with current state\n\
@@ -142,7 +142,7 @@ fn run<B: Backend>(mut engine: Engine<B>, opts: &Opts) -> Result<(), String> {
                 .get(id)
                 .ok_or_else(|| format!("unknown setting id: {id}"))?
                 .clone();
-            println!("{} — {}", s.id, s.title);
+            println!("{} - {}", s.id, s.title);
             println!("  {}", s.description);
             println!(
                 "  category: {} | kind: {:?} | risk: {} | restart: {:?}",
@@ -219,7 +219,7 @@ fn run<B: Backend>(mut engine: Engine<B>, opts: &Opts) -> Result<(), String> {
         }
         ["presets"] => {
             for p in &engine.catalog.presets {
-                println!("{:<16} {} — {}", p.id, p.title, p.description);
+                println!("{:<16} {} - {}", p.id, p.title, p.description);
             }
             Ok(())
         }
@@ -229,7 +229,7 @@ fn run<B: Backend>(mut engine: Engine<B>, opts: &Opts) -> Result<(), String> {
                 .preset(id)
                 .ok_or_else(|| format!("unknown preset id: {id}"))?
                 .clone();
-            println!("Preset {} — {}", preset.title, preset.description);
+            println!("Preset {} - {}", preset.title, preset.description);
             for line in engine.preset_preview(&preset)? {
                 println!("  {line}");
             }
@@ -293,7 +293,7 @@ fn run<B: Backend>(mut engine: Engine<B>, opts: &Opts) -> Result<(), String> {
             }
             for b in &engine.history.batches {
                 println!(
-                    "#{} [{}] {} — {} value(s){}",
+                    "#{} [{}] {} - {} value(s){}",
                     b.id,
                     b.timestamp_unix,
                     b.description,
@@ -416,7 +416,7 @@ fn main() -> ExitCode {
         backend.and_then(|b| {
             let engine = Engine::new(catalog, b, history_path, opts.build)?;
             eprintln!(
-                "[backend: {}; assumed windows build {} — pass --build to test gating]",
+                "[backend: {}; assumed windows build {} - pass --build to test gating]",
                 engine.backend.name(),
                 engine.windows_build
             );

@@ -1,4 +1,4 @@
-//! Linux/macOS backend + catalog tests. Mock command runner only —
+//! Linux/macOS backend + catalog tests. Mock command runner only -
 //! never touches real gsettings/defaults.
 use rusty_settings::backend::{
     format_gsettings, parse_defaults, parse_gsettings, Backend, DefaultsBackend, GsettingsBackend,

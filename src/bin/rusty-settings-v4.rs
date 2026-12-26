@@ -49,7 +49,7 @@ type Backend = rusty_settings::backend::MockBackend;
 
 /// Platform backend, or seeded mock for dev/screenshots
 /// (RS_V4_MOCK=1 RS_V4_CATALOG=windows on Linux shows the Windows
-/// catalog incl. lid-close with sample values — never real settings).
+/// catalog incl. lid-close with sample values - never real settings).
 enum AnyBackend {
     Platform(Backend),
     Mock(rusty_settings::backend::MockBackend),
@@ -426,7 +426,7 @@ impl V4App {
         };
         let control: AnyElement = if setting.admin || gated {
             let msg = if setting.admin {
-                "ADMIN setting: needs the elevated helper (allowlisted catalog IDs only). Disabled until it lands — never written silently."
+                "ADMIN setting: needs the elevated helper (allowlisted catalog IDs only). Disabled until it lands - never written silently."
             } else {
                 "Needs a newer Windows build than this PC. Disabled here instead of breaking anything."
             };
@@ -462,7 +462,7 @@ impl V4App {
                                     Ok(out) => {
                                         notify_if_theme([id.as_str()]);
                                         format!(
-                                            "{} — undo available{}",
+                                            "{} - undo available{}",
                                             out.description,
                                             out.restart_notes
                                                 .first()
@@ -511,7 +511,7 @@ impl V4App {
                                             match this.engine.apply_setting(&sid, &oid, false) {
                                                 Ok(out) => {
                                                     notify_if_theme([sid.as_str()]);
-                                                    format!("{} — undo available", out.description)
+                                                    format!("{} - undo available", out.description)
                                                 }
                                                 Err(e) => format!("Failed: {e}"),
                                             };
@@ -779,7 +779,7 @@ impl V4App {
                         .min_w_0()
                         .text_sm()
                         .text_color(p.text_secondary)
-                        .child("Send an app to headphones or speakers. Each row shows where the app plays NOW first — unplug the headset and Refresh to see where it falls back."),
+                        .child("Send an app to headphones or speakers. Each row shows where the app plays NOW first - unplug the headset and Refresh to see where it falls back."),
                 )
                 .child(
                     div()
@@ -978,7 +978,7 @@ impl V4App {
                         };
                         this.engine.history.batches.push(batch);
                         let _ = this.engine.history.save(&this.engine.history_path);
-                        this.status = format!("{label} — undo available in History");
+                        this.status = format!("{label} - undo available in History");
                         this.audio = None;
                         this.ensure_audio(cx);
                     }
@@ -1085,7 +1085,7 @@ impl V4App {
             "Wi-Fi" => {
                 out.push(h_flex().gap_3().items_center()
                     .child(div().flex_1().text_sm().text_color(p.text_secondary)
-                        .child("Native Wi-Fi — connect/disconnect here, no Windows Settings redirect. Saved networks connect in one click; first-time password join is Phase 2."))
+                        .child("Native Wi-Fi - connect/disconnect here, no Windows Settings redirect. Saved networks connect in one click; first-time password join is Phase 2."))
                     .child(refresh).into_any_element());
                 if let Some(w) = self.wifi.clone() {
                     if let Some(note) = &w.note {
@@ -1198,7 +1198,7 @@ impl V4App {
             "Bluetooth" => {
                 out.push(h_flex().gap_3().items_center()
                     .child(div().flex_1().text_sm().text_color(p.text_secondary)
-                        .child("Native Bluetooth device list. Pairing a brand-new device still needs the Windows pairing dialog (OS-only, Phase 2) — everything already paired shows here."))
+                        .child("Native Bluetooth device list. Pairing a brand-new device still needs the Windows pairing dialog (OS-only, Phase 2) - everything already paired shows here."))
                     .child(refresh).into_any_element());
                 if let Some(bt) = self.bt.clone() {
                     if let Some(note) = &bt.note {
@@ -1233,7 +1233,7 @@ impl V4App {
             _ => {
                 out.push(h_flex().gap_3().items_center()
                     .child(div().flex_1().text_sm().text_color(p.text_secondary)
-                        .child("Native brightness + master volume — changed here, verified by read-back."))
+                        .child("Native brightness + master volume - changed here, verified by read-back."))
                     .child(refresh).into_any_element());
                 match self.brightness {
                     Some(b) => {
@@ -1329,7 +1329,7 @@ impl V4App {
                     .text_sm()
                     .text_color(p.text_secondary)
                     .child(format!(
-                        "{} native setting(s), {} remaining Windows link(s) for \"{}\" — Enter stays in Rusty Settings",
+                        "{} native setting(s), {} remaining Windows link(s) for \"{}\" - Enter stays in Rusty Settings",
                         tweaks.len(),
                         links.len(),
                         self.query
@@ -1357,7 +1357,7 @@ impl V4App {
                                 .flex_1()
                                 .min_w_0()
                                 .gap_0p5()
-                                .child(div().text_sm().child(format!("{page} — native")))
+                                .child(div().text_sm().child(format!("{page} - native")))
                                 .child(
                                     div()
                                         .text_xs()
@@ -1386,7 +1386,7 @@ impl V4App {
                             v_flex().flex_1().min_w_0().gap_0p5()
                                 .child(div().text_sm().child("Per-app audio output"))
                                 .child(div().text_xs().text_color(p.text_secondary)
-                                    .child("Send Discord (or any app) to headphones — shows where each app plays now")),
+                                    .child("Send Discord (or any app) to headphones - shows where each app plays now")),
                         )
                         .child(badge(p, "OPEN"))
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -1435,7 +1435,7 @@ impl V4App {
         match self.page.as_str() {
             "Home" => {
                 out.push(div().text_sm().text_color(p.text_secondary)
-                    .child("Quick setup — most-needed settings, one click. Star any setting to pin it in Favourites.")
+                    .child("Quick setup - most-needed settings, one click. Star any setting to pin it in Favourites.")
                     .into_any_element());
                 let quick_ids = [
                     "personalization.dark_mode",
@@ -1507,7 +1507,7 @@ impl V4App {
                             .text_sm()
                             .text_color(p.text_secondary)
                             .child(
-                                "No favourites yet — tap the star on any setting to pin it here.",
+                                "No favourites yet - tap the star on any setting to pin it here.",
                             )
                             .into_any_element(),
                     );
@@ -1606,7 +1606,7 @@ impl V4App {
                                                                 ids.iter().map(|i| i.as_str()),
                                                             );
                                                             format!(
-                                                                "{} — single undo available",
+                                                                "{} - single undo available",
                                                                 out.description
                                                             )
                                                         }
@@ -1921,7 +1921,7 @@ impl V4App {
                     badge(p, "v4.1.1"),
                 ));
                 out.push(self.simple_card(p, L::Shield, "Safety model", "Snapshot, write, read-back verify, history, exact undo (absent values deleted again). ADMIN settings stay disabled until the elevated helper.", badge(p, "MIT")));
-                out.push(self.simple_card(p, L::Palette, "Exact UI", "Settings UI/window code adapted from RustyFiles (MIT, (c) 2026 Özer Güzel) — see THIRD_PARTY_NOTICES.md. Logo and catalog are ours.", badge(p, "RustyFiles UI")));
+                out.push(self.simple_card(p, L::Palette, "Exact UI", "Settings UI/window code adapted from RustyFiles (MIT, (c) 2026 Özer Güzel) - see THIRD_PARTY_NOTICES.md. Logo and catalog are ours.", badge(p, "RustyFiles UI")));
                 out.push(self.simple_card(p, L::Keyboard, "Keyboard", "Ctrl+K focuses search. Esc clears it. Enter opens the matching Windows Settings page or jumps to the top tweak.", badge(p, "Ctrl+K")));
             }
             category => {
@@ -2062,7 +2062,7 @@ impl Render for V4App {
                                 this.page = first.category.clone();
                                 this.query.clear();
                                 this.status =
-                                    "No native control yet for this — shown in Remaining Windows links".into();
+                                    "No native control yet for this - shown in Remaining Windows links".into();
                             }
                         }
                         cx.notify();

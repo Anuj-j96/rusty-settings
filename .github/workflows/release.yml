@@ -99,7 +99,7 @@ jobs:
           body: |
             **Download:** Windows users take `RustySettings-Setup.exe`
             (or the portable zip). Linux: AppImage or tar.gz (GNOME
-            beta). macOS: .app zip (beta, unsigned — right-click →
+            beta). macOS: .app zip (beta, unsigned - right-click →
             Open on first launch).
 
             Windows installer is unsigned for now, so SmartScreen may
