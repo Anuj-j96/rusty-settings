@@ -101,19 +101,16 @@ extern "system" {
     ) -> Hresult;
     fn CoTaskMemFree(p: *mut c_void);
 }
-#[link(name = "combase")]
-extern "system" {
-    fn RoGetActivationFactory(
-        class_id: Hstring,
-        iid: *const Guid,
-        out: *mut *mut c_void,
-    ) -> Hresult;
-    fn WindowsCreateString(src: *const u16, len: u32, out: *mut Hstring) -> Hresult;
-    fn WindowsDeleteString(s: Hstring) -> Hresult;
-    fn WindowsGetStringRawBuffer(s: Hstring, len: *mut u32) -> *const u16;
-}
+// combase.dll is loaded DYNAMICALLY: linking combase.lib fails with
+// LNK1181 on GitHub Actions / stock VS installs (the import lib is not
+// in the default SDK lib path there). ole32/kernel32 import libs are
+// always present. LoadLibraryW/GetProcAddress resolve the WinRT
+// string + activation entry points at runtime; if combase.dll or a
+// symbol is missing, routing reports unavailable (honest fallback).
 #[link(name = "kernel32")]
 extern "system" {
+    fn LoadLibraryW(name: *const u16) -> *mut c_void;
+    fn GetProcAddress(module: *mut c_void, name: *const u8) -> *mut c_void;
     fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut c_void;
     fn QueryFullProcessImageNameW(
         process: *mut c_void,
@@ -122,6 +119,42 @@ extern "system" {
         size: *mut u32,
     ) -> i32;
     fn CloseHandle(h: *mut c_void) -> i32;
+}
+
+type RoGetActivationFactoryFn =
+    extern "system" fn(Hstring, *const Guid, *mut *mut c_void) -> Hresult;
+type WindowsCreateStringFn = extern "system" fn(*const u16, u32, *mut Hstring) -> Hresult;
+type WindowsDeleteStringFn = extern "system" fn(Hstring) -> Hresult;
+type WindowsGetStringRawBufferFn = extern "system" fn(Hstring, *mut u32) -> *const u16;
+
+struct Combase {
+    ro_get_activation_factory: RoGetActivationFactoryFn,
+    windows_create_string: WindowsCreateStringFn,
+    windows_delete_string: WindowsDeleteStringFn,
+    windows_get_string_raw_buffer: WindowsGetStringRawBufferFn,
+}
+
+/// Resolve combase.dll entry points; None = unavailable on this build.
+fn combase() -> Option<Combase> {
+    unsafe {
+        let dll: Vec<u16> = "combase.dll".encode_utf16().chain([0]).collect();
+        let module = LoadLibraryW(dll.as_ptr());
+        if module.is_null() {
+            return None;
+        }
+        let sym = |name: &[u8]| -> Option<*mut c_void> {
+            let p = GetProcAddress(module, name.as_ptr());
+            if p.is_null() { None } else { Some(p) }
+        };
+        Some(Combase {
+            ro_get_activation_factory: std::mem::transmute(sym(b"RoGetActivationFactory\0")?),
+            windows_create_string: std::mem::transmute(sym(b"WindowsCreateString\0")?),
+            windows_delete_string: std::mem::transmute(sym(b"WindowsDeleteString\0")?),
+            windows_get_string_raw_buffer: std::mem::transmute(
+                sym(b"WindowsGetStringRawBuffer\0")?,
+            ),
+        })
+    }
 }
 
 /// RAII COM interface pointer (Release on drop).
@@ -178,7 +211,8 @@ unsafe fn read_wide(ptr: *const u16) -> String {
 fn hstring(s: &str) -> Option<Hstring> {
     let w: Vec<u16> = s.encode_utf16().collect();
     let mut out: Hstring = std::ptr::null_mut();
-    let hr = unsafe { WindowsCreateString(w.as_ptr(), w.len() as u32, &mut out) };
+    let cb = combase()?;
+    let hr = (cb.windows_create_string)(w.as_ptr(), w.len() as u32, &mut out);
     if ok(hr) && !out.is_null() {
         Some(out)
     } else {
@@ -192,7 +226,8 @@ fn hstring_to_string(s: Hstring) -> String {
     }
     unsafe {
         let mut len = 0u32;
-        let buf = WindowsGetStringRawBuffer(s, &mut len);
+        let Some(cb) = combase() else { return String::new() };
+        let buf = (cb.windows_get_string_raw_buffer)(s, &mut len);
         if buf.is_null() {
             return String::new();
         }
@@ -206,8 +241,18 @@ fn policy_factory() -> Option<Com> {
     // Primary: WinRT activation of the internal runtime class.
     if let Some(class_id) = hstring("Windows.Media.Internal.AudioPolicyConfigFactory") {
         let mut out: *mut c_void = std::ptr::null_mut();
-        let hr = unsafe { RoGetActivationFactory(class_id, &IID_POLICY_CONFIG_FACTORY, &mut out) };
-        unsafe { WindowsDeleteString(class_id) };
+        let hr = match combase() {
+            Some(cb) => {
+                let hr = (cb.ro_get_activation_factory)(
+                    class_id,
+                    &IID_POLICY_CONFIG_FACTORY,
+                    &mut out,
+                );
+                (cb.windows_delete_string)(class_id);
+                hr
+            }
+            None => -1,
+        };
         if ok(hr) && !out.is_null() {
             return Some(Com(out));
         }
@@ -245,7 +290,9 @@ pub fn persisted_output(pid: u32) -> Result<String, String> {
     }
     let id = hstring_to_string(device);
     if !device.is_null() {
-        unsafe { WindowsDeleteString(device) };
+        if let Some(cb) = combase() {
+            (cb.windows_delete_string)(device);
+        }
     }
     Ok(id)
 }
@@ -274,7 +321,9 @@ pub fn set_app_output(pid: u32, device_id: Option<&str>) -> Result<(), String> {
         }
     }
     if let Some(h) = device_h {
-        unsafe { WindowsDeleteString(h) };
+        if let Some(cb) = combase() {
+            (cb.windows_delete_string)(h);
+        }
     }
     result
 }
