@@ -61,6 +61,10 @@ pub struct AppSettings {
     pub start_page: String,
     pub window_width: f32,
     pub window_height: f32,
+    /// Update version the user chose "Skip this version" for ("" = none).
+    pub skipped_update_version: String,
+    /// Unix seconds of last update check (max once/day).
+    pub last_update_check: i64,
 }
 impl Default for AppSettings {
     fn default() -> Self {
@@ -77,6 +81,8 @@ impl Default for AppSettings {
             start_page: "Home".into(),
             window_width: 1180.0,
             window_height: 760.0,
+            skipped_update_version: String::new(),
+            last_update_check: 0,
         }
     }
 }

@@ -193,7 +193,6 @@ fn category_icon(cat: &str) -> L {
     }
 }
 
-
 /// After a successful apply/undo, tell Windows to refresh theme-type
 /// settings (dark mode, transparency...). Without this the registry
 /// value changes but Explorer/apps do not repaint, so the setting
@@ -333,6 +332,9 @@ struct V4App {
     preset_preview: Option<(String, Vec<String>)>,
     page_limit: usize,
     focus: Option<FocusHandle>,
+    update: Option<rusty_settings::update::ReleaseInfo>,
+    update_downloading: bool,
+    update_checked: bool,
 }
 
 impl V4App {
@@ -405,12 +407,12 @@ impl V4App {
                                     Ok(out) => {
                                         notify_if_theme([id.as_str()]);
                                         format!(
-                                        "{} — undo available{}",
-                                        out.description,
-                                        out.restart_notes
-                                            .first()
-                                            .map(|n| format!(" ({n})"))
-                                            .unwrap_or_default()
+                                            "{} — undo available{}",
+                                            out.description,
+                                            out.restart_notes
+                                                .first()
+                                                .map(|n| format!(" ({n})"))
+                                                .unwrap_or_default()
                                         )
                                     }
                                     Err(e) => format!("Failed: {e}"),
@@ -902,11 +904,23 @@ impl V4App {
                                                 this.status =
                                                     match this.engine.apply_preset(&pid, false) {
                                                         Ok(out) => {
-                                                            let ids: Vec<String> = this.engine.catalog.preset(&pid).map(|pr| pr.actions.iter().map(|a| a.setting.clone()).collect()).unwrap_or_default();
-                                                            notify_if_theme(ids.iter().map(|i| i.as_str()));
+                                                            let ids: Vec<String> = this
+                                                                .engine
+                                                                .catalog
+                                                                .preset(&pid)
+                                                                .map(|pr| {
+                                                                    pr.actions
+                                                                        .iter()
+                                                                        .map(|a| a.setting.clone())
+                                                                        .collect()
+                                                                })
+                                                                .unwrap_or_default();
+                                                            notify_if_theme(
+                                                                ids.iter().map(|i| i.as_str()),
+                                                            );
                                                             format!(
-                                                            "{} — single undo available",
-                                                            out.description
+                                                                "{} — single undo available",
+                                                                out.description
                                                             )
                                                         }
                                                         Err(e) => format!("Failed: {e}"),
@@ -1275,6 +1289,34 @@ fn rgb_color(rgb: u32) -> Hsla {
 
 impl Render for V4App {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Auto-update: once/day, background thread, fail-silent offline.
+        if !self.update_checked {
+            self.update_checked = true;
+            if self.update.is_none()
+                && rusty_settings::update::should_check(
+                    self.settings.last_update_check,
+                    rusty_settings::update::now_unix(),
+                )
+            {
+                self.settings.last_update_check = rusty_settings::update::now_unix();
+                let _ = self.settings.save(&self.settings_path);
+                let skipped = self.settings.skipped_update_version.clone();
+                cx.spawn(async move |this, cx| {
+                    let info = cx
+                        .background_spawn(async { rusty_settings::update::fetch_latest() })
+                        .await;
+                    if let Some(info) = info.filter(|i| {
+                        rusty_settings::update::should_show(i, env!("CARGO_PKG_VERSION"), &skipped)
+                    }) {
+                        let _ = this.update(cx, |this, cx| {
+                            this.update = Some(info);
+                            cx.notify();
+                        });
+                    }
+                })
+                .detach();
+            }
+        }
         if self.search_input.is_none() {
             let input = cx.new(|cx| InputState::new(window, cx).placeholder("Search settings"));
             cx.subscribe_in(
@@ -1572,6 +1614,99 @@ impl Render for V4App {
             .text_color(p.text)
             .font_family(ui_font::INAL_SANS)
             .child(titlebar)
+            .when_some(self.update.clone(), |d, info| {
+                let btn = |label: &'static str, primary: bool| {
+                    div()
+                        .px_3()
+                        .py_1()
+                        .rounded(theme::RADIUS_SM)
+                        .text_sm()
+                        .when(primary, |b| b.bg(p.accent).text_color(gpui_kit::white()))
+                        .when(!primary, |b| {
+                            b.border_1().border_color(p.border).text_color(p.text)
+                        })
+                        .child(label)
+                };
+                d.child(
+                    h_flex()
+                        .mx_4()
+                        .mt_3()
+                        .px_4()
+                        .py_3()
+                        .gap_3()
+                        .items_center()
+                        .rounded(theme::RADIUS)
+                        .border_1()
+                        .border_color(p.accent)
+                        .bg(p.hover)
+                        .child(div().flex_1().min_w_0().text_sm().child(format!(
+                            "Rusty Settings v{} available (you have v{}). {}",
+                            info.version,
+                            env!("CARGO_PKG_VERSION"),
+                            if self.update_downloading {
+                                "Downloading update…"
+                            } else {
+                                "Update downloads only if you click Update now."
+                            }
+                        )))
+                        .child(
+                            btn("Update now", true)
+                                .id("update-now")
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if this.update_downloading {
+                                        return;
+                                    }
+                                    let Some(info) = this.update.clone() else {
+                                        return;
+                                    };
+                                    this.update_downloading = true;
+                                    this.status = "Downloading update…".into();
+                                    cx.notify();
+                                    cx.spawn(async move |this, cx| {
+                                        let result = cx
+                                            .background_spawn(async move {
+                                                let path = rusty_settings::update::download(&info)?;
+                                                rusty_settings::update::launch_installer(&path)
+                                            })
+                                            .await;
+                                        let _ = this.update(cx, |this, cx| {
+                                            this.update_downloading = false;
+                                            match result {
+                                                Ok(note) => {
+                                                    this.status = note;
+                                                    this.update = None;
+                                                    #[cfg(windows)]
+                                                    cx.quit();
+                                                }
+                                                Err(e) => {
+                                                    this.status = format!(
+                                                        "Failed: update {e}. Try again later."
+                                                    );
+                                                }
+                                            }
+                                            cx.notify();
+                                        });
+                                    })
+                                    .detach();
+                                })),
+                        )
+                        .child(btn("Later", false).id("update-later").on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.update = None;
+                                cx.notify();
+                            },
+                        )))
+                        .child(btn("Skip this version", false).id("update-skip").on_click(
+                            cx.listener(|this, _, _, cx| {
+                                if let Some(info) = this.update.take() {
+                                    this.settings.skipped_update_version = info.version;
+                                    let _ = this.settings.save(&this.settings_path);
+                                }
+                                cx.notify();
+                            }),
+                        )),
+                )
+            })
             .child(div().flex_1().min_h_0().bg(p.content_bg).child(body))
     }
 }
@@ -1659,6 +1794,17 @@ fn main() {
                             preset_preview: None,
                             page_limit: 24,
                             focus: None,
+                            // Screenshot/dev: RS_V4_UPDATE_MOCK=9.9.9
+                            update: std::env::var("RS_V4_UPDATE_MOCK").ok().map(|v| {
+                                rusty_settings::update::ReleaseInfo {
+                                    version: v,
+                                    asset_name: "RustySettings-Setup.exe".into(),
+                                    download_url: String::new(),
+                                    size: 0,
+                                }
+                            }),
+                            update_downloading: false,
+                            update_checked: false,
                         }
                     })
                 },
