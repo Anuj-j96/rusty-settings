@@ -1,5 +1,21 @@
 # Changelog
 
+## v4.2.0 — 2026-12-26 (native replacement Phase 1: no redirects)
+
+- Directive: Rusty Settings replaces Windows Settings. **31 redirect
+  links deleted** (60 → 29 remaining, labelled honestly), catalog
+  265 → 239 entries (210 native). Search Enter and the volume-mixer
+  button no longer open Windows Settings.
+- **Wi-Fi page**: native list/connect saved/disconnect via netsh.
+- **Bluetooth page**: native device list (pairing new = Phase 2).
+- **Display & sound page**: native brightness (WMI, read-back
+  verified) + master volume/mute (Core Audio).
+- **Per-app audio factory fixed**: correct WinRT class, vtable
+  slots 25/26, device-interface ids, RoInitialize(MTA).
+- New native toggles: microphone access, typing autocorrect /
+  autocapitalize, online speech, lock-screen Spotlight.
+- Audit + remaining classification: docs/NATIVE-AUDIT.md.
+
 ## v4.1.1 — 2026-12-26 (hotfix: Windows link failure)
 
 - Fix `LINK : fatal error LNK1181: cannot open input file 'combase.lib'`
