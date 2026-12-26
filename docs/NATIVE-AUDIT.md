@@ -1,6 +1,6 @@
 # Native replacement audit (v4.2 Phase 1)
 
-Directive: Rusty Settings replaces Windows Settings — changing a
+Directive: Rusty Settings replaces Windows Settings - changing a
 setting must not redirect to the inbuilt Settings app.
 
 Before: 265 entries = 205 native + 60 `ms-settings:` links.
@@ -12,7 +12,7 @@ search Enter and the volume-mixer button no longer redirect.
 
 ## Implemented natively in Phase 1
 - Wi-Fi page: list networks (signal/security/saved/connected),
-  connect saved profile, disconnect — `netsh wlan`, no admin.
+  connect saved profile, disconnect - `netsh wlan`, no admin.
   First-time password join = Phase 2.
 - Bluetooth page: paired/PnP device list. Pairing new device =
   OS dialog (Phase 2 research: WinRT pairing APIs).
@@ -20,11 +20,11 @@ search Enter and the volume-mixer button no longer redirect.
   master volume + mute (Core Audio `IAudioEndpointVolume`).
 - Per-app audio factory fixed: class
   `Windows.Media.Internal.AudioPolicyConfig`, vtable slots 25/26,
-  device-interface path ids, `RoInitialize(MTA)` — v4.1 used wrong
+  device-interface path ids, `RoInitialize(MTA)` - v4.1 used wrong
   class/slots, hence READ-ONLY.
 - 26 links were duplicates of existing native toggles (notifications,
   multitasking, clipboard, gaming, personalization, taskbar, mouse,
-  privacy location/camera, proxy, remote desktop, pen, …) — deleted,
+  privacy location/camera, proxy, remote desktop, pen, …) - deleted,
   search now lands on the native control.
 
 ## Remaining 29 links, classified
@@ -44,4 +44,4 @@ email_accounts (WAM broker), recovery (WinRE), find_my_device
 (enrolment).
 
 Remaining links stay visible and labelled "Remaining Windows
-links (not yet native)" — never claimed as native.
+links (not yet native)" - never claimed as native.

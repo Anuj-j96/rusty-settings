@@ -47,7 +47,7 @@ differs visually is a bug in the copy.
 - User theme folders (`themes.rs`) not copied; palette unmodified.
 - Narrow-window icon-strip nav (<760px) is our adaptation, not yet
   pixel-matched to upstream.
-- Windows 10: no Mica material — palette paints its own ground /
+- Windows 10: no Mica material - palette paints its own ground /
   Acrylic fallback per upstream `window_material`; the window will
   not be pixel-identical to Windows 11 there.
 
