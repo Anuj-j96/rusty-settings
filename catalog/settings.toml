@@ -756,50 +756,10 @@ value = "HH:mm"
 
 # ---------------------------------------------------------------- Native pages (deep links)
 [[setting]]
-id = "link.wifi"
-title = "Wi-Fi settings (Windows)"
-description = "Open the native Wi-Fi page in Windows Settings."
-category = "Windows Settings"
-keywords = ["wifi", "wi-fi", "network", "internet", "wireless"]
-risk = "safe"
-kind = "link"
-uri = "ms-settings:network-wifi"
-
-[[setting]]
-id = "link.bluetooth"
-title = "Bluetooth & devices (Windows)"
-description = "Open the native Bluetooth and devices page."
-category = "Windows Settings"
-keywords = ["bluetooth", "devices", "pair", "headphones"]
-risk = "safe"
-kind = "link"
-uri = "ms-settings:bluetooth"
-
-[[setting]]
-id = "link.display"
-title = "Display settings (Windows)"
-description = "Open the native Display page (resolution, scale, refresh rate)."
-category = "Windows Settings"
-keywords = ["display", "resolution", "refresh rate", "scale", "monitor", "brightness"]
-risk = "safe"
-kind = "link"
-uri = "ms-settings:display"
-
-[[setting]]
-id = "link.sound"
-title = "Sound settings (Windows)"
-description = "Open the native Sound page (output/input devices, volume)."
-category = "Windows Settings"
-keywords = ["sound", "audio", "volume", "speakers", "microphone"]
-risk = "safe"
-kind = "link"
-uri = "ms-settings:sound"
-
-[[setting]]
 id = "link.apps"
 title = "Installed apps (Windows)"
 description = "Open the native Installed apps page to uninstall programs."
-category = "Windows Settings"
+category = "Remaining Windows links"
 keywords = ["apps", "uninstall", "programs", "installed"]
 risk = "safe"
 kind = "link"
@@ -809,7 +769,7 @@ uri = "ms-settings:appsfeatures"
 id = "link.windows_update"
 title = "Windows Update (Windows)"
 description = "Open the native Windows Update page."
-category = "Windows Settings"
+category = "Remaining Windows links"
 keywords = ["update", "windows update", "patches"]
 risk = "safe"
 kind = "link"
@@ -819,7 +779,7 @@ uri = "ms-settings:windowsupdate"
 id = "link.power"
 title = "Power & battery (Windows)"
 description = "Open the native Power & battery page."
-category = "Windows Settings"
+category = "Remaining Windows links"
 keywords = ["power", "battery", "sleep", "power plan"]
 risk = "safe"
 kind = "link"
@@ -829,7 +789,7 @@ uri = "ms-settings:powersleep"
 id = "link.storage"
 title = "Storage settings (Windows)"
 description = "Open the native Storage page (disk usage, cleanup)."
-category = "Windows Settings"
+category = "Remaining Windows links"
 keywords = ["storage", "disk space", "cleanup", "drive"]
 risk = "safe"
 kind = "link"
@@ -839,27 +799,17 @@ uri = "ms-settings:storage"
 id = "link.accounts"
 title = "Your account (Windows)"
 description = "Open the native Accounts / your info page."
-category = "Windows Settings"
+category = "Remaining Windows links"
 keywords = ["account", "user", "profile", "sign in"]
 risk = "safe"
 kind = "link"
 uri = "ms-settings:yourinfo"
 
 [[setting]]
-id = "link.accessibility"
-title = "Accessibility settings (Windows)"
-description = "Open the native Accessibility page."
-category = "Windows Settings"
-keywords = ["accessibility", "ease of access", "magnifier", "narrator"]
-risk = "safe"
-kind = "link"
-uri = "ms-settings:easeofaccess"
-
-[[setting]]
 id = "link.about"
 title = "About this PC (Windows)"
 description = "Open the native About page (Windows edition, build, device specs)."
-category = "Windows Settings"
+category = "Remaining Windows links"
 keywords = ["about", "specs", "windows version", "build", "device"]
 risk = "safe"
 kind = "link"
@@ -2257,16 +2207,6 @@ value="20000"
 default_when_absent="20000"
 
 [[setting]]
-id="link.notifications"
-title="Notifications & actions"
-description="Open Notifications & actions in Windows Settings."
-category="Windows Settings"
-keywords=["notifications","alerts"]
-risk="safe"
-kind="link"
-uri="ms-settings:notifications"
-
-[[setting]]
 id="link.focus"
 title="Focus / Do not disturb"
 description="Open Focus / Do not disturb in Windows Settings."
@@ -2275,126 +2215,6 @@ keywords=["focus","do not disturb","quiet"]
 risk="safe"
 kind="link"
 uri="ms-settings:quietmomentshome"
-
-[[setting]]
-id="link.multitasking"
-title="Multitasking"
-description="Open Multitasking in Windows Settings."
-category="Windows Settings"
-keywords=["snap","multitasking","desktops"]
-risk="safe"
-kind="link"
-uri="ms-settings:multitasking"
-
-[[setting]]
-id="link.clipboard"
-title="Clipboard"
-description="Open Clipboard in Windows Settings."
-category="Windows Settings"
-keywords=["clipboard","history","sync"]
-risk="safe"
-kind="link"
-uri="ms-settings:clipboard"
-
-[[setting]]
-id="link.gaming"
-title="Gaming"
-description="Open Gaming in Windows Settings."
-category="Windows Settings"
-keywords=["gaming","game bar","xbox"]
-risk="safe"
-kind="link"
-uri="ms-settings:gaming-gamebar"
-
-[[setting]]
-id="link.game_mode"
-title="Game Mode"
-description="Open Game Mode in Windows Settings."
-category="Windows Settings"
-keywords=["game mode","fps"]
-risk="safe"
-kind="link"
-uri="ms-settings:gaming-gamemode"
-
-[[setting]]
-id="link.personalization"
-title="Personalization"
-description="Open Personalization in Windows Settings."
-category="Windows Settings"
-keywords=["theme","wallpaper","personalization"]
-risk="safe"
-kind="link"
-uri="ms-settings:personalization"
-
-[[setting]]
-id="link.colors"
-title="Colors"
-description="Open Colors in Windows Settings."
-category="Windows Settings"
-keywords=["accent","color","dark mode"]
-risk="safe"
-kind="link"
-uri="ms-settings:personalization-colors"
-
-[[setting]]
-id="link.lockscreen"
-title="Lock screen"
-description="Open Lock screen in Windows Settings."
-category="Windows Settings"
-keywords=["lock screen","spotlight"]
-risk="safe"
-kind="link"
-uri="ms-settings:lockscreen"
-
-[[setting]]
-id="link.taskbar"
-title="Taskbar"
-description="Open Taskbar in Windows Settings."
-category="Windows Settings"
-keywords=["taskbar","icons"]
-risk="safe"
-kind="link"
-uri="ms-settings:taskbar"
-
-[[setting]]
-id="link.start"
-title="Start menu"
-description="Open Start menu in Windows Settings."
-category="Windows Settings"
-keywords=["start menu","pins"]
-risk="safe"
-kind="link"
-uri="ms-settings:personalization-start"
-
-[[setting]]
-id="link.mouse"
-title="Mouse"
-description="Open Mouse in Windows Settings."
-category="Windows Settings"
-keywords=["mouse","pointer"]
-risk="safe"
-kind="link"
-uri="ms-settings:mousetouchpad"
-
-[[setting]]
-id="link.touchpad"
-title="Touchpad"
-description="Open Touchpad in Windows Settings."
-category="Windows Settings"
-keywords=["touchpad","gestures"]
-risk="safe"
-kind="link"
-uri="ms-settings:devices-touchpad"
-
-[[setting]]
-id="link.typing"
-title="Typing"
-description="Open Typing in Windows Settings."
-category="Windows Settings"
-keywords=["typing","keyboard","autocorrect"]
-risk="safe"
-kind="link"
-uri="ms-settings:typing"
 
 [[setting]]
 id="link.default_apps"
@@ -2415,26 +2235,6 @@ keywords=["startup","boot apps"]
 risk="safe"
 kind="link"
 uri="ms-settings:startupapps"
-
-[[setting]]
-id="link.privacy_location"
-title="Privacy: Location"
-description="Open Privacy: Location in Windows Settings."
-category="Windows Settings"
-keywords=["location","privacy"]
-risk="safe"
-kind="link"
-uri="ms-settings:privacy-location"
-
-[[setting]]
-id="link.privacy_camera"
-title="Privacy: Camera"
-description="Open Privacy: Camera in Windows Settings."
-category="Windows Settings"
-keywords=["camera","privacy"]
-risk="safe"
-kind="link"
-uri="ms-settings:privacy-webcam"
 
 [[preset]]
 id="gaming-mode"
@@ -3989,16 +3789,6 @@ kind="link"
 uri="ms-settings:network-vpn"
 
 [[setting]]
-id="link.proxy"
-title="Proxy"
-description="Open Proxy in Windows Settings."
-category="Windows Settings"
-keywords=["proxy"]
-risk="safe"
-kind="link"
-uri="ms-settings:network-proxy"
-
-[[setting]]
 id="link.airplane"
 title="Airplane mode"
 description="Open Airplane mode in Windows Settings."
@@ -4039,16 +3829,6 @@ kind="link"
 uri="ms-settings:regionlanguage"
 
 [[setting]]
-id="link.speech"
-title="Speech"
-description="Open Speech in Windows Settings."
-category="Windows Settings"
-keywords=["speech","voice"]
-risk="safe"
-kind="link"
-uri="ms-settings:speech"
-
-[[setting]]
 id="link.sign_in"
 title="Sign-in options"
 description="Open Sign-in options in Windows Settings."
@@ -4057,16 +3837,6 @@ keywords=["pin","fingerprint","hello","password"]
 risk="safe"
 kind="link"
 uri="ms-settings:signinoptions"
-
-[[setting]]
-id="link.your_info"
-title="Your info"
-description="Open Your info in Windows Settings."
-category="Windows Settings"
-keywords=["account","profile"]
-risk="safe"
-kind="link"
-uri="ms-settings:yourinfo"
 
 [[setting]]
 id="link.email_accounts"
@@ -4109,16 +3879,6 @@ kind="link"
 uri="ms-settings:troubleshoot"
 
 [[setting]]
-id="link.remote_desktop"
-title="Remote Desktop"
-description="Open Remote Desktop in Windows Settings."
-category="Windows Settings"
-keywords=["remote desktop","rdp"]
-risk="safe"
-kind="link"
-uri="ms-settings:remotedesktop"
-
-[[setting]]
 id="link.find_my_device"
 title="Find my device"
 description="Open Find my device in Windows Settings."
@@ -4127,16 +3887,6 @@ keywords=["find my device","locate"]
 risk="safe"
 kind="link"
 uri="ms-settings:findmydevice"
-
-[[setting]]
-id="link.delivery_optimization"
-title="Delivery Optimization"
-description="Open Delivery Optimization in Windows Settings."
-category="Windows Settings"
-keywords=["delivery optimization","update sharing"]
-risk="safe"
-kind="link"
-uri="ms-settings:delivery-optimization"
 
 [[setting]]
 id="link.night_light"
@@ -4159,16 +3909,6 @@ kind="link"
 uri="ms-settings:batterysaver"
 
 [[setting]]
-id="link.apps_features"
-title="Installed apps"
-description="Open Installed apps in Windows Settings."
-category="Windows Settings"
-keywords=["uninstall","installed apps"]
-risk="safe"
-kind="link"
-uri="ms-settings:appsfeatures"
-
-[[setting]]
 id="link.optional_features"
 title="Optional features"
 description="Open Optional features in Windows Settings."
@@ -4177,16 +3917,6 @@ keywords=["optional features","windows features"]
 risk="safe"
 kind="link"
 uri="ms-settings:optionalfeatures"
-
-[[setting]]
-id="link.privacy_microphone"
-title="Privacy: Microphone"
-description="Open Privacy: Microphone in Windows Settings."
-category="Windows Settings"
-keywords=["microphone","privacy"]
-risk="safe"
-kind="link"
-uri="ms-settings:privacy-microphone"
 
 [[setting]]
 id="link.privacy_activity"
@@ -4209,36 +3939,6 @@ kind="link"
 uri="ms-settings:privacy-diagnostics"
 
 [[setting]]
-id="link.privacy_feedback"
-title="Privacy: Feedback"
-description="Open Privacy: Feedback in Windows Settings."
-category="Windows Settings"
-keywords=["feedback","diagnostics"]
-risk="safe"
-kind="link"
-uri="ms-settings:privacy-feedback"
-
-[[setting]]
-id="link.accessibility_keyboard"
-title="Accessibility: Keyboard"
-description="Open Accessibility: Keyboard in Windows Settings."
-category="Windows Settings"
-keywords=["sticky keys","keyboard accessibility"]
-risk="safe"
-kind="link"
-uri="ms-settings:easeofaccess-keyboard"
-
-[[setting]]
-id="link.accessibility_mouse"
-title="Accessibility: Mouse"
-description="Open Accessibility: Mouse in Windows Settings."
-category="Windows Settings"
-keywords=["mouse keys","pointer accessibility"]
-risk="safe"
-kind="link"
-uri="ms-settings:easeofaccess-mouse"
-
-[[setting]]
 id="link.high_contrast"
 title="High contrast themes"
 description="Open High contrast themes in Windows Settings."
@@ -4257,16 +3957,6 @@ keywords=["printer","scanner"]
 risk="safe"
 kind="link"
 uri="ms-settings:printers"
-
-[[setting]]
-id="link.pen"
-title="Pen & Windows Ink"
-description="Open Pen & Windows Ink in Windows Settings."
-category="Windows Settings"
-keywords=["pen","ink","stylus"]
-risk="safe"
-kind="link"
-uri="ms-settings:pen"
 
 [[setting]]
 id="admin.service_sysmain"
@@ -4807,3 +4497,89 @@ value_kind="dword"
 on_value=1
 off_value=0
 default_when_absent=0
+
+# ---------------------------------------------------------------- Native conversions (v4.2)
+[[setting]]
+id = "privacy.microphone"
+title = "Microphone access (this user)"
+description = "Apps access to the microphone for this user. Native — no Windows Settings redirect."
+category = "Privacy"
+keywords = ["microphone", "mic", "privacy", "voice"]
+risk = "caution"
+kind = "toggle"
+restart = "none"
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\DeviceAccess\Global\{2EEF81BE-33FA-4800-9670-1CD474972C3F}'
+value_name = "Value"
+value_kind = "string"
+on_value = "Allow"
+off_value = "Deny"
+
+[[setting]]
+id = "input.typing_autocorrect"
+title = "Autocorrect misspelled words"
+description = "Touch keyboard autocorrection. Native — no Windows Settings redirect."
+category = "Input"
+keywords = ["typing", "autocorrect", "keyboard", "spelling"]
+risk = "safe"
+kind = "toggle"
+restart = "none"
+[[setting.targets]]
+key = 'Software\Microsoft\TabletTip\1.7'
+value_name = "EnableAutocorrection"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 1
+
+[[setting]]
+id = "input.typing_autocapitalize"
+title = "Capitalize first letter of each sentence"
+description = "Touch keyboard auto-capitalization. Native — no Windows Settings redirect."
+category = "Input"
+keywords = ["typing", "capitalize", "keyboard"]
+risk = "safe"
+kind = "toggle"
+restart = "none"
+[[setting.targets]]
+key = 'Software\Microsoft\TabletTip\1.7'
+value_name = "EnableAutoShiftEngage"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 1
+
+[[setting]]
+id = "privacy.online_speech"
+title = "Online speech recognition"
+description = "Send voice data to Microsoft for speech recognition. Native — no redirect."
+category = "Privacy"
+keywords = ["speech", "voice", "dictation", "privacy"]
+risk = "caution"
+kind = "toggle"
+restart = "none"
+[[setting.targets]]
+key = 'Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy'
+value_name = "HasAccepted"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 0
+
+[[setting]]
+id = "lockscreen.spotlight"
+title = "Windows Spotlight on lock screen"
+description = "Rotating Spotlight pictures on the lock screen. Native — no redirect."
+category = "Lock Screen"
+keywords = ["lock screen", "spotlight", "wallpaper"]
+risk = "safe"
+kind = "toggle"
+restart = "none"
+[[setting.targets]]
+key = 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+value_name = "RotatingLockScreenEnabled"
+value_kind = "dword"
+on_value = 1
+off_value = 0
+default_when_absent = 1
+
