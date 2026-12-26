@@ -1,4 +1,4 @@
-# Rusty Settings — macOS catalog. key=defaults domain, value_name=key.
+# Rusty Settings - macOS catalog. key=defaults domain, value_name=key.
 # Beta: defaults/plist only, unsigned app (Gatekeeper warning expected).
 [[setting]]
 id="mac.dark_mode"

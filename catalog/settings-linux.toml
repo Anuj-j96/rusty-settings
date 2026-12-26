@@ -1,4 +1,4 @@
-# Rusty Settings — Linux (GNOME) catalog. key=gsettings schema, value_name=key.
+# Rusty Settings - Linux (GNOME) catalog. key=gsettings schema, value_name=key.
 # Beta: GNOME/dconf only. Every change snapshot + undo like Windows.
 [[setting]]
 id="linux.color_scheme"
