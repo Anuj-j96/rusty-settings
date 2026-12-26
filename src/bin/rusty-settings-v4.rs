@@ -1995,24 +1995,25 @@ fn rgb_color(rgb: u32) -> Hsla {
 
 impl Render for V4App {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // Auto-update: once/day, background thread, fail-silent offline.
+        // Auto-update: every app open, background thread, fail-silent offline.
         if !self.update_checked {
             self.update_checked = true;
-            if self.update.is_none()
-                && rusty_settings::update::should_check(
-                    self.settings.last_update_check,
-                    rusty_settings::update::now_unix(),
-                )
-            {
-                self.settings.last_update_check = rusty_settings::update::now_unix();
-                let _ = self.settings.save(&self.settings_path);
+            if self.update.is_none() {
                 let skipped = self.settings.skipped_update_version.clone();
+                let skip_date = self.settings.update_skip_date.clone();
+                let today = rusty_settings::update::today_local();
                 cx.spawn(async move |this, cx| {
                     let info = cx
                         .background_spawn(async { rusty_settings::update::fetch_latest() })
                         .await;
                     if let Some(info) = info.filter(|i| {
-                        rusty_settings::update::should_show(i, env!("CARGO_PKG_VERSION"), &skipped)
+                        rusty_settings::update::should_show(
+                            i,
+                            env!("CARGO_PKG_VERSION"),
+                            &skipped,
+                            &skip_date,
+                            &today,
+                        )
                     }) {
                         let _ = this.update(cx, |this, cx| {
                             this.update = Some(info);
@@ -2404,12 +2405,17 @@ impl Render for V4App {
                                     .detach();
                                 })),
                         )
-                        .child(btn("Later", false).id("update-later").on_click(cx.listener(
-                            |this, _, _, cx| {
-                                this.update = None;
-                                cx.notify();
-                            },
-                        )))
+                        .child(
+                            btn("Skip for today", false)
+                                .id("update-skip-today")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.settings.update_skip_date =
+                                        rusty_settings::update::today_local();
+                                    let _ = this.settings.save(&this.settings_path);
+                                    this.update = None;
+                                    cx.notify();
+                                })),
+                        )
                         .child(btn("Skip this version", false).id("update-skip").on_click(
                             cx.listener(|this, _, _, cx| {
                                 if let Some(info) = this.update.take() {
