@@ -1,8 +1,8 @@
-; Rusty Settings — Inno Setup installer script.
+; Rusty Settings - Inno Setup installer script.
 ; Build (Windows, Inno Setup 6): ISCC.exe installer\RustySettings.iss
 ; Expects the release exe at ..\target\release\rusty-settings-v4.exe
 ; (CI copies/renames it to RustySettings.exe next to this script's
-;  staging folder first — see .github/workflows/release.yml).
+;  staging folder first - see .github/workflows/release.yml).
 ; Unsigned installer: SmartScreen shows "unknown publisher" until a
 ; code-signing certificate is added. Documented in README.
 
