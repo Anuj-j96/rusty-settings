@@ -1,5 +1,14 @@
 # Changelog
 
+## v4.1.1 — 2026-12-26 (hotfix: Windows link failure)
+
+- Fix `LINK : fatal error LNK1181: cannot open input file 'combase.lib'`
+  on GitHub Actions and stock Visual Studio installs: combase.dll
+  (RoGetActivationFactory / Windows*String) is now loaded dynamically
+  via LoadLibraryW/GetProcAddress instead of linking combase.lib.
+  Per-app audio behaviour unchanged; if combase.dll is unavailable,
+  routing reports unavailable and offers the volume mixer.
+
 ## v4.1.0 — 2026-12-26 (lid-close + per-app audio, from Reddit feedback)
 
 - **When I close the lid** (Power): Sleep / Hibernate / Do nothing /
