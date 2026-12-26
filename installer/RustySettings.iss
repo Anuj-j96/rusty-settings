@@ -7,7 +7,7 @@
 ; code-signing certificate is added. Documented in README.
 
 #define MyAppName "Rusty Settings"
-#define MyAppVersion "4.0.0"
+#define MyAppVersion "4.0.1"
 #define MyAppPublisher "Anuj Sunil Jamdar"
 #define MyAppURL "https://github.com/Anuj-j96/rusty-settings"
 #define MyAppExeName "RustySettings.exe"
