@@ -1,4 +1,4 @@
-//! Rusty Settings v4.1.0: exact RustyFiles UI port (final).
+//! Rusty Settings v4.1.1: exact RustyFiles UI port (final).
 //! Their stack (rf-gpui fork + gpui-kit 1.0.0), copied modules in
 //! src/v4/ (MIT, (c) 2026 Özer Güzel, THIRD_PARTY_NOTICES.md), our
 //! engine/catalog/pages: Home, Favourites, Presets, History,
@@ -1559,9 +1559,9 @@ impl V4App {
                 out.push(self.simple_card(
                     p,
                     L::Settings,
-                    "Rusty Settings 4.1.0",
+                    "Rusty Settings 4.1.1",
                     ABOUT_DESC,
-                    badge(p, "v4.1.0"),
+                    badge(p, "v4.1.1"),
                 ));
                 out.push(self.simple_card(p, L::Shield, "Safety model", "Snapshot, write, read-back verify, history, exact undo (absent values deleted again). ADMIN settings stay disabled until the elevated helper.", badge(p, "MIT")));
                 out.push(self.simple_card(p, L::Palette, "Exact UI", "Settings UI/window code adapted from RustyFiles (MIT, (c) 2026 Özer Güzel) — see THIRD_PARTY_NOTICES.md. Logo and catalog are ours.", badge(p, "RustyFiles UI")));
