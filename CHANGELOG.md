@@ -15,6 +15,10 @@
 - New native toggles: microphone access, typing autocorrect /
   autocapitalize, online speech, lock-screen Spotlight.
 - Audit + remaining classification: docs/NATIVE-AUDIT.md.
+- Update popup now checks on **every app open** (24h rate limit
+  removed). Buttons: Update now / **Skip for today** (returns
+  tomorrow, date persisted in settings.toml) / Skip this version.
+  Check stays background + fail-silent offline.
 
 ## v4.1.1 — 2026-12-26 (hotfix: Windows link failure)
 
