@@ -63,8 +63,10 @@ pub struct AppSettings {
     pub window_height: f32,
     /// Update version the user chose "Skip this version" for ("" = none).
     pub skipped_update_version: String,
-    /// Unix seconds of last update check (max once/day).
+    /// Legacy: last update check (unused; check runs every open).
     pub last_update_check: i64,
+    /// Local date "YYYY-MM-DD" user chose "Skip for today" ("" = none).
+    pub update_skip_date: String,
 }
 impl Default for AppSettings {
     fn default() -> Self {
@@ -83,6 +85,7 @@ impl Default for AppSettings {
             window_height: 760.0,
             skipped_update_version: String::new(),
             last_update_check: 0,
+            update_skip_date: String::new(),
         }
     }
 }
