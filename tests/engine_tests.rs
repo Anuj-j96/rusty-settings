@@ -28,7 +28,7 @@ fn engine(name: &str, build: u32) -> Engine<MockBackend> {
 #[test]
 fn catalog_is_valid_and_sized() {
     let catalog = Catalog::embedded().expect("catalog");
-    assert_eq!(catalog.settings.len(), 263, "full v3 catalog");
+    assert_eq!(catalog.settings.len(), 265, "v4.1 catalog incl. lid-close");
     let links = catalog
         .settings
         .iter()

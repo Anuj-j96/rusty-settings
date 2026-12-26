@@ -50,7 +50,7 @@ alles andere öffnet sie die richtige Systemseite für dich.
 
 | System | Enthaltene Einstellungen | Status |
 |---|---|---|
-| **Windows 10 / 11** | 263 Einstellungen | ✅ Fertig |
+| **Windows 10 / 11** | 265 Einstellungen | ✅ Fertig |
 | **Linux (GNOME)** | 60 Einstellungen | 🧪 Beta |
 | **macOS** | 45 Einstellungen | 🧪 Beta |
 

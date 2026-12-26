@@ -175,6 +175,9 @@ pub struct Setting {
     /// Windows service tied to this toggle (helper start/stop).
     #[serde(default)]
     pub service_name: Option<String>,
+    /// History row prefix, e.g. "On battery" -> "On battery: Sleep → Do nothing".
+    #[serde(default)]
+    pub history_prefix: Option<String>,
 }
 
 impl Setting {

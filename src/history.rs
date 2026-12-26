@@ -13,6 +13,9 @@ pub struct Change {
     pub value_kind: ValueKind,
     pub before: Option<Value>,
     pub after: Option<Value>,
+    /// Human old→new label, e.g. "On battery: Sleep → Do nothing".
+    #[serde(default)]
+    pub label: Option<String>,
 }
 
 /// One user action (single setting or whole preset) = one undo unit.

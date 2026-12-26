@@ -1,5 +1,24 @@
 # Changelog
 
+## v4.1.0 — 2026-12-26 (lid-close + per-app audio, from Reddit feedback)
+
+- **When I close the lid** (Power): Sleep / Hibernate / Do nothing /
+  Shut down, separately **on battery** and **plugged in**, via
+  `powercfg` (SUB_BUTTONS/LIDACTION). Search "close lid", "external
+  monitor" or "laptop awake". Current value shows in the dropdown
+  before you change it; snapshot/undo restores the exact prior index.
+  No admin needed. Windows catalog is now 265 settings.
+- **Per-app audio** (new page): lists apps playing audio with where
+  each app plays **now** shown first (unplug the headset, Refresh,
+  see the fallback), then a dropdown to send an app to headphones or
+  speakers. Search "send Discord to headphones" or "volume mixer".
+  Uses Core Audio sessions + the same persisted-endpoint interface as
+  Windows' volume mixer; if that interface is unavailable on your
+  build the page is honestly read-only with an Open volume mixer
+  button — never a faked success. Changes are undoable from History.
+- **History old→new labels**: rows now read e.g.
+  "On battery: Sleep → Do nothing" instead of a setting id.
+
 ## v4.0.1 — 2026-12-26 (hang fix + auto-update popup)
 
 - Auto-update popup: once a day, in the background (never blocks the

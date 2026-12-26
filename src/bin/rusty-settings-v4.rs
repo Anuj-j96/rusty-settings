@@ -1,4 +1,4 @@
-//! Rusty Settings v4.0.1: exact RustyFiles UI port (final).
+//! Rusty Settings v4.1.0: exact RustyFiles UI port (final).
 //! Their stack (rf-gpui fork + gpui-kit 1.0.0), copied modules in
 //! src/v4/ (MIT, (c) 2026 Özer Güzel, THIRD_PARTY_NOTICES.md), our
 //! engine/catalog/pages: Home, Favourites, Presets, History,
@@ -47,6 +47,50 @@ type Backend = rusty_settings::backend::DefaultsBackend;
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 type Backend = rusty_settings::backend::MockBackend;
 
+/// Platform backend, or seeded mock for dev/screenshots
+/// (RS_V4_MOCK=1 RS_V4_CATALOG=windows on Linux shows the Windows
+/// catalog incl. lid-close with sample values — never real settings).
+enum AnyBackend {
+    Platform(Backend),
+    Mock(rusty_settings::backend::MockBackend),
+}
+impl rusty_settings::backend::Backend for AnyBackend {
+    fn read(
+        &self,
+        key: &str,
+        value_name: &str,
+    ) -> Result<Option<rusty_settings::model::Value>, String> {
+        match self {
+            AnyBackend::Platform(b) => b.read(key, value_name),
+            AnyBackend::Mock(b) => b.read(key, value_name),
+        }
+    }
+    fn write(
+        &mut self,
+        key: &str,
+        value_name: &str,
+        kind: rusty_settings::model::ValueKind,
+        value: &rusty_settings::model::Value,
+    ) -> Result<(), String> {
+        match self {
+            AnyBackend::Platform(b) => b.write(key, value_name, kind, value),
+            AnyBackend::Mock(b) => b.write(key, value_name, kind, value),
+        }
+    }
+    fn delete(&mut self, key: &str, value_name: &str) -> Result<(), String> {
+        match self {
+            AnyBackend::Platform(b) => b.delete(key, value_name),
+            AnyBackend::Mock(b) => b.delete(key, value_name),
+        }
+    }
+    fn name(&self) -> &'static str {
+        match self {
+            AnyBackend::Platform(b) => b.name(),
+            AnyBackend::Mock(b) => b.name(),
+        }
+    }
+}
+
 /// Open a native settings page link per-OS.
 fn open_uri(cx: &mut App, uri: &str) {
     #[cfg(target_os = "linux")]
@@ -68,7 +112,7 @@ fn open_uri(cx: &mut App, uri: &str) {
 
 #[cfg(windows)]
 const ABOUT_DESC: &str =
-    "Windows Settings, rebuilt in Rust. 263 settings, instant search, undo for every change.";
+    "Windows Settings, rebuilt in Rust. 265 settings, instant search, undo for every change.";
 #[cfg(target_os = "linux")]
 const ABOUT_DESC: &str =
     "Linux (GNOME) beta: 60 settings via gsettings, instant search, undo for every change.";
@@ -159,6 +203,7 @@ const PAGES: &[(&str, L)] = &[
     ("Home", L::House),
     ("Favourites", L::Star),
     ("Presets", L::SlidersHorizontal),
+    ("Per-app audio", L::Volume2),
     ("History", L::RotateCcw),
     ("Appearance", L::Palette),
     ("About", L::Info),
@@ -315,7 +360,7 @@ fn badge(p: &Palette, text: &str) -> AnyElement {
 }
 
 struct V4App {
-    engine: Engine<Backend>,
+    engine: Engine<AnyBackend>,
     settings: AppSettings,
     settings_path: PathBuf,
     favourites: Favourites,
@@ -335,6 +380,8 @@ struct V4App {
     update: Option<rusty_settings::update::ReleaseInfo>,
     update_downloading: bool,
     update_checked: bool,
+    audio: Option<rusty_settings::audio::AudioSnapshot>,
+    audio_loading: bool,
 }
 
 impl V4App {
@@ -686,6 +733,270 @@ impl V4App {
             .into_any_element()
     }
 
+    /// Load per-app audio snapshot off the UI thread (COM enumeration
+    /// must never freeze the window). Mock env for Linux screenshots.
+    fn ensure_audio(&mut self, cx: &mut Context<Self>) {
+        if self.audio.is_some() || self.audio_loading {
+            return;
+        }
+        self.audio_loading = true;
+        cx.spawn(async move |this, cx| {
+            let snap = cx
+                .background_spawn(async {
+                    if std::env::var("RS_V4_AUDIO_MOCK").as_deref() == Ok("1") {
+                        rusty_settings::audio::mock_snapshot()
+                    } else {
+                        rusty_settings::audio::snapshot()
+                    }
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.audio = Some(snap);
+                this.audio_loading = false;
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn audio_page(&mut self, p: &Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut out: Vec<AnyElement> = Vec::new();
+        out.push(
+            h_flex()
+                .gap_3()
+                .items_center()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_sm()
+                        .text_color(p.text_secondary)
+                        .child("Send an app to headphones or speakers. Each row shows where the app plays NOW first — unplug the headset and Refresh to see where it falls back."),
+                )
+                .child(
+                    div()
+                        .id("audio-refresh")
+                        .px_3().py_1()
+                        .rounded(theme::RADIUS_SM)
+                        .border_1().border_color(p.border).bg(p.hover).text_sm()
+                        .hover(|s| s.bg(p.pressed))
+                        .child("Refresh")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.audio = None;
+                            this.ensure_audio(cx);
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    div()
+                        .id("audio-mixer")
+                        .px_3().py_1()
+                        .rounded(theme::RADIUS_SM)
+                        .border_1().border_color(p.border).bg(p.hover).text_sm()
+                        .hover(|s| s.bg(p.pressed))
+                        .child("Open volume mixer")
+                        .on_click(|_, _, cx| {
+                            open_uri(cx, "ms-settings:apps-volume");
+                        }),
+                )
+                .into_any_element(),
+        );
+        if self.audio_loading && self.audio.is_none() {
+            out.push(
+                div()
+                    .text_sm()
+                    .text_color(p.text_secondary)
+                    .child("Reading audio devices and app sessions…")
+                    .into_any_element(),
+            );
+            return out;
+        }
+        let Some(snap) = self.audio.clone() else {
+            return out;
+        };
+        if let Some(note) = &snap.note {
+            out.push(
+                div()
+                    .text_sm()
+                    .text_color(p.text_secondary)
+                    .child(note.clone())
+                    .into_any_element(),
+            );
+        }
+        if !snap.devices.is_empty() {
+            let names: Vec<String> = snap
+                .devices
+                .iter()
+                .map(|d| {
+                    if d.is_default {
+                        format!("{} (default)", d.name)
+                    } else {
+                        d.name.clone()
+                    }
+                })
+                .collect();
+            out.push(
+                div()
+                    .text_xs()
+                    .text_color(p.text_tertiary)
+                    .child(format!("Outputs: {}", names.join(" · ")))
+                    .into_any_element(),
+            );
+        }
+        for (i, app) in snap.apps.iter().enumerate() {
+            let current = app.current_label.clone();
+            let selected_label = match &app.routed_device_id {
+                Some(id) => snap.device_name(id).unwrap_or("System default").to_string(),
+                None => "System default".to_string(),
+            };
+            let mut choices: Vec<(Option<String>, String, bool)> = vec![(
+                None,
+                "System default".to_string(),
+                app.routed_device_id.is_none(),
+            )];
+            for d in &snap.devices {
+                choices.push((
+                    Some(d.id.clone()),
+                    d.name.clone(),
+                    app.routed_device_id.as_deref() == Some(d.id.as_str()),
+                ));
+            }
+            let control: AnyElement = if snap.can_route {
+                let entity = cx.entity().clone();
+                let app_clone = app.clone();
+                select_box::select_box(format!("audio-{i}"), p, selected_label, move |_| {
+                    choices
+                        .iter()
+                        .map(|(device_id, label, sel)| {
+                            let (entity, app_clone, device_id, label) = (
+                                entity.clone(),
+                                app_clone.clone(),
+                                device_id.clone(),
+                                label.clone(),
+                            );
+                            select_box::Choice::new(label.clone(), *sel, move |_, cx| {
+                                entity.update(cx, |this, cx| {
+                                    this.set_audio_output(
+                                        app_clone.clone(),
+                                        device_id.clone(),
+                                        label.clone(),
+                                        cx,
+                                    );
+                                });
+                            })
+                        })
+                        .collect()
+                })
+            } else {
+                badge(p, "READ-ONLY")
+            };
+            out.push(
+                h_flex()
+                    .w_full()
+                    .px_4()
+                    .py_3()
+                    .gap_4()
+                    .items_center()
+                    .flex_wrap()
+                    .rounded(theme::RADIUS)
+                    .bg(p.hover)
+                    .border_1()
+                    .border_color(p.border)
+                    .child(
+                        Icon::new(L::Volume2)
+                            .size(px(18.))
+                            .flex_shrink_0()
+                            .text_color(p.text),
+                    )
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w(px(220.))
+                            .gap_0p5()
+                            .child(div().text_sm().child(app.app.clone()))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(p.text_secondary)
+                                    .child(format!("Now playing on: {current}")),
+                            ),
+                    )
+                    .child(control)
+                    .into_any_element(),
+            );
+        }
+        out
+    }
+
+    /// Route one app off-UI-thread; on success record a history batch
+    /// (undo restores the previous device / system default).
+    fn set_audio_output(
+        &mut self,
+        app: rusty_settings::audio::AppSession,
+        device_id: Option<String>,
+        device_label: String,
+        cx: &mut Context<Self>,
+    ) {
+        let before_id = app.routed_device_id.clone().unwrap_or_default();
+        let after_id = device_id.clone().unwrap_or_default();
+        if before_id == after_id {
+            self.status = format!("{} already plays on {}", app.app, app.current_label);
+            cx.notify();
+            return;
+        }
+        self.status = format!("Moving {} to {}…", app.app, device_label);
+        cx.spawn(async move |this, cx| {
+            let pid = app.pid;
+            let target = device_id.clone();
+            let result = cx
+                .background_spawn(async move {
+                    if std::env::var("RS_V4_AUDIO_MOCK").as_deref() == Ok("1") {
+                        Ok(())
+                    } else {
+                        rusty_settings::audio::set_app_output(pid, target.as_deref())
+                    }
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                match result {
+                    Ok(()) => {
+                        let label = format!(
+                            "{}: {} \u{2192} {}",
+                            app.app, app.current_label, device_label
+                        );
+                        let batch = rusty_settings::history::Batch {
+                            id: this.engine.history.next_id(),
+                            timestamp_unix: rusty_settings::history::now_unix(),
+                            description: label.clone(),
+                            changes: vec![rusty_settings::history::Change {
+                                setting_id: "audio.per_app".into(),
+                                key: "audio:app".into(),
+                                value_name: app.pid.to_string(),
+                                value_kind: rusty_settings::model::ValueKind::String,
+                                before: Some(rusty_settings::model::Value::Text(before_id.clone())),
+                                after: Some(rusty_settings::model::Value::Text(after_id.clone())),
+                                label: Some(label.clone()),
+                            }],
+                            restart: Vec::new(),
+                            undone: false,
+                        };
+                        this.engine.history.batches.push(batch);
+                        let _ = this.engine.history.save(&this.engine.history_path);
+                        this.status = format!("{label} — undo available in History");
+                        this.audio = None;
+                        this.ensure_audio(cx);
+                    }
+                    Err(e) => {
+                        this.status = format!("Failed: {e}");
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
     fn page_body(&mut self, p: &Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut out: Vec<AnyElement> = Vec::new();
         if !self.query.trim().is_empty() {
@@ -710,6 +1021,29 @@ impl V4App {
                     ))
                     .into_any_element(),
             );
+            if rusty_settings::audio::query_matches_audio(&self.query) {
+                out.push(
+                    h_flex()
+                        .id("search-audio-page")
+                        .w_full().px_4().py_3().gap_4().items_center()
+                        .rounded(theme::RADIUS).bg(p.hover).border_1().border_color(p.accent)
+                        .hover(|s| s.bg(p.pressed))
+                        .child(Icon::new(L::Volume2).size(px(18.)).text_color(p.accent))
+                        .child(
+                            v_flex().flex_1().min_w_0().gap_0p5()
+                                .child(div().text_sm().child("Per-app audio output"))
+                                .child(div().text_xs().text_color(p.text_secondary)
+                                    .child("Send Discord (or any app) to headphones — shows where each app plays now")),
+                        )
+                        .child(badge(p, "OPEN"))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.page = "Per-app audio".into();
+                            this.query.clear();
+                            cx.notify();
+                        }))
+                        .into_any_element(),
+                );
+            }
             if !tweaks.is_empty() {
                 out.push(
                     div()
@@ -752,7 +1086,7 @@ impl V4App {
                     .into_any_element());
                 let quick_ids = [
                     "personalization.dark_mode",
-                    "explorer.show_file_extensions",
+                    "explorer.show_extensions",
                     "taskbar.align_left",
                     "privacy.advertising_id",
                     "system.clipboard_history",
@@ -946,6 +1280,10 @@ impl V4App {
                     out.push(card.into_any_element());
                 }
             }
+            "Per-app audio" => {
+                self.ensure_audio(cx);
+                out.extend(self.audio_page(p, cx));
+            }
             "History" => {
                 out.push(
                     div()
@@ -970,8 +1308,14 @@ impl V4App {
                     let title = batch
                         .changes
                         .first()
-                        .map(|c| c.setting_id.clone())
-                        .unwrap_or_else(|| format!("Batch {}", batch.id));
+                        .and_then(|c| c.label.clone())
+                        .unwrap_or_else(|| batch.description.clone());
+                    let more_labels: Vec<String> = batch
+                        .changes
+                        .iter()
+                        .skip(1)
+                        .filter_map(|c| c.label.clone())
+                        .collect();
                     out.push(
                         h_flex()
                             .w_full()
@@ -990,9 +1334,14 @@ impl V4App {
                                     .child(div().text_sm().child(title))
                                     .child(div().text_xs().text_color(p.text_secondary).child(
                                         format!(
-                                            "{} change(s){}",
+                                            "{} change(s){}{}",
                                             batch.changes.len(),
-                                            if batch.undone { " · undone" } else { "" }
+                                            if batch.undone { " · undone" } else { "" },
+                                            if more_labels.is_empty() {
+                                                String::new()
+                                            } else {
+                                                format!(" · {}", more_labels.join(" · "))
+                                            }
                                         ),
                                     )),
                             )
@@ -1210,9 +1559,9 @@ impl V4App {
                 out.push(self.simple_card(
                     p,
                     L::Settings,
-                    "Rusty Settings 4.0.1",
+                    "Rusty Settings 4.1.0",
                     ABOUT_DESC,
-                    badge(p, "v4.0.1"),
+                    badge(p, "v4.1.0"),
                 ));
                 out.push(self.simple_card(p, L::Shield, "Safety model", "Snapshot, write, read-back verify, history, exact undo (absent values deleted again). ADMIN settings stay disabled until the elevated helper.", badge(p, "MIT")));
                 out.push(self.simple_card(p, L::Palette, "Exact UI", "Settings UI/window code adapted from RustyFiles (MIT, (c) 2026 Özer Güzel) — see THIRD_PARTY_NOTICES.md. Logo and catalog are ours.", badge(p, "RustyFiles UI")));
@@ -1328,6 +1677,12 @@ impl Render for V4App {
                         cx.notify();
                     }
                     InputEvent::PressEnter { .. } => {
+                        if rusty_settings::audio::query_matches_audio(&this.query) {
+                            this.page = "Per-app audio".into();
+                            this.query.clear();
+                            cx.notify();
+                            return;
+                        }
                         let results =
                             rusty_settings::search::search(&this.engine.catalog, &this.query);
                         let q = this.query.trim().to_lowercase();
@@ -1761,15 +2116,37 @@ fn main() {
                     let start_page = start_page.clone();
                     let start_query = start_query.clone();
                     cx.new(move |_| {
-                        let catalog = Catalog::platform().expect("platform catalog");
+                        let catalog = if std::env::var("RS_V4_CATALOG").as_deref() == Ok("windows")
+                        {
+                            Catalog::embedded().expect("windows catalog")
+                        } else {
+                            Catalog::platform().expect("platform catalog")
+                        };
                         #[cfg(windows)]
-                        let (backend, build) = (
-                            rusty_settings::backend::RegistryBackend,
+                        let (platform_backend, build) = (
+                            rusty_settings::backend::RegistryBackend::default(),
                             rusty_settings::win::windows_build(),
                         );
                         #[cfg(not(windows))]
-                        let (backend, build) =
+                        let (platform_backend, build) =
                             (Backend::default(), rusty_settings::DEFAULT_MOCK_BUILD);
+                        let backend = if std::env::var("RS_V4_MOCK").as_deref() == Ok("1") {
+                            let mut mock = rusty_settings::backend::MockBackend::new();
+                            // Sample lid values for screenshots: battery=Sleep, plugged=Do nothing.
+                            mock.seed(
+                                rusty_settings::power::LID_KEY,
+                                "dc",
+                                rusty_settings::model::Value::Dword(1),
+                            );
+                            mock.seed(
+                                rusty_settings::power::LID_KEY,
+                                "ac",
+                                rusty_settings::model::Value::Dword(0),
+                            );
+                            AnyBackend::Mock(mock)
+                        } else {
+                            AnyBackend::Platform(platform_backend)
+                        };
                         let engine =
                             Engine::new(catalog, backend, state_dir.join("history.json"), build)
                                 .expect("engine");
@@ -1805,6 +2182,8 @@ fn main() {
                             }),
                             update_downloading: false,
                             update_checked: false,
+                            audio: None,
+                            audio_loading: false,
                         }
                     })
                 },

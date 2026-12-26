@@ -6,11 +6,15 @@
 //! native Settings pages. See ARCHITECTURE.md.
 
 pub mod app_settings;
+pub mod audio;
+#[cfg(windows)]
+pub mod audio_win;
 pub mod backend;
 pub mod catalog;
 pub mod engine;
 pub mod history;
 pub mod model;
+pub mod power;
 pub mod prefs;
 pub mod profile;
 pub mod search;
