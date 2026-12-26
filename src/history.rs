@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// One registry value change inside a batch. `before: None` means the value
-/// was ABSENT — undo deletes it again instead of writing a default.
+/// was ABSENT - undo deletes it again instead of writing a default.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Change {
     pub setting_id: String,

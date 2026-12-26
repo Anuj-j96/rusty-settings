@@ -1,5 +1,5 @@
 //! Favourites (pinned settings) persisted as JSON in the state dir.
-//! Recent is derived from change history — no extra file needed.
+//! Recent is derived from change history - no extra file needed.
 use crate::history::History;
 use serde::{Deserialize, Serialize};
 use std::path::Path;

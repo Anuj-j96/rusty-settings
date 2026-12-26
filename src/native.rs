@@ -1,6 +1,6 @@
 //! Native replacements for Windows Settings pages (v4.2 Phase 1).
 //!
-//! Directive: Rusty Settings replaces Windows Settings — changing a
+//! Directive: Rusty Settings replaces Windows Settings - changing a
 //! setting must not redirect to the inbuilt Settings app. This module
 //! implements the highest-value pages natively:
 //!   Wi-Fi      netsh wlan (list / connect saved profile / disconnect)
@@ -328,7 +328,7 @@ pub fn set_brightness(level: u8) -> Result<String, String> {
              -Arguments @{{Timeout=0; Brightness={level}}} | Out-Null"
         );
         powershell(&script)?;
-        // Read back verify — never claim a change that did not stick.
+        // Read back verify - never claim a change that did not stick.
         match brightness() {
             Some(now) if now.abs_diff(level) <= 2 => Ok(format!("Brightness {now}%")),
             Some(now) => Err(format!(
@@ -372,7 +372,7 @@ pub fn mock_wifi() -> WifiSnapshot {
                 saved: false,
             },
         ],
-        note: Some("Preview with sample data — real networks appear on Windows.".into()),
+        note: Some("Preview with sample data - real networks appear on Windows.".into()),
     }
 }
 
@@ -388,7 +388,7 @@ pub fn mock_bluetooth() -> BtSnapshot {
                 status: "OK".into(),
             },
         ],
-        note: Some("Preview with sample data — real devices appear on Windows.".into()),
+        note: Some("Preview with sample data - real devices appear on Windows.".into()),
     }
 }
 

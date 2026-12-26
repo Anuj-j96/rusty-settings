@@ -150,7 +150,7 @@ impl<B: Backend> Engine<B> {
     ) -> Result<Vec<PlannedChange>, String> {
         if setting.admin {
             return Err(format!(
-                "{} is an ADMIN setting; the elevated helper arrives in v3.1 — not applied",
+                "{} is an ADMIN setting; the elevated helper arrives in v3.1 - not applied",
                 setting.title
             ));
         }
@@ -278,7 +278,7 @@ impl<B: Backend> Engine<B> {
                 continue;
             };
             if setting.admin {
-                skipped.push(format!("{id} (ADMIN — helper in v3.1)"));
+                skipped.push(format!("{id} (ADMIN - helper in v3.1)"));
                 continue;
             }
             if setting.kind == SettingKind::Link || !setting.applies_to_build(self.windows_build) {

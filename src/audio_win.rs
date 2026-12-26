@@ -66,7 +66,7 @@ const IID_POLICY_CONFIG_FACTORY: Guid = guid(
     0x45E0,
     [0xA7, 0x4F, 0x70, 0x7E, 0x3F, 0xEF, 0x92, 0x58],
 );
-/// PolicyConfigClient CLSID — fallback activation path for the factory.
+/// PolicyConfigClient CLSID - fallback activation path for the factory.
 /// Build >=21390 (Win11) factory IID; Win10 uses IID_POLICY_CONFIG_FACTORY.
 const IID_POLICY_CONFIG_FACTORY_WIN11: Guid = guid(
     0xAB3D4648,
@@ -202,7 +202,7 @@ fn ok(hr: Hresult) -> bool {
 fn init_com() {
     unsafe {
         // Apartment-threaded; RPC_E_CHANGED_MODE (already initialised
-        // differently by GPUI) is fine — COM is usable either way.
+        // differently by GPUI) is fine - COM is usable either way.
         let _ = CoInitializeEx(std::ptr::null_mut(), 2);
     }
 }
@@ -258,7 +258,7 @@ pub fn factory_error() -> i32 {
     FACTORY_ERROR.with(|c| c.get())
 }
 
-/// WinRT activation needs RoInitialize (MTA) — plain CoInitializeEx
+/// WinRT activation needs RoInitialize (MTA) - plain CoInitializeEx
 /// STA (what GPUI leaves us in) makes RoGetActivationFactory fail on
 /// Win10, which is why v4.1 showed READ-ONLY. EarTrumpet (same API)
 /// initialises MTA. RPC_E_CHANGED_MODE is fine: already initialised.
@@ -354,7 +354,7 @@ pub fn set_app_output(pid: u32, device_id: Option<&str>) -> Result<(), String> {
         let hr = set(factory.ptr(), pid, E_RENDER, role, raw);
         if !ok(hr) {
             result = Err(format!(
-                "Windows refused the output change (HRESULT 0x{hr:08X}) — nothing was faked"
+                "Windows refused the output change (HRESULT 0x{hr:08X}) - nothing was faked"
             ));
             break;
         }

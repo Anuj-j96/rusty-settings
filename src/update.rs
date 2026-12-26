@@ -68,7 +68,7 @@ pub fn parse_release(json: &str, os: &str) -> Option<ReleaseInfo> {
 
 /// Show popup only if newer, not the skipped version, and not
 /// skipped-for-today (skip_date == today, "YYYY-MM-DD" local).
-/// Check itself runs on every app open — no rate limit.
+/// Check itself runs on every app open - no rate limit.
 pub fn should_show(
     info: &ReleaseInfo,
     current: &str,
@@ -191,7 +191,7 @@ fn curl() -> &'static str {
 }
 
 /// Blocking; call from a background thread only. None on any failure
-/// (offline, rate limit, no curl) — update check must never error UI.
+/// (offline, rate limit, no curl) - update check must never error UI.
 pub fn fetch_latest() -> Option<ReleaseInfo> {
     let out = std::process::Command::new(curl())
         .args([
@@ -247,7 +247,7 @@ pub fn launch_installer(path: &Path) -> Result<String, String> {
             .spawn()
             .map_err(|e| e.to_string())?;
         Ok(
-            "Installer started — Rusty Settings will close so it can update. Reopen it after."
+            "Installer started - Rusty Settings will close so it can update. Reopen it after."
                 .into(),
         )
     }
@@ -270,7 +270,7 @@ pub fn launch_installer(path: &Path) -> Result<String, String> {
             .arg(path)
             .spawn()
             .map_err(|e| e.to_string())?;
-        Ok("Disk image opened — drag Rusty Settings to Applications to update.".into())
+        Ok("Disk image opened - drag Rusty Settings to Applications to update.".into())
     }
     #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
     {

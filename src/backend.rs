@@ -71,7 +71,7 @@ impl Backend for MockBackend {
 }
 
 /// JSON-file backend so the CLI fully works on Linux for testing/demo.
-/// Clearly labelled mock — it never touches a real registry.
+/// Clearly labelled mock - it never touches a real registry.
 pub struct FileBackend {
     path: PathBuf,
     values: HashMap<String, Value>,
@@ -227,7 +227,7 @@ impl Backend for RegistryBackend {
 // Same Backend trait + snapshot/undo model as Windows: `key` is the
 // gsettings schema / defaults domain, `value_name` is the key inside it.
 // Booleans map to Dword 1/0, strings to Text, ints to Dword.
-// The command runner is injectable so tests use a mock script — tests
+// The command runner is injectable so tests use a mock script - tests
 // never touch the real desktop settings.
 // ---------------------------------------------------------------------------
 
@@ -394,7 +394,7 @@ impl Backend for DefaultsBackend {
         // for strings and Dword only for bool/int, disambiguated by the
         // "-bool:" / "-int:" prefix convention in value_name is avoided:
         // we write Dword as -int except known bool domains handled by
-        // catalog using on/off Dword with default_when_absent — macOS
+        // catalog using on/off Dword with default_when_absent - macOS
         // treats -int 1 and -bool true interchangeably for most apps.
         match value {
             Value::Dword(n) => {
