@@ -395,7 +395,12 @@ fn main() -> ExitCode {
     let history_path = opts.state_dir.join("history.json");
     #[cfg(windows)]
     let result = {
-        let engine = Engine::new(catalog, RegistryBackend, history_path, opts.build);
+        let engine = Engine::new(
+            catalog,
+            RegistryBackend::default(),
+            history_path,
+            opts.build,
+        );
         engine.and_then(|e| {
             eprintln!(
                 "[backend: {}; windows build {}]",

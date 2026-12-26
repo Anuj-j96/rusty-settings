@@ -1,0 +1,600 @@
+//! Windows Core Audio implementation for per-app output (issue #7).
+//! Direct COM FFI, no `windows` crate (same style as win.rs).
+//!
+//! Documented APIs: IMMDeviceEnumerator / IMMDeviceCollection /
+//! IMMDevice / IPropertyStore (render endpoints + friendly names),
+//! IAudioSessionManager2 / IAudioSessionEnumerator /
+//! IAudioSessionControl2 (running app sessions + process ids).
+//!
+//! Per-app routing uses the undocumented IAudioPolicyConfigFactory
+//! (IID 2A59116D-6C4F-45E0-A74F-707E3FEF9258), the interface Windows'
+//! own Settings volume mixer uses since Windows 10:
+//!   SetPersistedDefaultAudioEndpoint(pid, flow, role, deviceId)
+//!   GetPersistedDefaultAudioEndpoint(pid, flow, role, &deviceId)
+//! deviceId is an HSTRING endpoint id; null clears back to default.
+//! Activated via RoGetActivationFactory on the runtime class
+//! "Windows.Media.Internal.AudioPolicyConfigFactory", with a
+//! CoCreateInstance fallback. If both fail, snapshot() reports
+//! can_route=false and the UI offers the native volume mixer instead
+//! of faking success. Every HRESULT is checked; nothing panics.
+#![cfg(windows)]
+
+use crate::audio::{current_label, AppSession, AudioDevice, AudioSnapshot};
+use std::ffi::c_void;
+
+type Hresult = i32;
+type Hstring = *mut c_void;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Guid {
+    d1: u32,
+    d2: u16,
+    d3: u16,
+    d4: [u8; 8],
+}
+const fn guid(d1: u32, d2: u16, d3: u16, d4: [u8; 8]) -> Guid {
+    Guid { d1, d2, d3, d4 }
+}
+const CLSID_DEVICE_ENUMERATOR: Guid = guid(
+    0xBCDE0395,
+    0xE52F,
+    0x467C,
+    [0x8E, 0x3D, 0xC4, 0x57, 0x92, 0x91, 0x69, 0x2E],
+);
+const IID_DEVICE_ENUMERATOR: Guid = guid(
+    0xA95664D2,
+    0x9614,
+    0x4F35,
+    [0xA7, 0x46, 0xDE, 0x8D, 0xB6, 0x36, 0x17, 0xE6],
+);
+const IID_SESSION_MANAGER2: Guid = guid(
+    0x77AA99A0,
+    0x1BD6,
+    0x484F,
+    [0x8B, 0xC7, 0x2C, 0x65, 0x4C, 0x9A, 0x9B, 0x6F],
+);
+const IID_SESSION_CONTROL2: Guid = guid(
+    0xBFB7FF88,
+    0x7239,
+    0x4FC9,
+    [0x8F, 0xA2, 0x07, 0xC9, 0x50, 0xBE, 0x9C, 0x6D],
+);
+const IID_POLICY_CONFIG_FACTORY: Guid = guid(
+    0x2A59116D,
+    0x6C4F,
+    0x45E0,
+    [0xA7, 0x4F, 0x70, 0x7E, 0x3F, 0xEF, 0x92, 0x58],
+);
+/// PolicyConfigClient CLSID — fallback activation path for the factory.
+const CLSID_POLICY_CONFIG_CLIENT: Guid = guid(
+    0x870AF99C,
+    0x171D,
+    0x4F9E,
+    [0xAF, 0x0D, 0xE6, 0x3D, 0xF4, 0x0C, 0x2B, 0xC9],
+);
+/// PKEY_Device_FriendlyName fmtid.
+const PKEY_FRIENDLY_NAME: Guid = guid(
+    0xA45C254E,
+    0xDF1C,
+    0x4EFD,
+    [0x80, 0x20, 0x67, 0xD1, 0x46, 0xA8, 0x50, 0xE0],
+);
+
+const CLSCTX_ALL: u32 = 0x17;
+const E_RENDER: i32 = 0;
+const E_CONSOLE: i32 = 0;
+const E_MULTIMEDIA: i32 = 1;
+const DEVICE_STATE_ACTIVE: u32 = 1;
+const STGM_READ: u32 = 0;
+const VT_LPWSTR: u16 = 31;
+
+#[link(name = "ole32")]
+extern "system" {
+    fn CoInitializeEx(reserved: *mut c_void, coinit: u32) -> Hresult;
+    fn CoCreateInstance(
+        clsid: *const Guid,
+        outer: *mut c_void,
+        ctx: u32,
+        iid: *const Guid,
+        out: *mut *mut c_void,
+    ) -> Hresult;
+    fn CoTaskMemFree(p: *mut c_void);
+}
+#[link(name = "combase")]
+extern "system" {
+    fn RoGetActivationFactory(
+        class_id: Hstring,
+        iid: *const Guid,
+        out: *mut *mut c_void,
+    ) -> Hresult;
+    fn WindowsCreateString(src: *const u16, len: u32, out: *mut Hstring) -> Hresult;
+    fn WindowsDeleteString(s: Hstring) -> Hresult;
+    fn WindowsGetStringRawBuffer(s: Hstring, len: *mut u32) -> *const u16;
+}
+#[link(name = "kernel32")]
+extern "system" {
+    fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut c_void;
+    fn QueryFullProcessImageNameW(
+        process: *mut c_void,
+        flags: u32,
+        buf: *mut u16,
+        size: *mut u32,
+    ) -> i32;
+    fn CloseHandle(h: *mut c_void) -> i32;
+}
+
+/// RAII COM interface pointer (Release on drop).
+struct Com(*mut c_void);
+impl Drop for Com {
+    fn drop(&mut self) {
+        if !self.0.is_null() {
+            unsafe {
+                let release: extern "system" fn(*mut c_void) -> u32 = slot(self.0, 2);
+                release(self.0);
+            }
+        }
+    }
+}
+impl Com {
+    fn ptr(&self) -> *mut c_void {
+        self.0
+    }
+}
+
+/// Vtable slot as a function pointer. Caller guarantees the signature.
+unsafe fn slot<F>(obj: *mut c_void, index: usize) -> F {
+    let vtbl = *(obj as *const *const *const c_void);
+    std::mem::transmute_copy(&*vtbl.add(index))
+}
+
+fn ok(hr: Hresult) -> bool {
+    hr >= 0
+}
+
+fn init_com() {
+    unsafe {
+        // Apartment-threaded; RPC_E_CHANGED_MODE (already initialised
+        // differently by GPUI) is fine — COM is usable either way.
+        let _ = CoInitializeEx(std::ptr::null_mut(), 2);
+    }
+}
+
+fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+unsafe fn read_wide(ptr: *const u16) -> String {
+    if ptr.is_null() {
+        return String::new();
+    }
+    let mut len = 0usize;
+    while *ptr.add(len) != 0 {
+        len += 1;
+    }
+    String::from_utf16_lossy(std::slice::from_raw_parts(ptr, len))
+}
+
+fn hstring(s: &str) -> Option<Hstring> {
+    let w: Vec<u16> = s.encode_utf16().collect();
+    let mut out: Hstring = std::ptr::null_mut();
+    let hr = unsafe { WindowsCreateString(w.as_ptr(), w.len() as u32, &mut out) };
+    if ok(hr) && !out.is_null() {
+        Some(out)
+    } else {
+        None
+    }
+}
+
+fn hstring_to_string(s: Hstring) -> String {
+    if s.is_null() {
+        return String::new();
+    }
+    unsafe {
+        let mut len = 0u32;
+        let buf = WindowsGetStringRawBuffer(s, &mut len);
+        if buf.is_null() {
+            return String::new();
+        }
+        String::from_utf16_lossy(std::slice::from_raw_parts(buf, len as usize))
+    }
+}
+
+/// Activate IAudioPolicyConfigFactory; None = unavailable on this build.
+fn policy_factory() -> Option<Com> {
+    init_com();
+    // Primary: WinRT activation of the internal runtime class.
+    if let Some(class_id) = hstring("Windows.Media.Internal.AudioPolicyConfigFactory") {
+        let mut out: *mut c_void = std::ptr::null_mut();
+        let hr = unsafe { RoGetActivationFactory(class_id, &IID_POLICY_CONFIG_FACTORY, &mut out) };
+        unsafe { WindowsDeleteString(class_id) };
+        if ok(hr) && !out.is_null() {
+            return Some(Com(out));
+        }
+    }
+    // Fallback: PolicyConfigClient class, query for the factory IID.
+    let mut out: *mut c_void = std::ptr::null_mut();
+    let hr = unsafe {
+        CoCreateInstance(
+            &CLSID_POLICY_CONFIG_CLIENT,
+            std::ptr::null_mut(),
+            CLSCTX_ALL,
+            &IID_POLICY_CONFIG_FACTORY,
+            &mut out,
+        )
+    };
+    if ok(hr) && !out.is_null() {
+        return Some(Com(out));
+    }
+    None
+}
+
+pub fn persisted_output(pid: u32) -> Result<String, String> {
+    let factory = policy_factory()
+        .ok_or_else(|| "per-app audio routing is unavailable on this Windows build".to_string())?;
+    // IAudioPolicyConfigFactory vtable: IInspectable(3..5),
+    // 6 SetPersisted, 7 GetPersisted, 8 ClearAll.
+    let get: extern "system" fn(*mut c_void, u32, i32, i32, *mut Hstring) -> Hresult =
+        unsafe { slot(factory.ptr(), 7) };
+    let mut device: Hstring = std::ptr::null_mut();
+    let hr = get(factory.ptr(), pid, E_RENDER, E_MULTIMEDIA, &mut device);
+    if !ok(hr) {
+        return Err(format!(
+            "could not read current output for this app (HRESULT 0x{hr:08X})"
+        ));
+    }
+    let id = hstring_to_string(device);
+    if !device.is_null() {
+        unsafe { WindowsDeleteString(device) };
+    }
+    Ok(id)
+}
+
+pub fn set_app_output(pid: u32, device_id: Option<&str>) -> Result<(), String> {
+    let factory = policy_factory().ok_or_else(|| {
+        "per-app audio routing is unavailable on this Windows build — use the volume mixer"
+            .to_string()
+    })?;
+    let set: extern "system" fn(*mut c_void, u32, i32, i32, Hstring) -> Hresult =
+        unsafe { slot(factory.ptr(), 6) };
+    let device_h = match device_id {
+        Some(id) => Some(hstring(id).ok_or_else(|| "could not encode device id".to_string())?),
+        None => None,
+    };
+    let raw = device_h.unwrap_or(std::ptr::null_mut());
+    // Set both console + multimedia roles so games/calls follow too.
+    let mut result = Ok(());
+    for role in [E_MULTIMEDIA, E_CONSOLE] {
+        let hr = set(factory.ptr(), pid, E_RENDER, role, raw);
+        if !ok(hr) {
+            result = Err(format!(
+                "Windows refused the output change (HRESULT 0x{hr:08X}) — nothing was faked; try the volume mixer"
+            ));
+            break;
+        }
+    }
+    if let Some(h) = device_h {
+        unsafe { WindowsDeleteString(h) };
+    }
+    result
+}
+
+fn process_exe(pid: u32) -> Option<String> {
+    const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if process.is_null() {
+            return None;
+        }
+        let mut buf = vec![0u16; 1024];
+        let mut size = buf.len() as u32;
+        let success = QueryFullProcessImageNameW(process, 0, buf.as_mut_ptr(), &mut size);
+        CloseHandle(process);
+        if success == 0 {
+            return None;
+        }
+        let path = String::from_utf16_lossy(&buf[..size as usize]);
+        Some(path.rsplit(['\\', '/']).next().unwrap_or(&path).to_string())
+    }
+}
+
+#[repr(C)]
+struct PropertyKey {
+    fmtid: Guid,
+    pid: u32,
+}
+/// PROPVARIANT (x64): vt + reserved, union pointer at offset 8.
+#[repr(C)]
+struct PropVariant {
+    vt: u16,
+    _r1: u16,
+    _r2: u16,
+    _r3: u16,
+    value: *mut c_void,
+    _pad: usize,
+}
+
+fn device_id(device: &Com) -> Option<String> {
+    // IMMDevice: 3 Activate, 4 OpenPropertyStore, 5 GetId, 6 GetState.
+    let get_id: extern "system" fn(*mut c_void, *mut *mut u16) -> Hresult =
+        unsafe { slot(device.ptr(), 5) };
+    let mut raw: *mut u16 = std::ptr::null_mut();
+    if !ok(get_id(device.ptr(), &mut raw)) || raw.is_null() {
+        return None;
+    }
+    let id = unsafe { read_wide(raw) };
+    unsafe { CoTaskMemFree(raw as *mut c_void) };
+    Some(id)
+}
+
+fn device_name(device: &Com) -> Option<String> {
+    let open_store: extern "system" fn(*mut c_void, u32, *mut *mut c_void) -> Hresult =
+        unsafe { slot(device.ptr(), 4) };
+    let mut store_ptr: *mut c_void = std::ptr::null_mut();
+    if !ok(open_store(device.ptr(), STGM_READ, &mut store_ptr)) || store_ptr.is_null() {
+        return None;
+    }
+    let store = Com(store_ptr);
+    // IPropertyStore: 3 GetCount, 4 GetAt, 5 GetValue.
+    let get_value: extern "system" fn(
+        *mut c_void,
+        *const PropertyKey,
+        *mut PropVariant,
+    ) -> Hresult = unsafe { slot(store.ptr(), 5) };
+    let key = PropertyKey {
+        fmtid: PKEY_FRIENDLY_NAME,
+        pid: 14,
+    };
+    let mut variant = PropVariant {
+        vt: 0,
+        _r1: 0,
+        _r2: 0,
+        _r3: 0,
+        value: std::ptr::null_mut(),
+        _pad: 0,
+    };
+    if !ok(get_value(store.ptr(), &key, &mut variant)) {
+        return None;
+    }
+    if variant.vt != VT_LPWSTR || variant.value.is_null() {
+        return None;
+    }
+    let name = unsafe { read_wide(variant.value as *const u16) };
+    unsafe { CoTaskMemFree(variant.value) };
+    if name.trim().is_empty() {
+        None
+    } else {
+        Some(name)
+    }
+}
+
+struct RawSession {
+    pid: u32,
+    display_name: String,
+    session_device_id: String,
+}
+
+fn sessions_on_device(device: &Com, device_id_str: &str) -> Vec<RawSession> {
+    let mut out = Vec::new();
+    // IMMDevice::Activate(IID_IAudioSessionManager2, CLSCTX_ALL, null, &mgr)
+    let activate: extern "system" fn(
+        *mut c_void,
+        *const Guid,
+        u32,
+        *mut c_void,
+        *mut *mut c_void,
+    ) -> Hresult = unsafe { slot(device.ptr(), 3) };
+    let mut mgr_ptr: *mut c_void = std::ptr::null_mut();
+    if !ok(activate(
+        device.ptr(),
+        &IID_SESSION_MANAGER2,
+        CLSCTX_ALL,
+        std::ptr::null_mut(),
+        &mut mgr_ptr,
+    )) || mgr_ptr.is_null()
+    {
+        return out;
+    }
+    let mgr = Com(mgr_ptr);
+    // IAudioSessionManager2: 5 GetSessionEnumerator.
+    let get_enum: extern "system" fn(*mut c_void, *mut *mut c_void) -> Hresult =
+        unsafe { slot(mgr.ptr(), 5) };
+    let mut enum_ptr: *mut c_void = std::ptr::null_mut();
+    if !ok(get_enum(mgr.ptr(), &mut enum_ptr)) || enum_ptr.is_null() {
+        return out;
+    }
+    let enumerator = Com(enum_ptr);
+    // IAudioSessionEnumerator: 3 GetCount, 4 GetSession.
+    let get_count: extern "system" fn(*mut c_void, *mut i32) -> Hresult =
+        unsafe { slot(enumerator.ptr(), 3) };
+    let get_session: extern "system" fn(*mut c_void, i32, *mut *mut c_void) -> Hresult =
+        unsafe { slot(enumerator.ptr(), 4) };
+    let mut count = 0i32;
+    if !ok(get_count(enumerator.ptr(), &mut count)) {
+        return out;
+    }
+    for i in 0..count.max(0) {
+        let mut ctl_ptr: *mut c_void = std::ptr::null_mut();
+        if !ok(get_session(enumerator.ptr(), i, &mut ctl_ptr)) || ctl_ptr.is_null() {
+            continue;
+        }
+        let ctl = Com(ctl_ptr);
+        // QueryInterface IAudioSessionControl2 (slot 0).
+        let qi: extern "system" fn(*mut c_void, *const Guid, *mut *mut c_void) -> Hresult =
+            unsafe { slot(ctl.ptr(), 0) };
+        let mut ctl2_ptr: *mut c_void = std::ptr::null_mut();
+        if !ok(qi(ctl.ptr(), &IID_SESSION_CONTROL2, &mut ctl2_ptr)) || ctl2_ptr.is_null() {
+            continue;
+        }
+        let ctl2 = Com(ctl2_ptr);
+        // IAudioSessionControl2: 14 GetProcessId, 15 IsSystemSoundsSession.
+        let get_pid: extern "system" fn(*mut c_void, *mut u32) -> Hresult =
+            unsafe { slot(ctl2.ptr(), 14) };
+        let is_system: extern "system" fn(*mut c_void) -> Hresult = unsafe { slot(ctl2.ptr(), 15) };
+        if is_system(ctl2.ptr()) == 0 {
+            continue; // S_OK = system sounds session, skip
+        }
+        let mut pid = 0u32;
+        if !ok(get_pid(ctl2.ptr(), &mut pid)) || pid == 0 {
+            continue;
+        }
+        // IAudioSessionControl: 4 GetDisplayName.
+        let get_name: extern "system" fn(*mut c_void, *mut *mut u16) -> Hresult =
+            unsafe { slot(ctl.ptr(), 4) };
+        let mut name_raw: *mut u16 = std::ptr::null_mut();
+        let mut display_name = String::new();
+        if ok(get_name(ctl.ptr(), &mut name_raw)) && !name_raw.is_null() {
+            display_name = unsafe { read_wide(name_raw) };
+            unsafe { CoTaskMemFree(name_raw as *mut c_void) };
+        }
+        out.push(RawSession {
+            pid,
+            display_name,
+            session_device_id: device_id_str.to_string(),
+        });
+    }
+    out
+}
+
+pub fn snapshot() -> AudioSnapshot {
+    init_com();
+    let mut snap = AudioSnapshot::default();
+    let mut enumerator_ptr: *mut c_void = std::ptr::null_mut();
+    let hr = unsafe {
+        CoCreateInstance(
+            &CLSID_DEVICE_ENUMERATOR,
+            std::ptr::null_mut(),
+            CLSCTX_ALL,
+            &IID_DEVICE_ENUMERATOR,
+            &mut enumerator_ptr,
+        )
+    };
+    if !ok(hr) || enumerator_ptr.is_null() {
+        snap.note = Some(format!(
+            "Could not open Windows audio devices (HRESULT 0x{hr:08X}). Use the volume mixer."
+        ));
+        return snap;
+    }
+    let enumerator = Com(enumerator_ptr);
+    // IMMDeviceEnumerator: 3 EnumAudioEndpoints, 4 GetDefaultAudioEndpoint.
+    let get_default: extern "system" fn(*mut c_void, i32, i32, *mut *mut c_void) -> Hresult =
+        unsafe { slot(enumerator.ptr(), 4) };
+    let mut default_ptr: *mut c_void = std::ptr::null_mut();
+    let default_id = if ok(get_default(
+        enumerator.ptr(),
+        E_RENDER,
+        E_MULTIMEDIA,
+        &mut default_ptr,
+    )) && !default_ptr.is_null()
+    {
+        device_id(&Com(default_ptr))
+    } else {
+        None
+    };
+    let enum_endpoints: extern "system" fn(*mut c_void, i32, u32, *mut *mut c_void) -> Hresult =
+        unsafe { slot(enumerator.ptr(), 3) };
+    let mut coll_ptr: *mut c_void = std::ptr::null_mut();
+    if !ok(enum_endpoints(
+        enumerator.ptr(),
+        E_RENDER,
+        DEVICE_STATE_ACTIVE,
+        &mut coll_ptr,
+    )) || coll_ptr.is_null()
+    {
+        snap.note = Some("Could not list audio output devices. Use the volume mixer.".into());
+        return snap;
+    }
+    let collection = Com(coll_ptr);
+    // IMMDeviceCollection: 3 GetCount, 4 Item.
+    let coll_count: extern "system" fn(*mut c_void, *mut u32) -> Hresult =
+        unsafe { slot(collection.ptr(), 3) };
+    let coll_item: extern "system" fn(*mut c_void, u32, *mut *mut c_void) -> Hresult =
+        unsafe { slot(collection.ptr(), 4) };
+    let mut count = 0u32;
+    let _ = coll_count(collection.ptr(), &mut count);
+    let mut raw_sessions: Vec<RawSession> = Vec::new();
+    for i in 0..count {
+        let mut dev_ptr: *mut c_void = std::ptr::null_mut();
+        if !ok(coll_item(collection.ptr(), i, &mut dev_ptr)) || dev_ptr.is_null() {
+            continue;
+        }
+        let device = Com(dev_ptr);
+        let Some(id) = device_id(&device) else {
+            continue;
+        };
+        let name = device_name(&device).unwrap_or_else(|| "Audio output".to_string());
+        // Sessions on EVERY device, so "plays now" is the truth even
+        // for apps routed away from the default (unplug test).
+        raw_sessions.extend(sessions_on_device(&device, &id));
+        snap.devices.push(AudioDevice {
+            is_default: default_id.as_deref() == Some(id.as_str()),
+            id,
+            name,
+        });
+    }
+    snap.can_route = policy_factory().is_some();
+    if !snap.can_route {
+        snap.note = Some(
+            "Showing current routing. Changing per-app output is unavailable on this Windows build — use Open volume mixer."
+                .into(),
+        );
+    }
+    // Dedupe by pid; resolve app name + current routing.
+    let mut seen: Vec<u32> = Vec::new();
+    for raw in raw_sessions {
+        if seen.contains(&raw.pid) {
+            continue;
+        }
+        seen.push(raw.pid);
+        let exe = process_exe(raw.pid).unwrap_or_default();
+        let app = if !raw.display_name.trim().is_empty() && !raw.display_name.starts_with('@') {
+            raw.display_name.clone()
+        } else if !exe.is_empty() {
+            exe.trim_end_matches(".exe")
+                .trim_end_matches(".EXE")
+                .to_string()
+        } else {
+            format!("App (pid {})", raw.pid)
+        };
+        // Persisted routing wins; else the device its session is
+        // actually on right now; else system default.
+        let persisted = if snap.can_route {
+            persisted_output(raw.pid).unwrap_or_default()
+        } else {
+            String::new()
+        };
+        let routed = if !persisted.is_empty() {
+            Some(persisted)
+        } else if snap
+            .default_device()
+            .map(|d| d.id != raw.session_device_id)
+            .unwrap_or(false)
+        {
+            Some(raw.session_device_id.clone())
+        } else {
+            None
+        };
+        let label = current_label(routed.as_deref(), &snap.devices);
+        snap.apps.push(AppSession {
+            pid: raw.pid,
+            app,
+            exe,
+            routed_device_id: routed,
+            current_label: label,
+        });
+    }
+    snap.apps
+        .sort_by(|a, b| a.app.to_lowercase().cmp(&b.app.to_lowercase()));
+    if snap.apps.is_empty() && snap.note.is_none() {
+        snap.note = Some(
+            "No apps are playing audio right now. Start playback in an app, then Refresh.".into(),
+        );
+    }
+    snap
+}
+
+// Keep `wide` used on all Windows builds (future deep-link helper).
+#[allow(dead_code)]
+fn _wide_anchor(s: &str) -> Vec<u16> {
+    wide(s)
+}

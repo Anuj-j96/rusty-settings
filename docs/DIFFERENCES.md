@@ -7,7 +7,7 @@ differs visually is a bug in the copy.
 
 1. App name **Rusty Settings**, our gear-and-toggle logo/icon; no
    rustyfiles name, wordmark, splash or brand fonts.
-2. Page contents are our catalog's settings (263 entries, 26
+2. Page contents are our catalog's settings (265 entries, 26
    categories) instead of theirs; row layout/components identical.
 3. No file-manager features: no address bar, folder view, dock,
    addable/closable tabs. Title bar keeps one non-closable
@@ -53,7 +53,7 @@ differs visually is a bug in the copy.
 
 ## Cross-platform release (2026-12-25)
 
-- Windows behaviour/catalog unchanged (263 entries). Linux (GNOME,
+- Windows behaviour/catalog 265 entries (lid-close via powercfg added v4.1). Linux (GNOME,
   60 entries via `gsettings`/dconf) and macOS (45 entries via
   `defaults`/plist) are beta catalogs on the same engine: snapshot,
   write, read-back verify, history, undo. `key` = gsettings schema /

@@ -1356,7 +1356,7 @@ fn main() {
                     let catalog = Catalog::embedded().expect("embedded catalog");
                     #[cfg(windows)]
                     let (backend, build) = (
-                        rusty_settings::backend::RegistryBackend,
+                        rusty_settings::backend::RegistryBackend::default(),
                         rusty_settings::win::windows_build(),
                     );
                     #[cfg(not(windows))]

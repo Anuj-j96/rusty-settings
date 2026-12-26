@@ -3060,6 +3060,92 @@ on_value=1
 off_value=0
 
 [[setting]]
+id="power.lid_close_battery"
+title="When I close the lid (on battery)"
+description="On battery: what happens when you close the laptop lid. Current value is shown in the dropdown before you change it. Pick Do nothing to keep the laptop awake with an external monitor."
+category="Power"
+keywords=["close lid","lid","external monitor","laptop awake","keep awake","lid close","cover"]
+risk="safe"
+kind="enum"
+restart="none"
+history_prefix="On battery"
+[[setting.options]]
+id="do_nothing"
+label="Do nothing"
+[[setting.options.targets]]
+key="powercfg:lid"
+value_name="dc"
+value_kind="dword"
+value=0
+[[setting.options]]
+id="sleep"
+label="Sleep"
+[[setting.options.targets]]
+key="powercfg:lid"
+value_name="dc"
+value_kind="dword"
+value=1
+[[setting.options]]
+id="hibernate"
+label="Hibernate"
+[[setting.options.targets]]
+key="powercfg:lid"
+value_name="dc"
+value_kind="dword"
+value=2
+[[setting.options]]
+id="shut_down"
+label="Shut down"
+[[setting.options.targets]]
+key="powercfg:lid"
+value_name="dc"
+value_kind="dword"
+value=3
+
+[[setting]]
+id="power.lid_close_plugged"
+title="When I close the lid (plugged in)"
+description="Plugged in: what happens when you close the laptop lid. Current value is shown in the dropdown before you change it. Pick Do nothing to keep the laptop awake with an external monitor."
+category="Power"
+keywords=["close lid","lid","external monitor","laptop awake","keep awake","lid close","cover","plugged in"]
+risk="safe"
+kind="enum"
+restart="none"
+history_prefix="Plugged in"
+[[setting.options]]
+id="do_nothing"
+label="Do nothing"
+[[setting.options.targets]]
+key="powercfg:lid"
+value_name="ac"
+value_kind="dword"
+value=0
+[[setting.options]]
+id="sleep"
+label="Sleep"
+[[setting.options.targets]]
+key="powercfg:lid"
+value_name="ac"
+value_kind="dword"
+value=1
+[[setting.options]]
+id="hibernate"
+label="Hibernate"
+[[setting.options.targets]]
+key="powercfg:lid"
+value_name="ac"
+value_kind="dword"
+value=2
+[[setting.options]]
+id="shut_down"
+label="Shut down"
+[[setting.options.targets]]
+key="powercfg:lid"
+value_name="ac"
+value_kind="dword"
+value=3
+
+[[setting]]
 id="display.hdr_auto"
 title="Auto HDR"
 description="HDR for streaming video where supported."

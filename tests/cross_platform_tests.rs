@@ -24,9 +24,9 @@ fn macos_catalog_loads_45() {
 }
 
 #[test]
-fn windows_catalog_unchanged_263() {
+fn windows_catalog_265_with_lid() {
     let c = Catalog::embedded().unwrap();
-    assert_eq!(c.settings.len(), 263);
+    assert_eq!(c.settings.len(), 265);
 }
 
 #[test]
@@ -161,7 +161,10 @@ fn open_uri_wrapper_must_not_recurse() {
     // Windows (infinite recursion -> Not responding) instead of
     // cx.open_url. Guard the exact regression.
     let src = std::fs::read_to_string("src/bin/rusty-settings-v4.rs").unwrap();
-    assert!(src.contains("cx.open_url(uri)"), "open_uri must delegate to cx.open_url");
+    assert!(
+        src.contains("cx.open_url(uri)"),
+        "open_uri must delegate to cx.open_url"
+    );
     assert!(
         !src.contains("\n    open_uri(cx, uri);\n}"),
         "open_uri wrapper must not call itself"

@@ -28,6 +28,8 @@ struct PlannedChange {
     value_name: String,
     value_kind: ValueKind,
     desired: Option<Value>, // None = delete (absent state)
+    /// "On battery: Sleep → Do nothing" for history rows.
+    label: String,
 }
 
 impl<B: Backend> Engine<B> {
@@ -111,6 +113,35 @@ impl<B: Backend> Engine<B> {
         }
     }
 
+    /// Human label of a setting's current state (history old→new).
+    pub fn state_label(&self, setting: &Setting) -> String {
+        match self.state(setting) {
+            Ok(State::On) => "On".to_string(),
+            Ok(State::Off) => "Off".to_string(),
+            Ok(State::Enum(id)) => setting
+                .options
+                .iter()
+                .find(|o| o.id == id)
+                .map(|o| o.label.clone())
+                .unwrap_or(id),
+            Ok(State::Mixed) => "Mixed".to_string(),
+            _ => "Unknown".to_string(),
+        }
+    }
+
+    fn change_label(&self, setting: &Setting, after_label: &str) -> String {
+        let prefix = setting
+            .history_prefix
+            .clone()
+            .unwrap_or_else(|| setting.title.clone());
+        format!(
+            "{}: {} \u{2192} {}",
+            prefix,
+            self.state_label(setting),
+            after_label
+        )
+    }
+
     fn plan_setting(
         &self,
         setting: &Setting,
@@ -145,6 +176,7 @@ impl<B: Backend> Engine<B> {
                         ))
                     }
                 };
+                let label = self.change_label(setting, if on { "On" } else { "Off" });
                 Ok(setting
                     .targets
                     .iter()
@@ -154,6 +186,7 @@ impl<B: Backend> Engine<B> {
                         value_name: t.value_name.clone(),
                         value_kind: t.value_kind,
                         desired: t.desired(on),
+                        label: label.clone(),
                     })
                     .collect())
             }
@@ -171,6 +204,7 @@ impl<B: Backend> Engine<B> {
                             ids.join(", ")
                         )
                     })?;
+                let label = self.change_label(setting, &option.label);
                 Ok(option
                     .targets
                     .iter()
@@ -180,6 +214,7 @@ impl<B: Backend> Engine<B> {
                         value_name: t.value_name.clone(),
                         value_kind: t.value_kind,
                         desired: Some(t.value.clone()),
+                        label: label.clone(),
                     })
                     .collect())
             }
@@ -220,7 +255,10 @@ impl<B: Backend> Engine<B> {
             .ok_or_else(|| format!("unknown setting id: {id}"))?
             .clone();
         let planned = self.plan_setting(&setting, value, force)?;
-        let description = format!("{} -> {}", setting.title, value);
+        let description = planned
+            .first()
+            .map(|p| p.label.clone())
+            .unwrap_or_else(|| format!("{} -> {}", setting.title, value));
         self.apply_planned(planned, description, vec![setting.restart])
     }
 
@@ -314,6 +352,7 @@ impl<B: Backend> Engine<B> {
                 value_kind: p.value_kind,
                 before,
                 after: p.desired.clone(),
+                label: Some(p.label.clone()),
             });
         }
         // 2. Apply; on failure roll back what already changed.
