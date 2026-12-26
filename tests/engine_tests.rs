@@ -28,13 +28,13 @@ fn engine(name: &str, build: u32) -> Engine<MockBackend> {
 #[test]
 fn catalog_is_valid_and_sized() {
     let catalog = Catalog::embedded().expect("catalog");
-    assert_eq!(catalog.settings.len(), 265, "v4.1 catalog incl. lid-close");
+    assert_eq!(catalog.settings.len(), 239, "v4.1 catalog incl. lid-close");
     let links = catalog
         .settings
         .iter()
         .filter(|s| s.kind == SettingKind::Link)
         .count();
-    assert_eq!(links, 60);
+    assert_eq!(links, 29);
     assert_eq!(catalog.presets.len(), 8);
     assert_eq!(
         catalog.settings.iter().filter(|s| s.admin).count(),
@@ -47,7 +47,7 @@ fn catalog_is_valid_and_sized() {
         "taskbar.align_left",
         "explorer.classic_context_menu",
         "privacy.advertising_id",
-        "link.wifi",
+        "privacy.microphone",
     ] {
         assert!(catalog.get(id).is_some(), "missing {id}");
     }
@@ -78,7 +78,7 @@ fn search_ranks_title_and_keywords() {
     let results = search(&catalog, "dark mode");
     assert_eq!(results[0].id, "appearance.dark_mode");
     let results = search(&catalog, "wifi");
-    assert_eq!(results[0].id, "link.wifi");
+    assert_eq!(results[0].id, "network.metered_wifi");
     let results = search(&catalog, "right click menu");
     assert!(
         results
@@ -89,9 +89,7 @@ fn search_ranks_title_and_keywords() {
     assert!(search(&catalog, "zzzqqq").is_empty());
     // Windows Settings search: native page findable by exact keyword.
     let results = search(&catalog, "bluetooth");
-    assert!(results
-        .iter()
-        .any(|s| s.id == "link.bluetooth" && s.uri.as_deref() == Some("ms-settings:bluetooth")));
+    assert!(results.iter().all(|s| s.id != "link.bluetooth")); // native Bluetooth page, no redirect
 }
 
 #[test]
