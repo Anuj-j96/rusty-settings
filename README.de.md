@@ -5,7 +5,7 @@
 <h1 align="center">Rusty Settings</h1>
 
 <p align="center">
-  <strong>Alle Einstellungen deines Computers in einer schnellen App — mit Rückgängig-Funktion für jede Änderung.</strong>
+  <strong>Alle Einstellungen deines Computers in einer schnellen App - mit Rückgängig-Funktion für jede Änderung.</strong>
 </p>
 
 <p align="center">
@@ -62,8 +62,8 @@ Wähle die Datei für deinen Computer:
 
 | Dein Computer | Datei zum Herunterladen |
 |---|---|
-| Windows | `RustySettings-Setup.exe` (Installationsprogramm) — oder `RustySettings-Windows-Portable.zip`, wenn du nichts installieren möchtest |
-| Linux | `RustySettings-Linux-x86_64.AppImage` — oder `RustySettings-Linux.tar.gz` |
+| Windows | `RustySettings-Setup.exe` (Installationsprogramm) - oder `RustySettings-Windows-Portable.zip`, wenn du nichts installieren möchtest |
+| Linux | `RustySettings-Linux-x86_64.AppImage` - oder `RustySettings-Linux.tar.gz` |
 | macOS | `RustySettings-macOS.zip` |
 
 > **Hinweis zu Windows:** Das Installationsprogramm ist noch nicht
@@ -77,34 +77,34 @@ Wähle die Datei für deinen Computer:
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/v4-final-home.png" alt="Start" width="440"><br><sub><b>Start</b> — schnelle Einrichtung</sub></td>
-    <td align="center"><img src="docs/screenshots/v4-final-appearance.png" alt="Aussehen" width="440"><br><sub><b>Aussehen</b> — Designs und Glaseffekt</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-home.png" alt="Start" width="440"><br><sub><b>Start</b> - schnelle Einrichtung</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-appearance.png" alt="Aussehen" width="440"><br><sub><b>Aussehen</b> - Designs und Glaseffekt</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/v4-final-category.png" alt="Kategorieseite" width="440"><br><sub><b>Kategorien</b> — einfache Ein-/Aus-Schalter</sub></td>
-    <td align="center"><img src="docs/screenshots/v4-final-search.png" alt="Suche" width="440"><br><sub><b>Suche</b> — jede Einstellung schnell finden</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-category.png" alt="Kategorieseite" width="440"><br><sub><b>Kategorien</b> - einfache Ein-/Aus-Schalter</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-search.png" alt="Suche" width="440"><br><sub><b>Suche</b> - jede Einstellung schnell finden</sub></td>
   </tr>
 </table>
 
 ## ✨ Was kann sie?
 
-- 🔎 **Einstellungen schnell finden** — tippe `dark`, `wifi` oder
+- 🔎 **Einstellungen schnell finden** - tippe `dark`, `wifi` oder
   `bluetooth` und erhalte sofort Ergebnisse. Drücke `Ctrl+K`, um von
   überall zu suchen.
-- ↩️ **Alles rückgängig machen** — jede Änderung wird gespeichert,
+- ↩️ **Alles rückgängig machen** - jede Änderung wird gespeichert,
   bevor sie geschieht. Ein Klick stellt alles genau so wieder her,
   wie es war.
-- ⭐ **Favoriten** — markiere die Einstellungen, die du am häufigsten
+- ⭐ **Favoriten** - markiere die Einstellungen, die du am häufigsten
   verwendest, mit einem Stern.
-- 🎛️ **Voreinstellungen** — fertige Gruppen von Einstellungen (zum
+- 🎛️ **Voreinstellungen** - fertige Gruppen von Einstellungen (zum
   Beispiel „Privacy Basic“). Du siehst, was sich ändert, bevor du es
   anwendest.
-- 🎨 **Schönes Aussehen** — dunkle, helle und schwarze Designs,
+- 🎨 **Schönes Aussehen** - dunkle, helle und schwarze Designs,
   Glaseffekt mit Unschärfe- und Transparenz-Reglern.
-- 🛡️ **Sicher durch Design** — Einstellungen, die Admin-Rechte
+- 🛡️ **Sicher durch Design** - Einstellungen, die Admin-Rechte
   brauchen, sind deutlich mit **ADMIN** markiert und bleiben aus, bis
   der sichere Admin-Helfer fertig ist. Nichts wird still geändert.
-- ⌨️ **Auch in der Kommandozeile** — dieselben Einstellungen
+- ⌨️ **Auch in der Kommandozeile** - dieselben Einstellungen
   funktionieren in einem Terminal: `search`, `get`, `set`, `presets`,
   `undo`, `history`.
 
@@ -113,23 +113,23 @@ Wähle die Datei für deinen Computer:
 1. Lade die App herunter und öffne sie (siehe [Download](#️-download) oben).
 2. Suche nach einer Einstellung oder wähle links eine Kategorie.
 3. Klicke auf den Schalter, um sie ein- oder auszuschalten. Das ist
-   alles — sie gilt sofort.
+   alles - sie gilt sofort.
 4. Deine Meinung geändert? Öffne den **Verlauf** und klicke auf
    **Rückgängig**.
 
 Manche Einstellungen brauchen einen Neustart oder eine Abmeldung, um
-vollständig zu gelten. Die App sagt dir, wann das passiert — sie
+vollständig zu gelten. Die App sagt dir, wann das passiert - sie
 startet nie etwas von selbst neu.
 
 ## 🔒 Ist sie sicher?
 
-Ja — Sicherheit ist die Hauptidee dieser App:
+Ja - Sicherheit ist die Hauptidee dieser App:
 
 1. Vor jeder Änderung speichert die App den alten Wert.
 2. Nach der Änderung liest sie den Wert zurück, um zu prüfen, ob es
    funktioniert hat.
 3. Wenn etwas auf halbem Weg fehlschlägt, stellt sie alles wieder her.
-4. **Rückgängig** stellt den genauen alten Zustand wieder her — auch
+4. **Rückgängig** stellt den genauen alten Zustand wieder her - auch
    wenn es vorher keinen Wert gab, entfernt Rückgängig den Wert wieder,
    statt zu raten.
 5. Admin-Einstellungen sind blockiert, bis es einen sicheren,
@@ -158,14 +158,14 @@ cargo build --release --bin rusty-settings-v4
 ```
 
 Die fertige App ist in `target/release/` (`rusty-settings-v4.exe` auf
-Windows). Derselbe Code baut auf Windows, Linux und macOS — jedes
+Windows). Derselbe Code baut auf Windows, Linux und macOS - jedes
 System erhält automatisch seine eigene Einstellungsliste.
 
 ## 🤝 Mitmachen
 
 **Jede und jeder kann mitmachen.** Forke das Projekt, mache deine
 Änderung und öffne einen Pull Request. Jeder Pull Request wird von den
-Betreuern geprüft, bevor er zusammengeführt wird — nichts wird
+Betreuern geprüft, bevor er zusammengeführt wird - nichts wird
 ungeprüft veröffentlicht.
 
 Einfache erste Beiträge: eine neue Einstellung hinzufügen (es ist nur
@@ -179,13 +179,13 @@ Request.
 
 Das Design des Einstellungsfensters ist angepasst von
 [RustyFiles](https://github.com/gelenmedya/rustyfiles) von Özer Güzel,
-verwendet unter der MIT-Lizenz — siehe [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md)
+verwendet unter der MIT-Lizenz - siehe [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md)
 und [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Die
 Einstellungs-Engine, die Einstellungsliste und das Sicherheitssystem
 sind original aus diesem Projekt.
 
 ## 📄 Lizenz
 
-MIT — kostenlos zu verwenden, zu kopieren und zu ändern. Siehe [LICENSE](LICENSE).
+MIT - kostenlos zu verwenden, zu kopieren und zu ändern. Siehe [LICENSE](LICENSE).
 
 <p align="center"><sub>Gebaut von einem Diplom-Studenten, der es satt hatte, in den Einstellungen zu suchen. 🦀</sub></p>

@@ -1,4 +1,4 @@
-# Push Rusty Settings to GitHub — one version at a time
+# Push Rusty Settings to GitHub - one version at a time
 
 Repo: https://github.com/Anuj-j96/rusty-settings (you push; no credentials
 in this repo; commits authored Anuj-j19).
@@ -36,8 +36,8 @@ Test notes:
 - v3.0.0: sidebar shows 263 total / new categories; ADMIN rows badged
   and refuse with a clear message; search finds new settings.
 - First GPUI build downloads hundreds of crates, needs several GB
-  free — build off C: (e.g. on E:). GPUI RAM unmeasured, far above
+  free - build off C: (e.g. on E:). GPUI RAM unmeasured, far above
   the GDI 1.9 MB; RAM optimization is a later version.
 
-Branch `gdi-v10-line` (old complete GDI app) is local backup/reference —
+Branch `gdi-v10-line` (old complete GDI app) is local backup/reference -
 push it only if you want it public: `git push origin gdi-v10-line`.

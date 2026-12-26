@@ -1,4 +1,4 @@
-# Rusty Settings — Full Plan (v2 GPUI restart, 21 Dec 2026)
+# Rusty Settings - Full Plan (v2 GPUI restart, 21 Dec 2026)
 
 Decision by Anuj: **full GPUI, with low RAM and idle CPU.** Restart from v2.
 The completed GDI line (v1.1→v10) is preserved on branch `gdi-v10-line`
@@ -23,7 +23,7 @@ tested on Anuj's Windows 10 PC, bugs fixed as patch releases, then next.
 
 ## Low RAM / idle CPU strategy (measurable)
 
-Honest baseline: GDI v1.1 exe was ~735 KB. GPUI is a GPU framework —
+Honest baseline: GDI v1.1 exe was ~735 KB. GPUI is a GPU framework -
 exe will be **megabytes, RAM tens of MB**. "Low" now means low *for GPUI*
 and provably zero idle work, not GDI numbers. Do not claim otherwise.
 
@@ -33,11 +33,11 @@ Design rules in code:
 - Only the current page's rows are built; no images/bitmaps/fonts bundled.
 - `default-features = false` on gpui/gpui_platform; no gpui-component.
 - Release: `opt-level="z"`, `lto="fat"`, `codegen-units=1`, `strip`, `panic="abort"`.
-- Engine/catalog unchanged (125 entries, snapshot/undo) — UI is a shell.
+- Engine/catalog unchanged (125 entries, snapshot/undo) - UI is a shell.
 
 Targets for Anuj to verify on Windows 10 (Task Manager → Details):
 1. Idle CPU **0%** over 60 s untouched (the hard requirement).
-2. RAM recorded and compared vs Windows Settings (~50–150 MB) — aim **under it**.
+2. RAM recorded and compared vs Windows Settings (~50–150 MB) - aim **under it**.
 3. Cold start to interactive **< 1 s** on his i5/GT 730.
 4. Toggle click: no blink, no system lag (the v1 bug must stay dead).
 If RAM/startup miss badly → fallback is `gdi-v10-line` (complete app) or
@@ -46,17 +46,17 @@ trim GPUI features further; decision after real numbers, not guesses.
 ## Risks
 - **GPUI Windows maturity:** pre-1.0 (0.3), API churn between releases;
   pin exact minor, upgrade deliberately per version.
-- **GPU/driver:** GT 730 is old; GPUI Windows uses Direct3D — if rendering
+- **GPU/driver:** GT 730 is old; GPUI Windows uses Direct3D - if rendering
   glitches, that's the first suspect. Test on his PC is the gate.
 - **Exe size / build time:** hundreds of transitive crates; first
   `cargo build --release` on his PC will take minutes and GBs of target/.
-  C: space was tight — build on E: if needed.
+  C: space was tight - build on E: if needed.
 - **Text input:** plain GPUI has no ready text field; v2 search is a
   key-capture box (type/backspace/Esc). IME/paste deferred.
 - **Unverified:** everything GPUI on real Windows until Anuj runs it.
   Linux `cargo check`/tests passing ≠ Windows works.
 
-## Roadmap — push → test → fix → next (patch = x.y.1)
+## Roadmap - push → test → fix → next (patch = x.y.1)
 
 - **v2.0.0 GPUI shell** (this): RustyFiles-style UI, themes, TOML prefs,
   quick setup, search, favourites/recent, presets, history, undo. 125 settings.

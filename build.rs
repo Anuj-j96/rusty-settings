@@ -1,7 +1,7 @@
 //! Best-effort Windows exe icon embedding. If a resource compiler
 //! (windres for GNU targets, rc.exe for MSVC) is available, compile
 //! app.rc and link it; otherwise skip with a warning. Never fail the
-//! build for the icon — the .ico also ships in assets/.
+//! build for the icon - the .ico also ships in assets/.
 use std::path::PathBuf;
 use std::process::Command;
 

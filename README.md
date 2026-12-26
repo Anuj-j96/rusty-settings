@@ -5,7 +5,7 @@
 <h1 align="center">Rusty Settings</h1>
 
 <p align="center">
-  <strong>All your computer settings in one fast app — with undo for every change.</strong>
+  <strong>All your computer settings in one fast app - with undo for every change.</strong>
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@ system page for you.
 
 | System | Settings included | Status |
 |---|---|---|
-| **Windows 10 / 11** | 239 settings — 210 native, 29 remaining Windows links | ✅ Ready |
+| **Windows 10 / 11** | 239 settings - 210 native, 29 remaining Windows links | ✅ Ready |
 | **Linux (GNOME)** | 60 settings | 🧪 Beta |
 | **macOS** | 45 settings | 🧪 Beta |
 
@@ -59,8 +59,8 @@ Pick the file for your computer:
 
 | Your computer | File to download |
 |---|---|
-| Windows | `RustySettings-Setup.exe` (installer) — or `RustySettings-Windows-Portable.zip` if you don't want to install |
-| Linux | `RustySettings-Linux-x86_64.AppImage` — or `RustySettings-Linux.tar.gz` |
+| Windows | `RustySettings-Setup.exe` (installer) - or `RustySettings-Windows-Portable.zip` if you don't want to install |
+| Linux | `RustySettings-Linux-x86_64.AppImage` - or `RustySettings-Linux.tar.gz` |
 | macOS | `RustySettings-macOS.zip` |
 
 > **Windows note:** the installer is not code-signed yet, so Windows may
@@ -73,54 +73,54 @@ Pick the file for your computer:
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/v4-final-home.png" alt="Home" width="440"><br><sub><b>Home</b> — quick setup</sub></td>
-    <td align="center"><img src="docs/screenshots/v4-final-appearance.png" alt="Appearance" width="440"><br><sub><b>Appearance</b> — themes and glass effect</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-home.png" alt="Home" width="440"><br><sub><b>Home</b> - quick setup</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-appearance.png" alt="Appearance" width="440"><br><sub><b>Appearance</b> - themes and glass effect</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/v4-final-category.png" alt="Category page" width="440"><br><sub><b>Categories</b> — simple on/off switches</sub></td>
-    <td align="center"><img src="docs/screenshots/v4-final-search.png" alt="Search" width="440"><br><sub><b>Search</b> — find any setting fast</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-category.png" alt="Category page" width="440"><br><sub><b>Categories</b> - simple on/off switches</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-search.png" alt="Search" width="440"><br><sub><b>Search</b> - find any setting fast</sub></td>
   </tr>
 </table>
 
 ## ✨ What can it do?
 
-- 🔎 **Find settings fast** — type `dark`, `wifi` or `bluetooth` and get
+- 🔎 **Find settings fast** - type `dark`, `wifi` or `bluetooth` and get
   results instantly. Press `Ctrl+K` to search from anywhere.
-- 💻 **Close-lid action** — search `close lid`: Sleep / Hibernate /
+- 💻 **Close-lid action** - search `close lid`: Sleep / Hibernate /
   Do nothing / Shut down, separately on battery and plugged in.
-- 🎧 **Per-app audio** — search `send Discord to headphones`: see
+- 🎧 **Per-app audio** - search `send Discord to headphones`: see
   where each app plays now, then move it to headphones or speakers.
-- ↩️ **Undo everything** — every change is saved before it happens.
+- ↩️ **Undo everything** - every change is saved before it happens.
   One click puts things back exactly as they were.
-- ⭐ **Favourites** — star the settings you use most.
-- 🎛️ **Presets** — ready-made groups of settings (for example
+- ⭐ **Favourites** - star the settings you use most.
+- 🎛️ **Presets** - ready-made groups of settings (for example
   "Privacy Basic"). You see what will change before you apply it.
-- 🎨 **Nice look** — dark, light and black themes, glass effect with
+- 🎨 **Nice look** - dark, light and black themes, glass effect with
   blur and transparency controls.
-- 🛡️ **Safe by design** — settings that need admin rights are clearly
+- 🛡️ **Safe by design** - settings that need admin rights are clearly
   marked **ADMIN** and stay off until the safe admin helper is ready.
   Nothing is changed silently.
-- ⌨️ **Command line too** — the same settings work in a terminal:
+- ⌨️ **Command line too** - the same settings work in a terminal:
   `search`, `get`, `set`, `presets`, `undo`, `history`.
 
 ## 🚀 How to use
 
 1. Download and open the app (see [Download](#️-download) above).
 2. Search for a setting, or pick a category on the left.
-3. Click the switch to turn it on or off. That's it — it applies right away.
+3. Click the switch to turn it on or off. That's it - it applies right away.
 4. Changed your mind? Open **History** and click **Undo**.
 
 Some settings need a restart or sign-out to fully apply. The app tells
-you when that happens — it never restarts anything by itself.
+you when that happens - it never restarts anything by itself.
 
 ## 🔒 Is it safe?
 
-Yes — safety is the main idea of this app:
+Yes - safety is the main idea of this app:
 
 1. Before any change, the app saves the old value.
 2. After changing, it reads the value back to check it worked.
 3. If something fails halfway, it puts everything back.
-4. **Undo** restores the exact old state — even if there was no value
+4. **Undo** restores the exact old state - even if there was no value
    before, undo removes the value again instead of guessing.
 5. Admin settings are blocked until a safe, limited admin helper exists.
 
@@ -146,14 +146,14 @@ cargo build --release --bin rusty-settings-v4
 ```
 
 The finished app is in `target/release/` (`rusty-settings-v4.exe` on
-Windows). The same code builds on Windows, Linux and macOS — each system
+Windows). The same code builds on Windows, Linux and macOS - each system
 automatically gets its own settings list.
 
 ## 🤝 Contributing
 
 **Anyone can contribute.** Fork the project, make your change, and open
 a pull request. Every pull request is checked by the maintainers before
-it is merged — nothing ships unchecked.
+it is merged - nothing ships unchecked.
 
 Easy first contributions: add a new setting (it's just a small text
 entry), test on Windows 11 / Linux / macOS, fix words in the docs, or
@@ -166,13 +166,13 @@ request.
 
 The settings window design is adapted from
 [RustyFiles](https://github.com/gelenmedya/rustyfiles) by Özer Güzel,
-used under the MIT License — see [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md)
+used under the MIT License - see [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md)
 and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The settings
 engine, the settings list and the safety system are original to this
 project.
 
 ## 📄 License
 
-MIT — free to use, copy and change. See [LICENSE](LICENSE).
+MIT - free to use, copy and change. See [LICENSE](LICENSE).
 
 <p align="center"><sub>Built by a diploma student who got tired of hunting through Settings. 🦀</sub></p>
