@@ -14,6 +14,7 @@ pub mod catalog;
 pub mod engine;
 pub mod history;
 pub mod model;
+pub mod native;
 pub mod power;
 pub mod prefs;
 pub mod profile;
