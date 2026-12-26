@@ -1,4 +1,4 @@
-# Paste-ready prompt for Claude / EDITH — second opinion on the plan
+# Paste-ready prompt for Claude / EDITH - second opinion on the plan
 
 Copy everything inside the code block and paste it to Claude.
 
@@ -6,7 +6,7 @@ Copy everything inside the code block and paste it to Claude.
 You are reviewing a real project plan. Be direct, challenge weak points,
 and give concrete fixes. Do not just praise it.
 
-PROJECT: "Rusty Settings" — a lightweight Windows settings/tweak hub in
+PROJECT: "Rusty Settings" - a lightweight Windows settings/tweak hub in
 Rust (not a Windows Settings clone). Declarative TOML catalog of settings
 (125 entries: HKCU toggles/enums + ms-settings deep links), snapshot ->
 apply -> read-back verify -> undo engine, presets, favourites, history,
@@ -46,7 +46,7 @@ REVIEW THESE SPECIFICALLY:
 4. Roadmap order: anything mis-sequenced, missing, or too risky for a
    solo dev? What would you cut?
 5. Admin helper security: elevated process accepting only catalog IDs
-   over a named pipe — holes in that design?
+   over a named pipe - holes in that design?
 6. The push-test-fix gate per version: any process improvement?
 
 Answer in sections matching the 6 questions, short and specific.

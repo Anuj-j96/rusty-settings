@@ -1,8 +1,8 @@
-# Rusty Settings — declarative catalog.
+# Rusty Settings - declarative catalog.
 # Every entry is data, not code. v3: full catalog ported from the GDI
 # line. HKCU entries are live; admin=true entries (HKLM policy, service,
 # scheduled-task and Appx actions) are badged ADMIN and disabled until
-# the elevated helper lands — they never write silently. `default_when_absent` is what
+# the elevated helper lands - they never write silently. `default_when_absent` is what
 # Windows effectively uses when the value does not exist; omit it when that
 # is not confidently known (state then shows as "unknown" until set).
 # restart: none | explorer | sign-out  (reported to the user, never forced)
@@ -3237,7 +3237,7 @@ default_when_absent="Warn"
 [[setting]]
 id="security.uac_consent"
 title="UAC consent prompt (policy)"
-description="Prompt behavior for admins (5=default prompt, 0=elevate silently — risky)."
+description="Prompt behavior for admins (5=default prompt, 0=elevate silently - risky)."
 category="Security"
 keywords=["uac","admin prompt"]
 risk="advanced"
@@ -4502,7 +4502,7 @@ default_when_absent=0
 [[setting]]
 id = "privacy.microphone"
 title = "Microphone access (this user)"
-description = "Apps access to the microphone for this user. Native — no Windows Settings redirect."
+description = "Apps access to the microphone for this user. Native - no Windows Settings redirect."
 category = "Privacy"
 keywords = ["microphone", "mic", "privacy", "voice"]
 risk = "caution"
@@ -4518,7 +4518,7 @@ off_value = "Deny"
 [[setting]]
 id = "input.typing_autocorrect"
 title = "Autocorrect misspelled words"
-description = "Touch keyboard autocorrection. Native — no Windows Settings redirect."
+description = "Touch keyboard autocorrection. Native - no Windows Settings redirect."
 category = "Input"
 keywords = ["typing", "autocorrect", "keyboard", "spelling"]
 risk = "safe"
@@ -4535,7 +4535,7 @@ default_when_absent = 1
 [[setting]]
 id = "input.typing_autocapitalize"
 title = "Capitalize first letter of each sentence"
-description = "Touch keyboard auto-capitalization. Native — no Windows Settings redirect."
+description = "Touch keyboard auto-capitalization. Native - no Windows Settings redirect."
 category = "Input"
 keywords = ["typing", "capitalize", "keyboard"]
 risk = "safe"
@@ -4552,7 +4552,7 @@ default_when_absent = 1
 [[setting]]
 id = "privacy.online_speech"
 title = "Online speech recognition"
-description = "Send voice data to Microsoft for speech recognition. Native — no redirect."
+description = "Send voice data to Microsoft for speech recognition. Native - no redirect."
 category = "Privacy"
 keywords = ["speech", "voice", "dictation", "privacy"]
 risk = "caution"
@@ -4569,7 +4569,7 @@ default_when_absent = 0
 [[setting]]
 id = "lockscreen.spotlight"
 title = "Windows Spotlight on lock screen"
-description = "Rotating Spotlight pictures on the lock screen. Native — no redirect."
+description = "Rotating Spotlight pictures on the lock screen. Native - no redirect."
 category = "Lock Screen"
 keywords = ["lock screen", "spotlight", "wallpaper"]
 risk = "safe"

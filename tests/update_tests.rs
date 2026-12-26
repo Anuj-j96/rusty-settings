@@ -41,12 +41,20 @@ fn asset_selection_per_os() {
 }
 
 #[test]
-fn skip_and_rate_limit() {
+fn skip_and_every_open() {
     let info = parse_release(MOCK, "windows").unwrap();
-    assert!(should_show(&info, "4.0.1", ""));
-    assert!(!should_show(&info, "4.0.1", "4.1.0")); // skipped
-    assert!(!should_show(&info, "4.1.0", "")); // already current
-    assert!(should_check(0, 100_000));
-    assert!(!should_check(100_000, 100_000 + 3600)); // 1h later: no
-    assert!(should_check(100_000, 100_000 + 24 * 3600)); // next day: yes
+    let today = "2026-12-26";
+    // Every open: newer + no skips -> show, repeatedly.
+    assert!(should_show(&info, "4.0.1", "", "", today));
+    assert!(should_show(&info, "4.0.1", "", "", today));
+    // Skip this version: never for that version.
+    assert!(!should_show(&info, "4.0.1", "4.1.0", "", today));
+    // Skip for today: hidden today, returns tomorrow.
+    assert!(!should_show(&info, "4.0.1", "", today, today));
+    assert!(should_show(&info, "4.0.1", "", "2026-12-25", today));
+    // Already current: never.
+    assert!(!should_show(&info, "4.1.0", "", "", today));
+    assert_eq!(date_from_days(0), "1970-01-01");
+    assert_eq!(date_from_days(20_813), "2026-12-26");
+    assert_eq!(today_local().len(), 10);
 }

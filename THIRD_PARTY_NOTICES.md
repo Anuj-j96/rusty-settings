@@ -3,7 +3,7 @@
 Rusty Settings v4 (branch `v4-exact-ui`) reuses RustyFiles' settings
 UI/window code and its exact GPUI stack, with the notices below.
 
-## rustyfiles — MIT
+## rustyfiles - MIT
 
 Source: https://github.com/gelenmedya/rustyfiles @ `35ed0f0`
 (1.3.3-beta.1). Copied files (each carries an
@@ -50,7 +50,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## rf-gpui / GPUI — Apache-2.0
+## rf-gpui / GPUI - Apache-2.0
 
 GPUI crates come from the RustyFiles fork
 https://github.com/gelenmedya/rf-gpui @
@@ -61,7 +61,7 @@ Copyright Zed Industries, Inc.; fork changes by gelenmedya.
 Licence text: https://www.apache.org/licenses/LICENSE-2.0
 (`LICENSE-APACHE` in the rf-gpui repository).
 
-## gpui-kit / gpui-component — Apache-2.0
+## gpui-kit / gpui-component - Apache-2.0
 
 `gpui-kit = 1.0.0` (crates.io) and `gpui-component 1.0.0` (via the
 rf-gpui `compat/` patch), Longbridge
@@ -69,14 +69,14 @@ rf-gpui `compat/` patch), Longbridge
 software source. Licence text:
 https://www.apache.org/licenses/LICENSE-2.0
 
-## gpui-kit-assets icons — ISC / MIT
+## gpui-kit-assets icons - ISC / MIT
 
 Lucide icons (https://lucide.dev), ISC License, Copyright (c) Lucide
 Icons and Contributors; Feather-derived icons MIT, Copyright (c)
 2013-present Cole Bemis. Attribution as in `LICENSE-LUCIDE` shipped
 with gpui-kit-assets.
 
-## Inal Sans — SIL Open Font License 1.1
+## Inal Sans - SIL Open Font License 1.1
 
 `src/v4/assets/fonts/InalSans-{Regular,Medium,SemiBold,Bold}.ttf`:
 Copyright (c) 2025 Mark Davis, "Cal Sans UI" renamed/hinted as

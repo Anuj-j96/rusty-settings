@@ -1,6 +1,6 @@
 # Changelog
 
-## v4.2.0 — 2026-12-26 (native replacement Phase 1: no redirects)
+## v4.2.0 - 2026-12-26 (native replacement Phase 1: no redirects)
 
 - Directive: Rusty Settings replaces Windows Settings. **31 redirect
   links deleted** (60 → 29 remaining, labelled honestly), catalog
@@ -15,8 +15,12 @@
 - New native toggles: microphone access, typing autocorrect /
   autocapitalize, online speech, lock-screen Spotlight.
 - Audit + remaining classification: docs/NATIVE-AUDIT.md.
+- Update popup now checks on **every app open** (24h rate limit
+  removed). Buttons: Update now / **Skip for today** (returns
+  tomorrow, date persisted in settings.toml) / Skip this version.
+  Check stays background + fail-silent offline.
 
-## v4.1.1 — 2026-12-26 (hotfix: Windows link failure)
+## v4.1.1 - 2026-12-26 (hotfix: Windows link failure)
 
 - Fix `LINK : fatal error LNK1181: cannot open input file 'combase.lib'`
   on GitHub Actions and stock Visual Studio installs: combase.dll
@@ -25,7 +29,7 @@
   Per-app audio behaviour unchanged; if combase.dll is unavailable,
   routing reports unavailable and offers the volume mixer.
 
-## v4.1.0 — 2026-12-26 (lid-close + per-app audio, from Reddit feedback)
+## v4.1.0 - 2026-12-26 (lid-close + per-app audio, from Reddit feedback)
 
 - **When I close the lid** (Power): Sleep / Hibernate / Do nothing /
   Shut down, separately **on battery** and **plugged in**, via
@@ -40,11 +44,11 @@
   Uses Core Audio sessions + the same persisted-endpoint interface as
   Windows' volume mixer; if that interface is unavailable on your
   build the page is honestly read-only with an Open volume mixer
-  button — never a faked success. Changes are undoable from History.
+  button - never a faked success. Changes are undoable from History.
 - **History old→new labels**: rows now read e.g.
   "On battery: Sleep → Do nothing" instead of a setting id.
 
-## v4.0.1 — 2026-12-26 (hang fix + auto-update popup)
+## v4.0.1 - 2026-12-26 (hang fix + auto-update popup)
 
 - Auto-update popup: once a day, in the background (never blocks the
   UI, silent offline), the app checks GitHub Releases. If a newer
@@ -52,7 +56,7 @@
   version (skip is remembered). Nothing downloads without a click;
   Update now downloads the right asset for your OS (Windows Setup /
   Linux AppImage / macOS dmg), verifies its size, and launches the
-  installer (Windows: app closes so files unlock). No new dependency —
+  installer (Windows: app closes so files unlock). No new dependency -
   uses the OS curl.
 
 - Fixed app hanging (Not responding, CPU spin) when clicking Open on a
@@ -66,12 +70,12 @@
   WM_SETTINGCHANGE after apply/preset, so Windows actually refreshes
   instead of the change looking like it did nothing.
 
-## Unreleased — cross-platform release packaging (2026-12-25)
+## Unreleased - cross-platform release packaging (2026-12-25)
 
 - Windows: Inno Setup installer (`installer/RustySettings.iss`),
   portable `RustySettings.exe` zip, GitHub Actions release workflow
   (tag `v*` builds Windows/Linux/macOS and publishes a GitHub Release
-  with setup file; README Download links there). Unsigned for now —
+  with setup file; README Download links there). Unsigned for now -
   SmartScreen warning documented.
 - Linux beta: real GNOME backend via `gsettings`/dconf, 60-entry
   catalog, same snapshot/undo model, AppImage + tar.gz + .desktop
@@ -82,7 +86,7 @@
   de, pt-BR, ru, ja, zh-CN, ar) with language switcher.
 - Windows catalog/behaviour unchanged (263 entries).
 
-## v4.0.0 — 2026-12-24 (exact RustyFiles UI)
+## v4.0.0 - 2026-12-24 (exact RustyFiles UI)
 
 - Settings UI/window rebuilt on RustyFiles' actual code + exact stack
   (rf-gpui fork + gpui-kit 1.0.0, MIT + attribution, pinned
@@ -100,7 +104,7 @@
 - Measured on Windows 10 by maintainer: 44.4 MB stable (Stage 1
   exact-UI build). Next: installer/GitHub Releases, then Linux/macOS.
 
-## v3.0.0 — 2026-12-22 (catalog complete: 263 entries)
+## v3.0.0 - 2026-12-22 (catalog complete: 263 entries)
 
 - **All remaining Windows settings ported** from the GDI line catalog:
   **263 entries** = 173 toggles + 30 enums + 60 `ms-settings:` links,
@@ -114,34 +118,34 @@
   **62 ADMIN entries** (HKLM policy, services, scheduled tasks, Appx
   debloat) are badged ADMIN and disabled until the elevated helper
   (v3.1): clicking one explains, presets skip them and apply the rest,
-  engine/CLI reject them with a clear error — never silent, never
+  engine/CLI reject them with a clear error - never silent, never
   written unelevated. HKLM state is read-only displayed where present.
 - Catalog validation: unique ids, build gating, HKLM keys allowed only
   on admin=true entries, action entries must be admin.
 
-## v2.0.1 — 2026-12-22 (Home overlap fix + HyperGlass controls)
+## v2.0.1 - 2026-12-22 (Home overlap fix + HyperGlass controls)
 
 - **Home Quick setup overlap fixed** (found on real Windows): fixed
   400px wrap cells replaced by a responsive 2-column grid; each cell
   flexes to half the card, text column can shrink/wrap inside its own
   cell (`min_w 0` + overflow hidden + truncated titles), toggle column
   reserved (`flex_shrink_0`). Same pattern applied to feature rows and
-  every setting row — no overlap at any window width.
+  every setting row - no overlap at any window width.
 - **HyperGlass controls** (RustyFiles-style, in Appearance): on/off,
   blur intensity slider (0–40) and surface opacity slider (40–100%),
   persisted in settings.toml, applied live to the simulated frosted
   look (panel lift, hairlines, backdrop tint). Real DWM backdrop blur
-  needs a transparent window + composition APIs — deferred, documented.
+  needs a transparent window + composition APIs - deferred, documented.
 - **Appearance page like RustyFiles:** Light/Dark/System theme cards,
   accent swatches (6), HyperGlass section, compact/comfortable density
   toggle (52px/64px rows), animations toggle. Spring animation kept.
 
-## v2.0.0 — 2026-12-22 (GPUI restart, max UI clone)
+## v2.0.0 - 2026-12-22 (GPUI restart, max UI clone)
 
 Author's priority (2026-12-22): proper RustyFiles UI clone + smooth
 animation FIRST; RAM optimization is a later phase.
 
-- **RustyFiles clone chrome** (style recreated originally, MIT — see
+- **RustyFiles clone chrome** (style recreated originally, MIT - see
   ACKNOWLEDGMENTS.md): tab bar with nav arrows/tab/close/new-tab,
   breadcrumb pill, glassy near-black window, sidebar with PINNED /
   CATEGORIES sections + glyphs + accent pill selection, toolbar row,
@@ -156,7 +160,7 @@ animation FIRST; RAM optimization is a later phase.
   Start with Windows (HKCU Run, real), HyperGlass frosted look
   toggle (simulated glass; real backdrop blur later), admin-features
   toggle (preference saved; elevation helper in v2.1), search,
-  presets, favourites, history undo — 125-entry engine wired for real.
+  presets, favourites, history undo - 125-entry engine wired for real.
 - RAM: GPUI shell will use far more than the GDI shell's measured
   1.9 MB idle; not yet measured on Windows. RAM optimization is
   explicitly deferred to a later version. **Unverified on real
@@ -171,13 +175,13 @@ animation FIRST; RAM optimization is a later phase.
 - Light / Dark / System theme (System follows Windows), app settings
   persisted as TOML in `%APPDATA%\RustySettings\settings.toml`.
 - Same engine/catalog as v1.3 (125 entries): search, favourites, recent,
-  presets, history with per-batch undo, deep links — all wired for real.
+  presets, history with per-batch undo, deep links - all wired for real.
 - Low idle by design: no timers/polling, animation frames only while
   moving. See FULL-PLAN.md for targets.
 - The completed GDI line (to v10) is preserved on branch `gdi-v10-line`;
   its features return version by version (admin helper in v2.1).
 
-## v1.3.0 — 2026-12-21
+## v1.3.0 - 2026-12-21
 
 - History page: every batch listed with its own Undo (CLI
   `history undo <id>`), exact absent-value restore as before.
@@ -186,7 +190,7 @@ animation FIRST; RAM optimization is a later phase.
 - Presets expanded to 7: Gaming Mode, Focus, Privacy Deep (HKCU part),
   Clean Desktop added.
 
-## v1.2.0 — 2026-12-21
+## v1.2.0 - 2026-12-21
 
 - Catalog 45 → 125 entries: new Gaming, Accessibility, Input, Start,
   Notifications, Clipboard and Multitasking categories, more
@@ -198,7 +202,7 @@ animation FIRST; RAM optimization is a later phase.
   section. Recent section from change history.
 - Keyboard navigation: arrow keys move between rows, Space/Enter
   activates, list scrolls to follow focus.
-## v1.1.1 — 2026-12-22
+## v1.1.1 - 2026-12-22
 
 Patch from the author's real-Windows v1.1.0 test (good, **1.9 MB RAM
 idle**, but animation not smooth):
@@ -209,12 +213,12 @@ idle**, but animation not smooth):
   timer resolution (`timeBeginPeriod`) only while animating, 8 ms tick,
   `DwmFlush` vsync pacing, 240 Hz fixed-substep toggle spring, and
   dirty-rect-only repaints for status/search. Timer and raised
-  resolution both die on settle — idle CPU/RAM cost unchanged (~2 MB).
+  resolution both die on settle - idle CPU/RAM cost unchanged (~2 MB).
 - **RustyFiles-style chrome (cheap GDI):** breadcrumb pill
   (Home › Category), thin glassy window border. Grouped list, logo
   and palette unchanged. No new dependencies.
 
-## v1.1.0 — 2026-12-20
+## v1.1.0 - 2026-12-20
 
 Fixes from the first real-Windows test of v1.0.0:
 
@@ -234,12 +238,12 @@ Fixes from the first real-Windows test of v1.0.0:
   fade/slide-in, eased mouse-wheel scroll, status fade-in, gradient
   cards, gear logo mark + rounded search pill in the header. One
   shared 16 ms timer runs only while an animation is in flight and is
-  killed when settled — no timer, thread, or repaint at idle, a few
+  killed when settled - no timer, thread, or repaint at idle, a few
   floats of state per button, no new dependencies. Respects the
   Windows "show animations" setting (snaps instantly when off).
 - **Micro-interactions** (technique adapted from a reel Anuj sent,
   original GDI implementation, same zero-idle-cost timer): toggle
-  squash — spring overshoot, knob stretches mid-travel, glossy
+  squash - spring overshoot, knob stretches mid-travel, glossy
   highlight + inner track shadow; sidebar tab-pill stretches while
   gliding; search pill expands with accent ring on focus; magnetic
   hover glow follows the cursor inside buttons (content leans 1-2px,
@@ -247,12 +251,12 @@ Fixes from the first real-Windows test of v1.0.0:
   "Done"; enum settings open an origin-aware menu growing from the
   button (checked current option, arrows/Enter/Esc, click-outside
   closes) instead of click-to-cycle. Skipped: hold-to-confirm (no
-  destructive action — presets keep Preview confirm), skeleton
+  destructive action - presets keep Preview confirm), skeleton
   handoff (no loading state), velocity tilt (hurts readability),
   liquid heart (no favourite button).
 - **Apple-style design pass** (principles adapted originally, Rusty
-  identity kept — burnt-orange accent, warm dark palette, same logo;
-  no Apple assets/trademarks): grouped inset list like iOS Settings —
+  identity kept - burnt-orange accent, warm dark palette, same logo;
+  no Apple assets/trademarks): grouped inset list like iOS Settings -
   one large rounded container per category with hairline separators
   inset from the left and letterspaced small-caps section headers
   (search results group by category too); frosted-look header/sidebar
@@ -279,7 +283,7 @@ Fixes from the first real-Windows test of v1.0.0:
   SDK folders when it is not on PATH, so the logo embeds on a normal
   Rust + Build Tools install.
 
-## v1.0.0 — 2026-12-20
+## v1.0.0 - 2026-12-20
 
 Initial release.
 

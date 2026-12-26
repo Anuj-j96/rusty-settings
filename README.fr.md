@@ -5,7 +5,7 @@
 <h1 align="center">Rusty Settings</h1>
 
 <p align="center">
-  <strong>Tous les réglages de ton ordinateur dans une seule application rapide — avec annulation pour chaque changement.</strong>
+  <strong>Tous les réglages de ton ordinateur dans une seule application rapide - avec annulation pour chaque changement.</strong>
 </p>
 
 <p align="center">
@@ -61,8 +61,8 @@ Choisis le fichier pour ton ordinateur :
 
 | Ton ordinateur | Fichier à télécharger |
 |---|---|
-| Windows | `RustySettings-Setup.exe` (installateur) — ou `RustySettings-Windows-Portable.zip` si tu ne veux pas installer |
-| Linux | `RustySettings-Linux-x86_64.AppImage` — ou `RustySettings-Linux.tar.gz` |
+| Windows | `RustySettings-Setup.exe` (installateur) - ou `RustySettings-Windows-Portable.zip` si tu ne veux pas installer |
+| Linux | `RustySettings-Linux-x86_64.AppImage` - ou `RustySettings-Linux.tar.gz` |
 | macOS | `RustySettings-macOS.zip` |
 
 > **Note Windows :** l'installateur n'est pas encore signé, donc Windows peut
@@ -75,50 +75,50 @@ Choisis le fichier pour ton ordinateur :
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/v4-final-home.png" alt="Accueil" width="440"><br><sub><b>Accueil</b> — configuration rapide</sub></td>
-    <td align="center"><img src="docs/screenshots/v4-final-appearance.png" alt="Apparence" width="440"><br><sub><b>Apparence</b> — thèmes et effet de verre</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-home.png" alt="Accueil" width="440"><br><sub><b>Accueil</b> - configuration rapide</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-appearance.png" alt="Apparence" width="440"><br><sub><b>Apparence</b> - thèmes et effet de verre</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/v4-final-category.png" alt="Page de catégorie" width="440"><br><sub><b>Catégories</b> — interrupteurs marche/arrêt simples</sub></td>
-    <td align="center"><img src="docs/screenshots/v4-final-search.png" alt="Recherche" width="440"><br><sub><b>Recherche</b> — trouve n'importe quel réglage vite</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-category.png" alt="Page de catégorie" width="440"><br><sub><b>Catégories</b> - interrupteurs marche/arrêt simples</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-search.png" alt="Recherche" width="440"><br><sub><b>Recherche</b> - trouve n'importe quel réglage vite</sub></td>
   </tr>
 </table>
 
 ## ✨ Qu'est-ce qu'elle peut faire ?
 
-- 🔎 **Trouver les réglages vite** — tape `dark`, `wifi` ou `bluetooth` et obtiens
+- 🔎 **Trouver les réglages vite** - tape `dark`, `wifi` ou `bluetooth` et obtiens
   des résultats tout de suite. Appuie sur `Ctrl+K` pour chercher de partout.
-- ↩️ **Tout annuler** — chaque changement est enregistré avant d'être fait.
+- ↩️ **Tout annuler** - chaque changement est enregistré avant d'être fait.
   Un clic remet tout exactement comme avant.
-- ⭐ **Favoris** — mets une étoile sur les réglages que tu utilises le plus.
-- 🎛️ **Préréglages** — des groupes de réglages déjà prêts (par exemple
+- ⭐ **Favoris** - mets une étoile sur les réglages que tu utilises le plus.
+- 🎛️ **Préréglages** - des groupes de réglages déjà prêts (par exemple
   « Privacy Basic »). Tu vois ce qui va changer avant de l'appliquer.
-- 🎨 **Joli look** — thèmes sombre, clair et noir, effet de verre avec
+- 🎨 **Joli look** - thèmes sombre, clair et noir, effet de verre avec
   contrôles de flou et de transparence.
-- 🛡️ **Sûre par conception** — les réglages qui ont besoin des droits administrateur sont clairement
+- 🛡️ **Sûre par conception** - les réglages qui ont besoin des droits administrateur sont clairement
   marqués **ADMIN** et restent désactivés jusqu'à ce que l'aide administrateur sûre soit prête.
   Rien n'est changé en silence.
-- ⌨️ **Ligne de commande aussi** — les mêmes réglages marchent dans un terminal :
+- ⌨️ **Ligne de commande aussi** - les mêmes réglages marchent dans un terminal :
   `search`, `get`, `set`, `presets`, `undo`, `history`.
 
 ## 🚀 Comment l'utiliser
 
 1. Télécharge et ouvre l'application (voir [Download](#️-download) ci-dessus).
 2. Cherche un réglage, ou choisis une catégorie à gauche.
-3. Clique sur l'interrupteur pour l'activer ou le désactiver. C'est tout — ça s'applique tout de suite.
+3. Clique sur l'interrupteur pour l'activer ou le désactiver. C'est tout - ça s'applique tout de suite.
 4. Tu as changé d'avis ? Ouvre **History** et clique sur **Undo**.
 
 Certains réglages ont besoin d'un redémarrage ou d'une déconnexion pour s'appliquer complètement. L'application te le dit
-quand ça arrive — elle ne redémarre jamais rien toute seule.
+quand ça arrive - elle ne redémarre jamais rien toute seule.
 
 ## 🔒 Est-ce que c'est sûr ?
 
-Oui — la sécurité est l'idée principale de cette application :
+Oui - la sécurité est l'idée principale de cette application :
 
 1. Avant chaque changement, l'application enregistre l'ancienne valeur.
 2. Après le changement, elle relit la valeur pour vérifier que ça a marché.
 3. Si quelque chose échoue en cours de route, elle remet tout comme avant.
-4. **Undo** restaure l'ancien état exact — même s'il n'y avait aucune valeur
+4. **Undo** restaure l'ancien état exact - même s'il n'y avait aucune valeur
    avant, l'annulation retire à nouveau la valeur au lieu de deviner.
 5. Les réglages administrateur sont bloqués jusqu'à ce qu'une aide administrateur sûre et limitée existe.
 
@@ -144,14 +144,14 @@ cargo build --release --bin rusty-settings-v4
 ```
 
 L'application finie est dans `target/release/` (`rusty-settings-v4.exe` sur
-Windows). Le même code se compile sur Windows, Linux et macOS — chaque système
+Windows). Le même code se compile sur Windows, Linux et macOS - chaque système
 reçoit automatiquement sa propre liste de réglages.
 
 ## 🤝 Contribuer
 
 **Tout le monde peut contribuer.** Fais un fork du projet, fais ton changement, et ouvre
 une pull request. Chaque pull request est vérifiée par les mainteneurs avant
-d'être fusionnée — rien ne part sans vérification.
+d'être fusionnée - rien ne part sans vérification.
 
 Premières contributions faciles : ajouter un nouveau réglage (c'est juste une petite
 entrée de texte), tester sur Windows 11 / Linux / macOS, corriger des mots dans la documentation, ou
@@ -164,13 +164,13 @@ request.
 
 Le design de la fenêtre de réglages est adapté de
 [RustyFiles](https://github.com/gelenmedya/rustyfiles) par Özer Güzel,
-utilisé sous la licence MIT — voir [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md)
+utilisé sous la licence MIT - voir [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md)
 et [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Le moteur de réglages,
 la liste de réglages et le système de sécurité sont originaux à ce
 projet.
 
 ## 📄 Licence
 
-MIT — libre d'utilisation, de copie et de modification. Voir [LICENSE](LICENSE).
+MIT - libre d'utilisation, de copie et de modification. Voir [LICENSE](LICENSE).
 
 <p align="center"><sub>Créé par un étudiant en diplôme qui en avait assez de fouiller dans les Paramètres. 🦀</sub></p>

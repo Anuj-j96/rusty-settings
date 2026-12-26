@@ -75,30 +75,30 @@ Elige el archivo para tu computadora:
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/v4-final-home.png" alt="Inicio" width="440"><br><sub><b>Inicio</b> — configuración rápida</sub></td>
-    <td align="center"><img src="docs/screenshots/v4-final-appearance.png" alt="Apariencia" width="440"><br><sub><b>Apariencia</b> — temas y efecto de cristal</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-home.png" alt="Inicio" width="440"><br><sub><b>Inicio</b> - configuración rápida</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-appearance.png" alt="Apariencia" width="440"><br><sub><b>Apariencia</b> - temas y efecto de cristal</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/v4-final-category.png" alt="Página de categoría" width="440"><br><sub><b>Categorías</b> — interruptores simples de encendido/apagado</sub></td>
-    <td align="center"><img src="docs/screenshots/v4-final-search.png" alt="Buscar" width="440"><br><sub><b>Buscar</b> — encuentra cualquier ajuste rápido</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-category.png" alt="Página de categoría" width="440"><br><sub><b>Categorías</b> - interruptores simples de encendido/apagado</sub></td>
+    <td align="center"><img src="docs/screenshots/v4-final-search.png" alt="Buscar" width="440"><br><sub><b>Buscar</b> - encuentra cualquier ajuste rápido</sub></td>
   </tr>
 </table>
 
 ## ✨ ¿Qué puede hacer?
 
-- 🔎 **Encuentra ajustes rápido** — escribe `dark`, `wifi` o `bluetooth` y obtén
+- 🔎 **Encuentra ajustes rápido** - escribe `dark`, `wifi` o `bluetooth` y obtén
   resultados al instante. Pulsa `Ctrl+K` para buscar desde cualquier lugar.
-- ↩️ **Deshaz todo** — cada cambio se guarda antes de hacerse.
+- ↩️ **Deshaz todo** - cada cambio se guarda antes de hacerse.
   Un clic deja todo exactamente como estaba.
-- ⭐ **Favoritos** — marca con una estrella los ajustes que más usas.
-- 🎛️ **Ajustes predefinidos** — grupos de ajustes ya listos (por ejemplo,
+- ⭐ **Favoritos** - marca con una estrella los ajustes que más usas.
+- 🎛️ **Ajustes predefinidos** - grupos de ajustes ya listos (por ejemplo,
   "Privacy Basic"). Ves qué va a cambiar antes de aplicarlo.
-- 🎨 **Buen aspecto** — temas oscuro, claro y negro, efecto de cristal con
+- 🎨 **Buen aspecto** - temas oscuro, claro y negro, efecto de cristal con
   controles de desenfoque y transparencia.
-- 🛡️ **Seguro por diseño** — los ajustes que necesitan permisos de administrador están claramente
+- 🛡️ **Seguro por diseño** - los ajustes que necesitan permisos de administrador están claramente
   marcados como **ADMIN** y permanecen desactivados hasta que el ayudante seguro de administrador esté listo.
   Nada se cambia en silencio.
-- ⌨️ **También por línea de comandos** — los mismos ajustes funcionan en una terminal:
+- ⌨️ **También por línea de comandos** - los mismos ajustes funcionan en una terminal:
   `search`, `get`, `set`, `presets`, `undo`, `history`.
 
 ## 🚀 Cómo usarlo

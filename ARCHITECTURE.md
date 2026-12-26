@@ -1,4 +1,4 @@
-# Rusty Settings — Architecture
+# Rusty Settings - Architecture
 
 Design origin: an architecture sketch by Claude (declarative catalog,
 trait backends, snapshot/undo change engine, presets, elevated helper
@@ -12,7 +12,7 @@ Never reimplement Windows features. Read/write the same underlying
 settings Windows uses, through a declarative catalog; deep-link
 (`ms-settings:`) to native pages for the rest. Recreating Settings
 screens is easy; making hundreds of pages behave correctly across
-Windows builds is the fragile part — so we don't.
+Windows builds is the fragile part - so we don't.
 
 ## Layers
 
@@ -53,7 +53,7 @@ Every setting is TOML data in `catalog/settings.toml`, embedded with
 
 Validation at load rejects duplicate ids, non-HKCU keys, kind/value
 mismatches, broken preset references, and non-`ms-settings:` links.
-Adding a setting needs no Rust — a TOML entry plus verification.
+Adding a setting needs no Rust - a TOML entry plus verification.
 
 ## Change engine
 
@@ -74,7 +74,7 @@ search-engine crate.
 ## Backends
 
 `trait Backend { read, write, delete }` where `read` returns
-`Option<Value>` — the absent/present distinction is load-bearing.
+`Option<Value>` - the absent/present distinction is load-bearing.
 v1: `RegistryBackend` (Windows, direct advapi32 FFI: RegOpenKeyExW /
 RegQueryValueExW / RegSetValueExW / RegDeleteValueW, HKCU only),
 `MockBackend` (tests), `FileBackend` (JSON, so the CLI fully works on
@@ -112,6 +112,6 @@ disabled with the required build shown.
   effect of each toggle, GUI look and actual RAM still to verify.
 - Some settings need Explorer restart / sign-out to fully apply; the
   app reports this instead of forcing it.
-- No HKLM/admin settings, no services, no debloat — by design.
+- No HKLM/admin settings, no services, no debloat - by design.
 - Logo icon is upscaled from a small source image; high-res recreation
   is a polish item.
