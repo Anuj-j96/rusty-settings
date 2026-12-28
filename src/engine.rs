@@ -2,9 +2,11 @@ use crate::backend::Backend;
 use crate::catalog::Catalog;
 use crate::history::{now_unix, Batch, Change, History};
 use crate::model::{Preset, Restart, Setting, SettingKind, State, Value, ValueKind};
+use std::collections::HashSet;
+use std::fs::File;
 use std::path::PathBuf;
 
-/// The change engine: snapshot -> apply -> read-back verify -> log.
+/// The change engine: snapshot -> log -> apply -> read-back verify.
 /// Every user action becomes one Batch in history = one undo unit.
 pub struct Engine<B: Backend> {
     pub catalog: Catalog,
@@ -13,6 +15,11 @@ pub struct Engine<B: Backend> {
     pub history_path: PathBuf,
     /// Windows build for version gating (detected on Windows, injectable).
     pub windows_build: u32,
+    /// Set when the saved history was damaged. The user should see it.
+    pub notice: Option<String>,
+    /// Batches that could not be undone since the start. "Undo last change"
+    /// goes past them, their own Undo button can still retry.
+    stuck: HashSet<u64>,
 }
 
 pub struct ApplyOutcome {
@@ -39,14 +46,38 @@ impl<B: Backend> Engine<B> {
         history_path: PathBuf,
         windows_build: u32,
     ) -> Result<Self, String> {
-        let history = History::load(&history_path)?;
+        let (history, notice) = History::load_or_set_aside(&history_path);
         Ok(Self {
             catalog,
             backend,
             history,
             history_path,
             windows_build,
+            notice,
+            stuck: HashSet::new(),
         })
+    }
+
+    /// Start of every change: keep other Rusty Settings programs out and pick
+    /// up what they saved.
+    fn begin(&mut self) -> Result<File, String> {
+        let lock = History::lock(&self.history_path)?;
+        self.history = History::load(&self.history_path)?;
+        Ok(lock)
+    }
+
+    /// Add a batch for a change made outside the engine, such as per-app
+    /// audio. The batch gets the next free id, which is returned.
+    pub fn record(&mut self, mut batch: Batch) -> Result<u64, String> {
+        let _lock = self.begin()?;
+        batch.id = self.history.next_id();
+        let id = batch.id;
+        self.history.batches.push(batch);
+        if let Err(e) = self.history.save(&self.history_path) {
+            self.history.batches.pop();
+            return Err(e);
+        }
+        Ok(id)
     }
 
     pub fn state(&self, setting: &Setting) -> Result<State, String> {
@@ -341,6 +372,7 @@ impl<B: Backend> Engine<B> {
         description: String,
         restarts: Vec<Restart>,
     ) -> Result<ApplyOutcome, String> {
+        let _lock = self.begin()?;
         // 1. Snapshot current values (None = absent).
         let mut changes: Vec<Change> = Vec::new();
         for p in &planned {
@@ -355,105 +387,134 @@ impl<B: Backend> Engine<B> {
                 label: Some(p.label.clone()),
             });
         }
-        // 2. Apply; on failure roll back what already changed.
-        for (i, change) in changes.iter().enumerate() {
-            if let Err(e) = self.write_change(change, &change.after) {
-                let rollback = self.rollback(&changes[..i]);
-                return Err(match rollback {
-                    Ok(()) => format!("apply failed ({e}); rolled back {i} change(s)"),
-                    Err(re) => format!("apply failed ({e}); rollback also failed ({re})"),
-                });
-            }
-        }
-        // 3. Read-back verify every value.
-        for change in &changes {
-            let now = self.backend.read(&change.key, &change.value_name)?;
-            if now != change.after {
-                let rollback = self.rollback(&changes);
-                return Err(match rollback {
-                    Ok(()) => format!(
-                        "verify failed for {} (wrote {:?}, read {:?}); rolled back",
-                        change.setting_id, change.after, now
-                    ),
-                    Err(re) => format!("verify failed and rollback failed ({re})"),
-                });
-            }
-        }
-        // 4. Log batch for undo.
+        // 2. Log the batch before the first write, so the old values are on
+        // disk if the app stops halfway.
         let mut restart_set: Vec<Restart> = Vec::new();
         for r in restarts {
             if r != Restart::None && !restart_set.contains(&r) {
                 restart_set.push(r);
             }
         }
-        let batch = Batch {
-            id: self.history.next_id(),
+        let batch_id = self.history.next_id();
+        self.history.batches.push(Batch {
+            id: batch_id,
             timestamp_unix: now_unix(),
             description: description.clone(),
-            changes,
+            changes: changes.clone(),
             restart: restart_set.clone(),
             undone: false,
-        };
-        let changed = batch.changes.len();
-        let batch_id = batch.id;
-        self.history.batches.push(batch);
-        self.history.save(&self.history_path)?;
+        });
+        if let Err(e) = self.history.save(&self.history_path) {
+            self.history.batches.pop();
+            return Err(format!("nothing was changed, history not saved ({e})"));
+        }
+        // 3. Apply. A failed write can be half done, so roll it back as well.
+        for (i, change) in changes.iter().enumerate() {
+            if let Err(e) = self.write_change(change, &change.after) {
+                return Err(self.roll_back(&changes[..=i], format!("apply failed ({e})")));
+            }
+        }
+        // 4. Read-back verify every value.
+        for change in &changes {
+            let error = match self.backend.read(&change.key, &change.value_name) {
+                Ok(now) if now == change.after => continue,
+                Ok(now) => format!("wrote {:?}, read {now:?}", change.after),
+                Err(e) => e,
+            };
+            let error = format!("verify failed for {} ({error})", change.setting_id);
+            return Err(self.roll_back(&changes, error));
+        }
         Ok(ApplyOutcome {
             batch_id,
             description,
-            changed_values: changed,
+            changed_values: changes.len(),
             restart_notes: restart_set.iter().filter_map(|r| r.note()).collect(),
         })
     }
 
     fn write_change(&mut self, change: &Change, target: &Option<Value>) -> Result<(), String> {
         match target {
+            // The old value can have another type than the catalog expects.
             Some(v) => self
                 .backend
-                .write(&change.key, &change.value_name, change.value_kind, v),
+                .write(&change.key, &change.value_name, v.kind(), v),
             None => self.backend.delete(&change.key, &change.value_name),
         }
     }
 
-    fn rollback(&mut self, changes: &[Change]) -> Result<(), String> {
-        for change in changes.iter().rev() {
-            self.write_change(change, &change.before)?;
+    /// Undo a failed batch and return the message for the user. The batch stays
+    /// in the history only if some values could not be put back.
+    fn roll_back(&mut self, written: &[Change], error: String) -> String {
+        match self.restore(written) {
+            Ok(()) => {
+                self.history.batches.pop();
+                // If this fails, undoing the batch later changes nothing.
+                let _ = self.history.save(&self.history_path);
+                format!("{error}; rolled back")
+            }
+            Err(e) => format!("{error}; rollback failed ({e}), try Undo in History"),
         }
-        Ok(())
+    }
+
+    /// Put every old value back. Goes on after an error, and judges by what is
+    /// stored afterwards.
+    fn restore(&mut self, changes: &[Change]) -> Result<(), String> {
+        let mut errors = Vec::new();
+        for change in changes.iter().rev() {
+            let written = self.write_change(change, &change.before);
+            let error = match self.backend.read(&change.key, &change.value_name) {
+                Ok(now) if now == change.before => continue,
+                Ok(now) => format!("expected {:?}, read {now:?}", change.before),
+                Err(e) => e,
+            };
+            let error = written.err().unwrap_or(error);
+            errors.push(format!("{}: {error}", change.setting_id));
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors.join("; "))
+        }
     }
 
     /// Undo the most recent not-yet-undone batch, restoring exact prior
     /// state including ABSENT values (deleted again, not defaulted).
     pub fn undo_last(&mut self) -> Result<ApplyOutcome, String> {
-        let id = self
-            .history
-            .last_undoable()
-            .map(|b| b.id)
-            .ok_or_else(|| "nothing to undo".to_string())?;
-        self.undo_batch(id)
+        self.history = History::load(&self.history_path)?;
+        let batches = &self.history.batches;
+        let next = (0..batches.len()).rev().find(|&i| {
+            !batches[i].undone
+                && !self.stuck.contains(&batches[i].id)
+                && self.history.blocked_by(i).is_none()
+        });
+        match next {
+            Some(i) => self.undo_batch(batches[i].id),
+            None if batches.iter().all(|b| b.undone) => Err("nothing to undo".to_string()),
+            None => Err("the changes that are left could not be undone, see History".to_string()),
+        }
     }
 
     /// Undo one specific batch by id (history page / CLI `history undo`).
     pub fn undo_batch(&mut self, batch_id: u64) -> Result<ApplyOutcome, String> {
+        let _lock = self.begin()?;
         let idx = self
             .history
             .batches
             .iter()
             .position(|b| b.id == batch_id && !b.undone)
             .ok_or_else(|| format!("batch #{batch_id} not found or already undone"))?;
+        if let Some(newer) = self.history.blocked_by(idx) {
+            return Err(format!(
+                "\"{}\" (#{}) changed the same setting later, undo that first",
+                newer.description, newer.id
+            ));
+        }
         let batch = self.history.batches[idx].clone();
-        for change in batch.changes.iter().rev() {
-            self.write_change(change, &change.before)?;
+        if let Err(e) = self.restore(&batch.changes) {
+            self.stuck.insert(batch_id);
+            return Err(format!("could not undo \"{}\" ({e})", batch.description));
         }
-        for change in &batch.changes {
-            let now = self.backend.read(&change.key, &change.value_name)?;
-            if now != change.before {
-                return Err(format!(
-                    "undo verify failed for {} (expected {:?}, read {:?})",
-                    change.setting_id, change.before, now
-                ));
-            }
-        }
+        self.stuck.remove(&batch_id);
         self.history.batches[idx].undone = true;
         self.history.save(&self.history_path)?;
         Ok(ApplyOutcome {

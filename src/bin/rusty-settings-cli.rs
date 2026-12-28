@@ -96,6 +96,9 @@ fn print_setting<B: Backend>(engine: &Engine<B>, s: &Setting) {
 }
 
 fn run<B: Backend>(mut engine: Engine<B>, opts: &Opts) -> Result<(), String> {
+    if let Some(notice) = engine.notice.take() {
+        eprintln!("Note: {notice}");
+    }
     let args: Vec<&str> = opts.args.iter().map(|s| s.as_str()).collect();
     match args.as_slice() {
         [] => {

@@ -1361,9 +1361,12 @@ fn main() {
                     );
                     #[cfg(not(windows))]
                     let (backend, build) = (Backend::default(), rusty_settings::DEFAULT_MOCK_BUILD);
-                    let engine =
+                    let mut engine =
                         Engine::new(catalog, backend, state_dir.join("history.json"), build)
                             .expect("engine");
+                    let status = engine.notice.take().unwrap_or_else(|| {
+                        "Ready. Every change is snapshot, verified and undoable.".into()
+                    });
                     #[cfg(windows)]
                     let system_light = rusty_settings::win::reg_read(
                         "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
@@ -1398,7 +1401,7 @@ fn main() {
                         favourites_path,
                         query: String::new(),
                         searching: false,
-                        status: "Ready. Every change is snapshot, verified and undoable.".into(),
+                        status,
                         focus: cx.focus_handle(),
                         system_light,
                         page_gen: 0,
