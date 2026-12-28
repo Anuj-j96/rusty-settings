@@ -22,7 +22,7 @@ mod theme;
 mod ui_font;
 
 use shim::{fluent_menu, glass, glass_watch, icons, look, settings, text_menu, themes};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use gpui_kit::assets::IconName as L;
@@ -387,9 +387,35 @@ struct V4App {
     audio_loading: bool,
     wifi: Option<rusty_settings::native::WifiSnapshot>,
     bt: Option<rusty_settings::native::BtSnapshot>,
-    native_loading: bool,
+    /// Pages that are being read; true = read again, the result is outdated.
+    native_loading: HashMap<String, bool>,
+    display_loaded: bool,
     brightness: Option<u8>,
     volume: Option<(f32, bool)>,
+}
+
+/// What one native page shows.
+enum NativeState {
+    Wifi(rusty_settings::native::WifiSnapshot),
+    Bluetooth(rusty_settings::native::BtSnapshot),
+    Display(Option<u8>, Option<(f32, bool)>),
+}
+
+impl NativeState {
+    fn read(page: &str) -> Self {
+        let mock = std::env::var("RS_V4_NATIVE_MOCK").as_deref() == Ok("1");
+        match page {
+            "Wi-Fi" if mock => Self::Wifi(rusty_settings::native::mock_wifi()),
+            "Wi-Fi" => Self::Wifi(rusty_settings::native::wifi_snapshot()),
+            "Bluetooth" if mock => Self::Bluetooth(rusty_settings::native::mock_bluetooth()),
+            "Bluetooth" => Self::Bluetooth(rusty_settings::native::bluetooth_snapshot()),
+            _ if mock => Self::Display(Some(70), Some((0.6, false))),
+            _ => Self::Display(
+                rusty_settings::native::brightness(),
+                rusty_settings::audio::master_volume(),
+            ),
+        }
+    }
 }
 
 impl V4App {
@@ -994,36 +1020,45 @@ impl V4App {
     }
 
     fn ensure_native(&mut self, cx: &mut Context<Self>) {
-        if self.native_loading || (self.wifi.is_some() && self.bt.is_some()) {
+        if !self.native_loaded() && !self.native_loading.contains_key(&self.page) {
+            self.load_native(self.page.clone(), cx);
+        }
+    }
+
+    fn native_loaded(&self) -> bool {
+        match self.page.as_str() {
+            "Wi-Fi" => self.wifi.is_some(),
+            "Bluetooth" => self.bt.is_some(),
+            _ => self.display_loaded,
+        }
+    }
+
+    /// Read only what `page` shows; the old values stay visible meanwhile.
+    fn load_native(&mut self, page: String, cx: &mut Context<Self>) {
+        if let Some(outdated) = self.native_loading.get_mut(&page) {
+            *outdated = true;
             return;
         }
-        self.native_loading = true;
+        self.native_loading.insert(page.clone(), false);
         cx.spawn(async move |this, cx| {
-            let (wifi, bt, brightness, volume) = cx
-                .background_spawn(async {
-                    if std::env::var("RS_V4_NATIVE_MOCK").as_deref() == Ok("1") {
-                        (
-                            rusty_settings::native::mock_wifi(),
-                            rusty_settings::native::mock_bluetooth(),
-                            Some(70),
-                            Some((0.6, false)),
-                        )
-                    } else {
-                        (
-                            rusty_settings::native::wifi_snapshot(),
-                            rusty_settings::native::bluetooth_snapshot(),
-                            rusty_settings::native::brightness(),
-                            rusty_settings::audio::master_volume(),
-                        )
-                    }
-                })
+            let shown = page.clone();
+            let state = cx
+                .background_spawn(async move { NativeState::read(&shown) })
                 .await;
             let _ = this.update(cx, |this, cx| {
-                this.wifi = Some(wifi);
-                this.bt = Some(bt);
-                this.brightness = brightness;
-                this.volume = volume;
-                this.native_loading = false;
+                if this.native_loading.remove(&page) == Some(true) {
+                    this.load_native(page, cx);
+                    return;
+                }
+                match state {
+                    NativeState::Wifi(wifi) => this.wifi = Some(wifi),
+                    NativeState::Bluetooth(bt) => this.bt = Some(bt),
+                    NativeState::Display(brightness, volume) => {
+                        this.brightness = brightness;
+                        this.volume = volume;
+                        this.display_loaded = true;
+                    }
+                }
                 cx.notify();
             });
         })
@@ -1035,6 +1070,11 @@ impl V4App {
         action: impl FnOnce() -> Result<String, String> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
+        let page = self.page.clone();
+        // A load that already runs would bring the old values back.
+        if let Some(outdated) = self.native_loading.get_mut(&page) {
+            *outdated = true;
+        }
         cx.spawn(async move |this, cx| {
             let result = cx.background_spawn(async move { action() }).await;
             let _ = this.update(cx, |this, cx| {
@@ -1042,11 +1082,18 @@ impl V4App {
                     Ok(m) => m,
                     Err(e) => format!("Failed: {e}"),
                 };
-                this.wifi = None;
-                this.bt = None;
-                this.ensure_native(cx);
+                this.load_native(page.clone(), cx);
                 cx.notify();
             });
+            // Windows answers before a network is connected or left.
+            if page == "Wi-Fi" {
+                for seconds in [2, 4] {
+                    cx.background_executor()
+                        .timer(std::time::Duration::from_secs(seconds))
+                        .await;
+                    let _ = this.update(cx, |this, cx| this.load_native(page.clone(), cx));
+                }
+            }
         })
         .detach();
     }
@@ -1065,13 +1112,11 @@ impl V4App {
             .hover(|s| s.bg(p.pressed))
             .child("Refresh")
             .on_click(cx.listener(|this, _, _, cx| {
-                this.wifi = None;
-                this.bt = None;
-                this.ensure_native(cx);
+                this.load_native(this.page.clone(), cx);
                 cx.notify();
             }))
             .into_any_element();
-        if self.native_loading && self.wifi.is_none() {
+        if !self.native_loaded() {
             out.push(
                 div()
                     .text_sm()
@@ -2546,7 +2591,8 @@ fn main() {
                             audio_loading: false,
                             wifi: None,
                             bt: None,
-                            native_loading: false,
+                            native_loading: HashMap::new(),
+                            display_loaded: false,
                             brightness: None,
                             volume: None,
                         }
