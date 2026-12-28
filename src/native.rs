@@ -3,7 +3,7 @@
 //! Directive: Rusty Settings replaces Windows Settings - changing a
 //! setting must not redirect to the inbuilt Settings app. This module
 //! implements the highest-value pages natively:
-//!   Wi-Fi      netsh wlan (list / connect saved profile / disconnect)
+//!   Wi-Fi      WLAN API (list / connect saved profile / disconnect)
 //!   Bluetooth  PnP device list (pairing stays OS-only, see audit doc)
 //!   Brightness WMI WmiMonitorBrightnessMethods via PowerShell CIM
 //!   Volume     Core Audio master volume (audio_win)
@@ -19,8 +19,8 @@ pub struct WifiNetwork {
     pub signal: Option<u8>,
     pub security: String,
     pub connected: bool,
-    /// A saved profile exists, so Connect works without a password.
-    pub saved: bool,
+    /// Name of the saved profile, so Connect works without a password.
+    pub profile: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -44,8 +44,6 @@ pub struct BtSnapshot {
     pub note: Option<String>,
 }
 
-pub type Runner<'a> = &'a dyn Fn(&[&str]) -> Result<String, String>;
-
 #[cfg_attr(not(windows), allow(dead_code))]
 fn run(program: &str, args: &[&str]) -> Result<String, String> {
     let out = Command::new(program)
@@ -66,11 +64,6 @@ fn run(program: &str, args: &[&str]) -> Result<String, String> {
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
-fn netsh(args: &[&str]) -> Result<String, String> {
-    run("netsh", args)
-}
-
-#[cfg_attr(not(windows), allow(dead_code))]
 fn powershell(script: &str) -> Result<String, String> {
     run(
         "powershell",
@@ -78,136 +71,10 @@ fn powershell(script: &str) -> Result<String, String> {
     )
 }
 
-/// Parse `netsh wlan show interfaces`.
-pub fn parse_interfaces(text: &str) -> (Option<String>, String, Option<String>) {
-    let mut name = None;
-    let mut state = String::new();
-    let mut ssid = None;
-    for line in text.lines() {
-        let Some((k, v)) = line.split_once(':') else {
-            continue;
-        };
-        let (k, v) = (k.trim().to_lowercase(), v.trim().to_string());
-        match k.as_str() {
-            "name" if name.is_none() => name = Some(v),
-            "state" => state = v,
-            // "SSID" but not "BSSID"
-            "ssid" if !v.is_empty() => ssid = Some(v),
-            _ => {}
-        }
-    }
-    (name, state, ssid)
-}
-
-/// Parse `netsh wlan show networks mode=bssid` (SSID blocks).
-pub fn parse_networks(text: &str) -> Vec<(String, Option<u8>, String)> {
-    let mut out: Vec<(String, Option<u8>, String)> = Vec::new();
-    let mut cur: Option<(String, Option<u8>, String)> = None;
-    for line in text.lines() {
-        let t = line.trim();
-        if let Some(rest) = t.strip_prefix("SSID ") {
-            if let Some(c) = cur.take() {
-                if !c.0.is_empty() {
-                    out.push(c);
-                }
-            }
-            if let Some((_, ssid)) = rest.split_once(':') {
-                cur = Some((ssid.trim().to_string(), None, String::new()));
-            }
-            continue;
-        }
-        let Some(c) = cur.as_mut() else { continue };
-        if let Some((k, v)) = t.split_once(':') {
-            match k.trim().to_lowercase().as_str() {
-                "signal" => {
-                    c.1 = v.trim().trim_end_matches('%').trim().parse::<u8>().ok();
-                }
-                "authentication" => c.2 = v.trim().to_string(),
-                _ => {}
-            }
-        }
-    }
-    if let Some(c) = cur.take() {
-        if !c.0.is_empty() {
-            out.push(c);
-        }
-    }
-    // Dedupe by SSID keeping strongest signal.
-    let mut dedup: Vec<(String, Option<u8>, String)> = Vec::new();
-    for n in out {
-        if let Some(e) = dedup.iter_mut().find(|e| e.0 == n.0) {
-            if n.1 > e.1 {
-                *e = n;
-            }
-        } else {
-            dedup.push(n);
-        }
-    }
-    dedup.sort_by_key(|n| std::cmp::Reverse(n.1.unwrap_or(0)));
-    dedup
-}
-
-/// Parse saved profile names from `netsh wlan show profiles`.
-pub fn parse_profiles(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    for line in text.lines() {
-        if let Some((k, v)) = line.split_once(':') {
-            if k.trim().to_lowercase().contains("profile") && !v.trim().is_empty() {
-                out.push(v.trim().to_string());
-            }
-        }
-    }
-    out
-}
-
-pub fn wifi_snapshot_with(runner: Runner) -> WifiSnapshot {
-    let interfaces = match runner(&["wlan", "show", "interfaces"]) {
-        Ok(t) => t,
-        Err(e) => {
-            return WifiSnapshot {
-                note: Some(format!("Wi-Fi status unavailable: {e}")),
-                ..Default::default()
-            }
-        }
-    };
-    let (interface, state, connected_ssid) = parse_interfaces(&interfaces);
-    if interface.is_none() {
-        return WifiSnapshot {
-            state,
-            note: Some(
-                "No Wi-Fi interface found on this PC (desktop without a wireless adapter?).".into(),
-            ),
-            ..Default::default()
-        };
-    }
-    let profiles = runner(&["wlan", "show", "profiles"])
-        .map(|t| parse_profiles(&t))
-        .unwrap_or_default();
-    let networks = runner(&["wlan", "show", "networks", "mode=bssid"])
-        .map(|t| parse_networks(&t))
-        .unwrap_or_default()
-        .into_iter()
-        .map(|(ssid, signal, security)| WifiNetwork {
-            connected: connected_ssid.as_deref() == Some(ssid.as_str()),
-            saved: profiles.iter().any(|p| p == &ssid),
-            ssid,
-            signal,
-            security,
-        })
-        .collect();
-    WifiSnapshot {
-        interface,
-        state,
-        connected_ssid,
-        networks,
-        note: None,
-    }
-}
-
 pub fn wifi_snapshot() -> WifiSnapshot {
     #[cfg(windows)]
     {
-        wifi_snapshot_with(&|args| netsh(args))
+        crate::wlan_win::snapshot()
     }
     #[cfg(not(windows))]
     {
@@ -220,20 +87,15 @@ pub fn wifi_snapshot() -> WifiSnapshot {
 
 /// Connect to a saved profile (no password prompt possible here;
 /// first-time join with password is Phase 2 / OS dialog).
-pub fn wifi_connect(ssid: &str) -> Result<String, String> {
+pub fn wifi_connect(profile: &str) -> Result<String, String> {
     #[cfg(windows)]
     {
-        let name = format!("name={ssid}");
-        let out = netsh(&["wlan", "connect", &name])?;
-        if out.to_lowercase().contains("successfully") {
-            Ok(format!("Connecting to {ssid}…"))
-        } else {
-            Err(out.trim().to_string())
-        }
+        crate::wlan_win::connect(profile)?;
+        Ok(format!("Connecting to {profile}…"))
     }
     #[cfg(not(windows))]
     {
-        let _ = ssid;
+        let _ = profile;
         Err("Wi-Fi control is only available on Windows".into())
     }
 }
@@ -241,12 +103,8 @@ pub fn wifi_connect(ssid: &str) -> Result<String, String> {
 pub fn wifi_disconnect() -> Result<String, String> {
     #[cfg(windows)]
     {
-        let out = netsh(&["wlan", "disconnect"])?;
-        if out.to_lowercase().contains("successfully") {
-            Ok("Wi-Fi disconnected".into())
-        } else {
-            Err(out.trim().to_string())
-        }
+        crate::wlan_win::disconnect()?;
+        Ok("Wi-Fi disconnected".into())
     }
     #[cfg(not(windows))]
     {
@@ -355,21 +213,21 @@ pub fn mock_wifi() -> WifiSnapshot {
                 signal: Some(92),
                 security: "WPA2-Personal".into(),
                 connected: true,
-                saved: true,
+                profile: Some("HomeNet-5G".into()),
             },
             WifiNetwork {
                 ssid: "HomeNet".into(),
                 signal: Some(74),
                 security: "WPA2-Personal".into(),
                 connected: false,
-                saved: true,
+                profile: Some("HomeNet".into()),
             },
             WifiNetwork {
                 ssid: "Neighbour".into(),
                 signal: Some(41),
                 security: "WPA3-Personal".into(),
                 connected: false,
-                saved: false,
+                profile: None,
             },
         ],
         note: Some("Preview with sample data - real networks appear on Windows.".into()),

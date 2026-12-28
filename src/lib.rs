@@ -22,6 +22,9 @@ pub mod prefs;
 pub mod profile;
 pub mod search;
 pub mod update;
+pub mod wlan;
+#[cfg(windows)]
+pub mod wlan_win;
 
 #[cfg(windows)]
 pub mod win;

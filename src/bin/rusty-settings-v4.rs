@@ -1112,7 +1112,7 @@ impl V4App {
                             ))
                             .into_any_element(),
                     );
-                    if w.connected_ssid.is_some() {
+                    if w.state == "connected" {
                         out.push(
                             div()
                                 .id("wifi-disconnect")
@@ -1132,13 +1132,16 @@ impl V4App {
                         );
                     }
                     for (i, n) in w.networks.iter().enumerate() {
-                        let ssid = n.ssid.clone();
                         let label = if n.connected {
                             "Connected"
-                        } else if n.saved {
+                        } else if n.profile.is_some() {
                             "Connect"
                         } else {
                             "Saved profile needed"
+                        };
+                        let detail = match n.signal {
+                            Some(s) => format!("{} · {s}%", n.security),
+                            None => n.security.clone(),
                         };
                         let mut row = h_flex()
                             .w_full()
@@ -1158,18 +1161,10 @@ impl V4App {
                                     .gap_0p5()
                                     .child(div().text_sm().child(n.ssid.clone()))
                                     .child(
-                                        div().text_xs().text_color(p.text_secondary).child(
-                                            format!(
-                                                "{} · {}%",
-                                                n.security,
-                                                n.signal
-                                                    .map(|s| s.to_string())
-                                                    .unwrap_or_else(|| "?".into())
-                                            ),
-                                        ),
+                                        div().text_xs().text_color(p.text_secondary).child(detail),
                                     ),
                             );
-                        if n.saved && !n.connected {
+                        if let Some(profile) = n.profile.clone().filter(|_| !n.connected) {
                             row = row.child(
                                 div()
                                     .id(("wifi-connect", i))
@@ -1181,9 +1176,9 @@ impl V4App {
                                     .text_sm()
                                     .child(label)
                                     .on_click(cx.listener(move |this, _, _, cx| {
-                                        let ssid = ssid.clone();
+                                        let profile = profile.clone();
                                         this.native_action(
-                                            move || rusty_settings::native::wifi_connect(&ssid),
+                                            move || rusty_settings::native::wifi_connect(&profile),
                                             cx,
                                         );
                                     })),
