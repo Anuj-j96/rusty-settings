@@ -41,9 +41,9 @@ use theme::Palette;
 #[cfg(windows)]
 type Backend = rusty_settings::backend::RegistryBackend;
 #[cfg(target_os = "linux")]
-type Backend = rusty_settings::backend::GsettingsBackend;
+type Backend = rusty_settings::backend::CachedBackend<rusty_settings::backend::GsettingsBackend>;
 #[cfg(target_os = "macos")]
-type Backend = rusty_settings::backend::DefaultsBackend;
+type Backend = rusty_settings::backend::CachedBackend<rusty_settings::backend::DefaultsBackend>;
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 type Backend = rusty_settings::backend::MockBackend;
 
@@ -87,6 +87,12 @@ impl rusty_settings::backend::Backend for AnyBackend {
         match self {
             AnyBackend::Platform(b) => b.name(),
             AnyBackend::Mock(b) => b.name(),
+        }
+    }
+    fn forget(&self) {
+        match self {
+            AnyBackend::Platform(b) => b.forget(),
+            AnyBackend::Mock(b) => b.forget(),
         }
     }
 }
@@ -364,6 +370,8 @@ fn badge(p: &Palette, text: &str) -> AnyElement {
 
 struct V4App {
     engine: Engine<AnyBackend>,
+    /// When the remembered values were last dropped in an inactive window.
+    asked_at: std::time::Instant,
     settings: AppSettings,
     settings_path: PathBuf,
     favourites: Favourites,
@@ -2071,7 +2079,21 @@ impl Render for V4App {
                 },
             )
             .detach();
+            // Settings changed in another app show up on return.
+            cx.observe_window_activation(window, |this, window, cx| {
+                if window.is_window_active() {
+                    rusty_settings::backend::Backend::forget(&this.engine.backend);
+                    cx.notify();
+                }
+            })
+            .detach();
             self.search_input = Some(input);
+        }
+        // Someone may use another settings app beside this window. The mouse
+        // over an inactive window then shows new values before the click.
+        if !window.is_window_active() && self.asked_at.elapsed().as_secs() >= 1 {
+            self.asked_at = std::time::Instant::now();
+            rusty_settings::backend::Backend::forget(&self.engine.backend);
         }
         let p = palette(window, &self.settings);
         let narrow = f32::from(window.bounds().size.width) < 760.0;
@@ -2518,6 +2540,7 @@ fn main() {
                         let favourites_path = state_dir.join("favourites.json");
                         V4App {
                             engine,
+                            asked_at: std::time::Instant::now(),
                             settings: app_settings,
                             settings_path,
                             favourites: Favourites::load(&favourites_path),

@@ -249,6 +249,7 @@ impl<B: Backend> Engine<B> {
         value: &str,
         force: bool,
     ) -> Result<ApplyOutcome, String> {
+        self.backend.forget();
         let setting = self
             .catalog
             .get(id)
@@ -269,6 +270,7 @@ impl<B: Backend> Engine<B> {
         actions: &[(String, String)],
         description: &str,
     ) -> Result<(ApplyOutcome, Vec<String>), String> {
+        self.backend.forget();
         let mut planned = Vec::new();
         let mut restarts = Vec::new();
         let mut skipped = Vec::new();
@@ -301,6 +303,7 @@ impl<B: Backend> Engine<B> {
     }
 
     pub fn apply_preset(&mut self, id: &str, force: bool) -> Result<ApplyOutcome, String> {
+        self.backend.forget();
         let preset = self
             .catalog
             .preset(id)
@@ -341,7 +344,8 @@ impl<B: Backend> Engine<B> {
         description: String,
         restarts: Vec<Restart>,
     ) -> Result<ApplyOutcome, String> {
-        // 1. Snapshot current values (None = absent).
+        // 1. Snapshot current values (None = absent). The callers dropped the
+        // remembered ones, so the label and the snapshot show the same value.
         let mut changes: Vec<Change> = Vec::new();
         for p in &planned {
             let before = self.backend.read(&p.key, &p.value_name)?;
@@ -435,6 +439,7 @@ impl<B: Backend> Engine<B> {
 
     /// Undo one specific batch by id (history page / CLI `history undo`).
     pub fn undo_batch(&mut self, batch_id: u64) -> Result<ApplyOutcome, String> {
+        self.backend.forget();
         let idx = self
             .history
             .batches

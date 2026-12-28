@@ -1,4 +1,5 @@
 use crate::model::{Value, ValueKind};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -19,6 +20,8 @@ pub trait Backend {
     /// Delete the value. Deleting an absent value is Ok.
     fn delete(&mut self, key: &str, value_name: &str) -> Result<(), String>;
     fn name(&self) -> &'static str;
+    /// Drop remembered values: the next read asks the system.
+    fn forget(&self) {}
 }
 
 fn map_key(key: &str, value_name: &str) -> String {
@@ -230,6 +233,67 @@ impl Backend for RegistryBackend {
 // The command runner is injectable so tests use a mock script - tests
 // never touch the real desktop settings.
 // ---------------------------------------------------------------------------
+
+/// Remembers every read (errors too) until that value is written or
+/// `forget` is called: setting_card reads state on every render, and each
+/// gsettings/defaults read starts a process.
+#[derive(Default)]
+pub struct CachedBackend<B> {
+    inner: B,
+    /// (key, value name) -> read result. Both are case-sensitive here.
+    reads: RefCell<HashMap<(String, String), ReadResult>>,
+}
+
+type ReadResult = Result<Option<Value>, String>;
+
+impl<B> CachedBackend<B> {
+    pub fn new(inner: B) -> Self {
+        Self {
+            inner,
+            reads: RefCell::default(),
+        }
+    }
+    fn drop_read(&self, key: &str, value_name: &str) {
+        self.reads
+            .borrow_mut()
+            .remove(&(key.to_string(), value_name.to_string()));
+    }
+}
+
+impl<B: Backend> Backend for CachedBackend<B> {
+    fn read(&self, key: &str, value_name: &str) -> Result<Option<Value>, String> {
+        let id = (key.to_string(), value_name.to_string());
+        if let Some(result) = self.reads.borrow().get(&id) {
+            return result.clone();
+        }
+        let result = self.inner.read(key, value_name);
+        self.reads.borrow_mut().insert(id, result.clone());
+        result
+    }
+    fn write(
+        &mut self,
+        key: &str,
+        value_name: &str,
+        kind: ValueKind,
+        value: &Value,
+    ) -> Result<(), String> {
+        // Also after a failed write: the engine's read-back must be real.
+        let result = self.inner.write(key, value_name, kind, value);
+        self.drop_read(key, value_name);
+        result
+    }
+    fn delete(&mut self, key: &str, value_name: &str) -> Result<(), String> {
+        let result = self.inner.delete(key, value_name);
+        self.drop_read(key, value_name);
+        result
+    }
+    fn name(&self) -> &'static str {
+        self.inner.name()
+    }
+    fn forget(&self) {
+        self.reads.borrow_mut().clear();
+    }
+}
 
 pub type CommandRunner = Box<dyn Fn(&[&str]) -> Result<String, String>>;
 
