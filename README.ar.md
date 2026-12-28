@@ -59,7 +59,7 @@ Rusty Settings هو تطبيق صغير ومجاني ومفتوح المصدر،
 |---|---|
 | Windows | `RustySettings-Setup.exe` (المثبّت) - أو `RustySettings-Windows-Portable.zip` إذا كنت لا تريد التثبيت |
 | Linux | `RustySettings-Linux-x86_64.AppImage` - أو `RustySettings-Linux.tar.gz` |
-| macOS | `RustySettings-macOS.zip` |
+| macOS | `RustySettings-macOS.zip` (Apple Silicon) |
 
 > **ملاحظة Windows:** المثبّت غير موقّع برمجيًا بعد، لذلك قد يعرض Windows تحذير "ناشر غير معروف". انقر على **مزيد من المعلومات ← التشغيل على أي حال**.
 >

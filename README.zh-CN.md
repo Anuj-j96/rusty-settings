@@ -59,7 +59,7 @@ Rusty Settings 是一个小巧、免费、开源的应用，它把几百个电�
 |---|---|
 | Windows | `RustySettings-Setup.exe`（安装程序） -  或者，如果你不想安装，用 `RustySettings-Windows-Portable.zip` |
 | Linux | `RustySettings-Linux-x86_64.AppImage` - 或者 `RustySettings-Linux.tar.gz` |
-| macOS | `RustySettings-macOS.zip` |
+| macOS | `RustySettings-macOS.zip` (Apple Silicon) |
 
 > **Windows 注意：** 安装程序还没有代码签名，所以 Windows 可能会显示“未知发布者”警告。点击 **更多信息 → 仍要运行**。
 >

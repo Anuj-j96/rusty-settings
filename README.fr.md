@@ -63,7 +63,7 @@ Choisis le fichier pour ton ordinateur :
 |---|---|
 | Windows | `RustySettings-Setup.exe` (installateur) - ou `RustySettings-Windows-Portable.zip` si tu ne veux pas installer |
 | Linux | `RustySettings-Linux-x86_64.AppImage` - ou `RustySettings-Linux.tar.gz` |
-| macOS | `RustySettings-macOS.zip` |
+| macOS | `RustySettings-macOS.zip` (Apple Silicon) |
 
 > **Note Windows :** l'installateur n'est pas encore signé, donc Windows peut
 > afficher un avertissement « éditeur inconnu ». Clique sur **Plus d'informations → Exécuter quand même**.

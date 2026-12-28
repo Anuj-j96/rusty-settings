@@ -64,7 +64,7 @@ Rusty Settings - это небольшое бесплатное приложен
 |---|---|
 | Windows | `RustySettings-Setup.exe` (установщик) - или `RustySettings-Windows-Portable.zip`, если вы не хотите устанавливать |
 | Linux | `RustySettings-Linux-x86_64.AppImage` - или `RustySettings-Linux.tar.gz` |
-| macOS | `RustySettings-macOS.zip` |
+| macOS | `RustySettings-macOS.zip` (Apple Silicon) |
 
 > **Примечание для Windows:** установщик пока не подписан кодом,
 > поэтому Windows может показать предупреждение о «неизвестном
