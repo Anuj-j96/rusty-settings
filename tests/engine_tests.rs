@@ -199,7 +199,8 @@ fn preset_batch_undo() {
     let preset = e.catalog.preset("privacy-basic").unwrap().clone();
     let preview = e.preset_preview(&preset).unwrap();
     assert_eq!(preview.len(), 5);
-    let outcome = e.apply_preset("privacy-basic", false).unwrap();
+    let (outcome, skipped) = e.apply_preset("privacy-basic", false).unwrap();
+    assert!(skipped.is_empty());
     // 1 + 1 + 3 (suggested content) + 1 + 1 = 7 registry values.
     assert_eq!(outcome.changed_values, 7);
     let ad = e.catalog.get("privacy.advertising_id").unwrap().clone();
@@ -207,6 +208,30 @@ fn preset_batch_undo() {
     e.undo_last().unwrap();
     // Everything was absent before; everything absent again.
     assert!(e.backend.values.is_empty());
+}
+
+#[test]
+fn preset_names_the_steps_it_skips() {
+    let mut e = engine("preset_skipped", 26100);
+    let preset = e.catalog.preset("privacy-max").unwrap().clone();
+    let admin: Vec<String> = preset
+        .actions
+        .iter()
+        .map(|a| e.catalog.get(&a.setting).unwrap())
+        .filter(|s| s.admin)
+        .map(|s| s.title.clone())
+        .collect();
+    assert!(!admin.is_empty());
+    let marked = e
+        .preset_preview(&preset)
+        .unwrap()
+        .iter()
+        .filter(|l| l.ends_with("[skipped: needs admin]"))
+        .count();
+    assert_eq!(marked, admin.len());
+    let (_, skipped) = e.apply_preset("privacy-max", false).unwrap();
+    assert_eq!(skipped.len(), admin.len());
+    assert!(skipped[0].starts_with(&admin[0]), "{skipped:?}");
 }
 
 #[test]

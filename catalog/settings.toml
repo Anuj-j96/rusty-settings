@@ -2706,7 +2706,7 @@ action="task:\\Microsoft\\Windows\\Feedback\\Siuf\\DmClientOnScenarioDownload"
 [[preset]]
 id="privacy-max"
 title="Privacy Max (admin)"
-description="Privacy Deep plus machine policies: telemetry Basic, activity history off, consumer features off, telemetry services/tasks off. Needs admin (UAC) and offers a restore point first."
+description="Privacy Deep plus machine policies: telemetry Basic, activity history off, consumer features off, telemetry services/tasks off. The machine policies need admin rights, which the app cannot ask for yet, so it skips them."
 [[preset.actions]]
 setting="privacy.advertising_id"
 value="off"

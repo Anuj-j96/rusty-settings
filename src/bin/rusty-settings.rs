@@ -1063,10 +1063,10 @@ impl Render for RustyApp {
                                         .text_color(rgb(0xffffff))
                                         .on_click(cx.listener(move |app, _, _, cx| {
                                             match app.engine.apply_preset(&pid, false) {
-                                                Ok(o) => {
+                                                Ok((o, skipped)) => {
                                                     app.status = format!(
-                                                    "{} - {} value(s) verified. Undo available.",
-                                                    o.description, o.changed_values
+                                                    "{} - {} value(s) verified, {} step(s) skipped. Undo available.",
+                                                    o.description, o.changed_values, skipped.len()
                                                 )
                                                 }
                                                 Err(e) => app.status = e,
