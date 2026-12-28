@@ -4079,6 +4079,7 @@ keywords=["copilot","ai"]
 risk="caution"
 kind="toggle"
 restart="none"
+admin=true
 [[setting.targets]]
 key="Software\\Policies\\Microsoft\\Windows\\WindowsCopilot"
 value_name="TurnOffWindowsCopilot"
@@ -4095,6 +4096,7 @@ keywords=["edge","sidebar","copilot"]
 risk="caution"
 kind="toggle"
 restart="none"
+admin=true
 [[setting.targets]]
 key="Software\\Policies\\Microsoft\\Edge"
 value_name="HubsSidebarEnabled"
@@ -4111,6 +4113,7 @@ keywords=["edge","rewards"]
 risk="caution"
 kind="toggle"
 restart="none"
+admin=true
 [[setting.targets]]
 key="Software\\Policies\\Microsoft\\Edge"
 value_name="ShowMicrosoftRewards"

@@ -38,7 +38,7 @@ fn catalog_is_valid_and_sized() {
     assert_eq!(catalog.presets.len(), 8);
     assert_eq!(
         catalog.settings.iter().filter(|s| s.admin).count(),
-        62,
+        65,
         "ADMIN entries badged until helper"
     );
     // Unique ids enforced by validate(); spot-check key entries exist.

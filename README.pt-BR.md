@@ -50,9 +50,9 @@ outra coisa, abre a página certa do sistema para você.
 
 | Sistema | Configurações incluídas | Status |
 |---|---|---|
-| **Windows 10 / 11** | 265 configurações | ✅ Pronto |
+| **Windows 10 / 11** | 224 configurações | ✅ Pronto |
 | **Linux (GNOME)** | 60 configurações | 🧪 Beta |
-| **macOS** | 45 configurações | 🧪 Beta |
+| **macOS** | 41 configurações | 🧪 Beta |
 
 ## ⬇️ Baixar
 

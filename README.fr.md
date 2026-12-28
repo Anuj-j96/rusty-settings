@@ -49,9 +49,9 @@ page du système pour toi.
 
 | Système | Réglages inclus | État |
 |---|---|---|
-| **Windows 10 / 11** | 265 réglages | ✅ Prêt |
+| **Windows 10 / 11** | 224 réglages | ✅ Prêt |
 | **Linux (GNOME)** | 60 réglages | 🧪 Bêta |
-| **macOS** | 45 réglages | 🧪 Bêta |
+| **macOS** | 41 réglages | 🧪 Bêta |
 
 ## ⬇️ Télécharger
 

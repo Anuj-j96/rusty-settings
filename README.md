@@ -47,7 +47,7 @@ system page for you.
 
 | System | Settings included | Status |
 |---|---|---|
-| **Windows 10 / 11** | 224 settings - 184 native, 40 remaining Windows links | ✅ Ready |
+| **Windows 10 / 11** | 224 settings - 119 you can change here, 65 that need admin rights (not available yet), 40 links to Windows Settings | ✅ Ready |
 | **Linux (GNOME)** | 60 settings | 🧪 Beta |
 | **macOS** | 41 settings | 🧪 Beta |
 
