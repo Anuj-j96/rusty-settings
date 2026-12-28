@@ -128,7 +128,7 @@ impl Backend for FileBackend {
 /// Real HKCU registry backend (Windows only, direct Win32 FFI, no crates).
 /// Also dispatches the two non-registry catalog keys:
 ///   "powercfg:lid"  -> lid-close action via powercfg (issue #5)
-///   "audio:app"     -> per-app persisted output, value_name = pid,
+///   "audio:app"     -> per-app persisted output, value_name = program path,
 ///                      Value::Text(device id, "" = system default)
 /// Lid reads are cached: setting_card reads state on every render and
 /// spawning powercfg per render would freeze the UI (v4.0.0 lesson).
@@ -137,6 +137,11 @@ impl Backend for FileBackend {
 #[derive(Default)]
 pub struct RegistryBackend {
     lid_cache: std::cell::RefCell<Option<(std::time::Instant, crate::power::LidState)>>,
+}
+
+#[cfg(windows)]
+fn audio_pid(exe: &str) -> Result<u32, String> {
+    crate::audio::session_pid(&crate::audio::snapshot().apps, exe)
 }
 
 #[cfg(windows)]
@@ -167,9 +172,7 @@ impl Backend for RegistryBackend {
             return Ok(Some(Value::Dword(action.index())));
         }
         if key == "audio:app" {
-            let pid: u32 = value_name
-                .parse()
-                .map_err(|_| format!("audio:app value_name must be a pid, got {value_name}"))?;
+            let pid = audio_pid(value_name)?;
             return Ok(Some(Value::Text(crate::audio::persisted_output(pid)?)));
         }
         crate::win::reg_read(key, value_name)
@@ -188,9 +191,7 @@ impl Backend for RegistryBackend {
             return Ok(());
         }
         if key == "audio:app" {
-            let pid: u32 = value_name
-                .parse()
-                .map_err(|_| format!("audio:app value_name must be a pid, got {value_name}"))?;
+            let pid = audio_pid(value_name)?;
             let Value::Text(device) = value else {
                 return Err("audio:app value must be a device id string".to_string());
             };
@@ -212,8 +213,7 @@ impl Backend for RegistryBackend {
             );
         }
         if key == "audio:app" {
-            let pid: u32 = value_name.parse().unwrap_or(0);
-            return crate::audio::set_app_output(pid, None);
+            return crate::audio::set_app_output(audio_pid(value_name)?, None);
         }
         crate::win::reg_delete(key, value_name)
     }

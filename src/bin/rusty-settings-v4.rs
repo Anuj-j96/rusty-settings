@@ -924,8 +924,9 @@ impl V4App {
         out
     }
 
-    /// Route one app off-UI-thread; on success record a history batch
-    /// (undo restores the previous device / system default).
+    /// Record a history batch (undo restores the previous device /
+    /// system default), then route the app off-UI-thread. No undo on
+    /// disk = no change; a failed change takes its batch out again.
     fn set_audio_output(
         &mut self,
         app: rusty_settings::audio::AppSession,
@@ -937,6 +938,42 @@ impl V4App {
         let after_id = device_id.clone().unwrap_or_default();
         if before_id == after_id {
             self.status = format!("{} already plays on {}", app.app, app.current_label);
+            cx.notify();
+            return;
+        }
+        if app.exe.is_empty() {
+            self.status = format!(
+                "Failed: could not read the program name of {}, so undo would not work",
+                app.app
+            );
+            cx.notify();
+            return;
+        }
+        let label = format!(
+            "{}: {} \u{2192} {}",
+            app.app, app.current_label, device_label
+        );
+        let batch_id = self.engine.history.next_id();
+        let batch = rusty_settings::history::Batch {
+            id: batch_id,
+            timestamp_unix: rusty_settings::history::now_unix(),
+            description: label.clone(),
+            changes: vec![rusty_settings::history::Change {
+                setting_id: "audio.per_app".into(),
+                key: "audio:app".into(),
+                value_name: app.exe.clone(),
+                value_kind: rusty_settings::model::ValueKind::String,
+                before: Some(rusty_settings::model::Value::Text(before_id)),
+                after: Some(rusty_settings::model::Value::Text(after_id)),
+                label: Some(label.clone()),
+            }],
+            restart: Vec::new(),
+            undone: false,
+        };
+        self.engine.history.batches.push(batch);
+        if let Err(e) = self.engine.history.save(&self.engine.history_path) {
+            self.engine.history.batches.retain(|b| b.id != batch_id);
+            self.status = format!("Failed: {e}");
             cx.notify();
             return;
         }
@@ -956,34 +993,16 @@ impl V4App {
             let _ = this.update(cx, |this, cx| {
                 match result {
                     Ok(()) => {
-                        let label = format!(
-                            "{}: {} \u{2192} {}",
-                            app.app, app.current_label, device_label
-                        );
-                        let batch = rusty_settings::history::Batch {
-                            id: this.engine.history.next_id(),
-                            timestamp_unix: rusty_settings::history::now_unix(),
-                            description: label.clone(),
-                            changes: vec![rusty_settings::history::Change {
-                                setting_id: "audio.per_app".into(),
-                                key: "audio:app".into(),
-                                value_name: app.pid.to_string(),
-                                value_kind: rusty_settings::model::ValueKind::String,
-                                before: Some(rusty_settings::model::Value::Text(before_id.clone())),
-                                after: Some(rusty_settings::model::Value::Text(after_id.clone())),
-                                label: Some(label.clone()),
-                            }],
-                            restart: Vec::new(),
-                            undone: false,
-                        };
-                        this.engine.history.batches.push(batch);
-                        let _ = this.engine.history.save(&this.engine.history_path);
                         this.status = format!("{label} - undo available in History");
                         this.audio = None;
                         this.ensure_audio(cx);
                     }
                     Err(e) => {
                         this.status = format!("Failed: {e}");
+                        this.engine.history.batches.retain(|b| b.id != batch_id);
+                        if let Err(se) = this.engine.history.save(&this.engine.history_path) {
+                            this.status = format!("Failed: {e}; history not updated ({se})");
+                        }
                     }
                 }
                 cx.notify();

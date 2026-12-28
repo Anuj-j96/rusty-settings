@@ -2,7 +2,7 @@
 //! old→new labels. Mock runners only - never touches the real power
 //! scheme or audio devices.
 use rusty_settings::audio::{
-    current_label, mock_snapshot, pack, query_matches_audio, unpack, AudioDevice,
+    current_label, mock_snapshot, pack, query_matches_audio, session_pid, unpack, AudioDevice,
 };
 use rusty_settings::backend::MockBackend;
 use rusty_settings::catalog::Catalog;
@@ -201,6 +201,25 @@ fn audio_device_path_round_trip() {
         is_default: false,
     }];
     assert_eq!(current_label(Some(unpack(path)), &devices), "Headphones");
+}
+
+#[test]
+fn audio_history_finds_app_by_program_path() {
+    let mut apps = mock_snapshot().apps;
+    let discord = r"C:\Program Files\Discord\Discord.exe";
+    assert_eq!(session_pid(&apps, discord), Ok(4100));
+    assert_eq!(session_pid(&apps, &discord.to_uppercase()), Ok(4100));
+    // The same file name in another folder is another app.
+    apps[0].exe = r"D:\Tools\Discord.exe".into();
+    assert_eq!(
+        session_pid(&apps, discord).unwrap_err(),
+        "Discord.exe is not playing audio; start it and undo again"
+    );
+    // Entries of older versions hold the process ID.
+    assert!(session_pid(&apps, "4100")
+        .unwrap_err()
+        .contains("recorded by process number"));
+    assert!(session_pid(&apps, "").is_err());
 }
 
 #[test]

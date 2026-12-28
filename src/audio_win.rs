@@ -357,6 +357,7 @@ fn set_role(pid: u32, role: i32, device_id: Option<&str>) -> Result<(), String> 
     }
 }
 
+/// Full path of the program that runs as `pid`.
 fn process_exe(pid: u32) -> Option<String> {
     const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
     unsafe {
@@ -371,8 +372,7 @@ fn process_exe(pid: u32) -> Option<String> {
         if success == 0 {
             return None;
         }
-        let path = String::from_utf16_lossy(&buf[..size as usize]);
-        Some(path.rsplit(['\\', '/']).next().unwrap_or(&path).to_string())
+        Some(String::from_utf16_lossy(&buf[..size as usize]))
     }
 }
 
@@ -641,7 +641,8 @@ pub fn snapshot() -> AudioSnapshot {
         let app = if !raw.display_name.trim().is_empty() && !raw.display_name.starts_with('@') {
             raw.display_name.clone()
         } else if !exe.is_empty() {
-            exe.trim_end_matches(".exe")
+            crate::audio::file_name(&exe)
+                .trim_end_matches(".exe")
                 .trim_end_matches(".EXE")
                 .to_string()
         } else {
