@@ -68,6 +68,7 @@ const IID_POLICY_CONFIG_FACTORY: Guid = guid(
 );
 /// PolicyConfigClient CLSID - fallback activation path for the factory.
 /// Build >=21390 (Win11) factory IID; Win10 uses IID_POLICY_CONFIG_FACTORY.
+#[allow(dead_code)]
 const IID_POLICY_CONFIG_FACTORY_WIN11: Guid = guid(
     0xAB3D4648,
     0xE242,
@@ -144,6 +145,7 @@ struct Combase {
 }
 
 /// Resolve combase.dll entry points; None = unavailable on this build.
+#[allow(clippy::missing_transmute_annotations)] // the field types name the targets
 fn combase() -> Option<Combase> {
     unsafe {
         let dll: Vec<u16> = "combase.dll".encode_utf16().chain([0]).collect();
@@ -670,8 +672,7 @@ pub fn snapshot() -> AudioSnapshot {
             current_label: label,
         });
     }
-    snap.apps
-        .sort_by(|a, b| a.app.to_lowercase().cmp(&b.app.to_lowercase()));
+    snap.apps.sort_by_key(|a| a.app.to_lowercase());
     if snap.apps.is_empty() && snap.note.is_none() {
         snap.note = Some(
             "No apps are playing audio right now. Start playback in an app, then Refresh.".into(),

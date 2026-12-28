@@ -6,20 +6,35 @@
 //! select_box dropdowns, working search.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+// Copied from RustyFiles. Not formatted or linted here, so that a newer copy shows only real changes.
 #[path = "../v4/accent.rs"]
+#[allow(dead_code, clippy::all)]
+#[rustfmt::skip]
 mod accent;
 #[path = "../v4/liquid.rs"]
+#[allow(dead_code, clippy::all)]
+#[rustfmt::skip]
 mod liquid;
 #[path = "../v4/select_box.rs"]
+#[allow(dead_code, clippy::all)]
+#[rustfmt::skip]
 mod select_box;
 #[path = "../v4/settings_find.rs"]
+#[allow(dead_code, clippy::all)]
+#[rustfmt::skip]
 mod settings_find;
-#[path = "../v4/shim.rs"]
-mod shim;
 #[path = "../v4/theme.rs"]
+#[allow(dead_code, clippy::all)]
+#[rustfmt::skip]
 mod theme;
 #[path = "../v4/ui_font.rs"]
+#[allow(dead_code, clippy::all)]
+#[rustfmt::skip]
 mod ui_font;
+// Stand-ins for the parts of RustyFiles that the copied files refer to.
+#[path = "../v4/shim.rs"]
+#[allow(dead_code)]
+mod shim;
 
 use shim::{fluent_menu, glass, glass_watch, icons, look, settings, text_menu, themes};
 use std::collections::HashSet;
@@ -104,9 +119,10 @@ fn open_uri(cx: &mut App, uri: &str) {
     }
     #[cfg(target_os = "macos")]
     {
+        let _ = cx;
         let _ = std::process::Command::new("open").arg(uri).spawn();
-        return;
     }
+    #[cfg(not(target_os = "macos"))]
     cx.open_url(uri);
 }
 
@@ -614,15 +630,11 @@ impl V4App {
                                     .justify_center()
                                     .rounded(theme::RADIUS_SM)
                                     .hover(|s| s.bg(p.hover))
-                                    .child(
-                                        Icon::new(if fav { L::Star } else { L::Star })
-                                            .size(px(15.))
-                                            .text_color(if fav {
-                                                p.accent
-                                            } else {
-                                                p.text_tertiary
-                                            }),
-                                    )
+                                    .child(Icon::new(L::Star).size(px(15.)).text_color(if fav {
+                                        p.accent
+                                    } else {
+                                        p.text_tertiary
+                                    }))
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         let now = this.favourites.toggle(&sid);
                                         let _ = this.favourites.save(&this.favourites_path);
@@ -1157,17 +1169,15 @@ impl V4App {
                                     .min_w_0()
                                     .gap_0p5()
                                     .child(div().text_sm().child(n.ssid.clone()))
-                                    .child(
-                                        div().text_xs().text_color(p.text_secondary).child(
-                                            format!(
+                                    .child(div().text_xs().text_color(p.text_secondary).child(
+                                        format!(
                                                 "{} · {}%",
                                                 n.security,
                                                 n.signal
                                                     .map(|s| s.to_string())
                                                     .unwrap_or_else(|| "?".into())
                                             ),
-                                        ),
-                                    ),
+                                    )),
                             );
                         if n.saved && !n.connected {
                             row = row.child(
@@ -1655,7 +1665,7 @@ impl V4App {
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.status = match this.engine.undo_last() {
                                 Ok(out) => out.description,
-                                Err(e) => format!("{e}"),
+                                Err(e) => e.to_string(),
                             };
                             cx.notify();
                         }))
