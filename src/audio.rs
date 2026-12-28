@@ -53,6 +53,20 @@ impl AudioSnapshot {
     }
 }
 
+const PATH_PREFIX: &str = r"\\?\SWD#MMDEVAPI#";
+const PATH_SUFFIX: &str = "#{e6327cad-dcec-4949-ae8a-991e976a79d2}";
+
+/// Endpoint id -> device path, the form the policy factory stores.
+pub fn pack(id: &str) -> String {
+    format!("{PATH_PREFIX}{}{PATH_SUFFIX}", unpack(id))
+}
+
+/// Device path -> endpoint id; an id without the wrapping stays as is.
+pub fn unpack(path: &str) -> &str {
+    let id = path.strip_prefix(PATH_PREFIX).unwrap_or(path);
+    id.strip_suffix(PATH_SUFFIX).unwrap_or(id)
+}
+
 /// Resolve the "plays now" label: persisted device if it still exists,
 /// else the system default (e.g. headset unplugged -> falls back).
 pub fn current_label(routed_device_id: Option<&str>, devices: &[AudioDevice]) -> String {

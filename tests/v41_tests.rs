@@ -1,7 +1,9 @@
 //! v4.1 tests: lid-close (powercfg) + per-app audio model + history
 //! old→new labels. Mock runners only - never touches the real power
 //! scheme or audio devices.
-use rusty_settings::audio::{current_label, mock_snapshot, query_matches_audio, AudioDevice};
+use rusty_settings::audio::{
+    current_label, mock_snapshot, pack, query_matches_audio, unpack, AudioDevice,
+};
 use rusty_settings::backend::MockBackend;
 use rusty_settings::catalog::Catalog;
 use rusty_settings::engine::Engine;
@@ -181,6 +183,24 @@ fn audio_current_label_unplug_fallback() {
         current_label(Some("hp"), &only_speakers),
         "Speakers (saved device unavailable)"
     );
+}
+
+#[test]
+fn audio_device_path_round_trip() {
+    let id = "{0.0.0.00000000}.{01234567-89ab-cdef-0123-456789abcdef}";
+    let path = "\\\\?\\SWD#MMDEVAPI#{0.0.0.00000000}.{01234567-89ab-cdef-0123-456789abcdef}\
+        #{e6327cad-dcec-4949-ae8a-991e976a79d2}";
+    assert_eq!(pack(id), path);
+    assert_eq!(pack(path), path);
+    assert_eq!(unpack(path), id);
+    assert_eq!(unpack(id), id);
+    assert_eq!(unpack(""), "");
+    let devices = vec![AudioDevice {
+        id: id.into(),
+        name: "Headphones".into(),
+        is_default: false,
+    }];
+    assert_eq!(current_label(Some(unpack(path)), &devices), "Headphones");
 }
 
 #[test]

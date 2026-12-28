@@ -7,19 +7,20 @@
 //! IAudioSessionControl2 (running app sessions + process ids).
 //!
 //! Per-app routing uses the undocumented IAudioPolicyConfigFactory
-//! (IID 2A59116D-6C4F-45E0-A74F-707E3FEF9258), the interface Windows'
+//! (its IID differs between Windows 10 and 11), the interface Windows'
 //! own Settings volume mixer uses since Windows 10:
 //!   SetPersistedDefaultAudioEndpoint(pid, flow, role, deviceId)
 //!   GetPersistedDefaultAudioEndpoint(pid, flow, role, &deviceId)
-//! deviceId is an HSTRING endpoint id; null clears back to default.
+//! deviceId is an HSTRING device path (see audio::pack); null clears
+//! back to default.
 //! Activated via RoGetActivationFactory on the runtime class
-//! "Windows.Media.Internal.AudioPolicyConfig", with a
-//! CoCreateInstance fallback. If both fail, snapshot() reports
-//! can_route=false and the UI offers the native volume mixer instead
-//! of faking success. Every HRESULT is checked; nothing panics.
+//! "Windows.Media.Internal.AudioPolicyConfig". If that fails,
+//! snapshot() reports can_route=false and the UI offers the native
+//! volume mixer instead of faking success. Every HRESULT is checked;
+//! nothing panics.
 #![cfg(windows)]
 
-use crate::audio::{current_label, AppSession, AudioDevice, AudioSnapshot};
+use crate::audio::{current_label, pack, unpack, AppSession, AudioDevice, AudioSnapshot};
 use std::ffi::c_void;
 
 type Hresult = i32;
@@ -66,19 +67,12 @@ const IID_POLICY_CONFIG_FACTORY: Guid = guid(
     0x45E0,
     [0xA7, 0x4F, 0x70, 0x7E, 0x3F, 0xEF, 0x92, 0x58],
 );
-/// PolicyConfigClient CLSID - fallback activation path for the factory.
 /// Build >=21390 (Win11) factory IID; Win10 uses IID_POLICY_CONFIG_FACTORY.
 const IID_POLICY_CONFIG_FACTORY_WIN11: Guid = guid(
     0xAB3D4648,
     0xE242,
     0x459F,
     [0xB0, 0x2F, 0x54, 0x1C, 0x70, 0x30, 0x63, 0x24],
-);
-const CLSID_POLICY_CONFIG_CLIENT: Guid = guid(
-    0x870AF99C,
-    0x171D,
-    0x4F9E,
-    [0xAF, 0x0D, 0xE6, 0x3D, 0xF4, 0x0C, 0x2B, 0xC9],
 );
 /// PKEY_Device_FriendlyName fmtid.
 const PKEY_FRIENDLY_NAME: Guid = guid(
@@ -274,13 +268,16 @@ fn init_winrt() {
 fn policy_factory() -> Option<Com> {
     init_winrt();
     init_com();
-    // Primary: WinRT activation of the internal runtime class.
+    let iid = if crate::win::windows_build() >= 21390 {
+        &IID_POLICY_CONFIG_FACTORY_WIN11
+    } else {
+        &IID_POLICY_CONFIG_FACTORY
+    };
     if let Some(class_id) = hstring("Windows.Media.Internal.AudioPolicyConfig") {
         let mut out: *mut c_void = std::ptr::null_mut();
         let hr = match combase() {
             Some(cb) => {
-                let hr =
-                    (cb.ro_get_activation_factory)(class_id, &IID_POLICY_CONFIG_FACTORY, &mut out);
+                let hr = (cb.ro_get_activation_factory)(class_id, iid, &mut out);
                 (cb.windows_delete_string)(class_id);
                 hr
             }
@@ -290,20 +287,6 @@ fn policy_factory() -> Option<Com> {
             return Some(Com(out));
         }
         FACTORY_ERROR.with(|c| c.set(hr));
-    }
-    // Fallback: PolicyConfigClient class, query for the factory IID.
-    let mut out: *mut c_void = std::ptr::null_mut();
-    let hr = unsafe {
-        CoCreateInstance(
-            &CLSID_POLICY_CONFIG_CLIENT,
-            std::ptr::null_mut(),
-            CLSCTX_ALL,
-            &IID_POLICY_CONFIG_FACTORY,
-            &mut out,
-        )
-    };
-    if ok(hr) && !out.is_null() {
-        return Some(Com(out));
     }
     None
 }
@@ -330,41 +313,48 @@ pub fn persisted_output(pid: u32) -> Result<String, String> {
             (cb.windows_delete_string)(device);
         }
     }
-    Ok(id)
+    Ok(unpack(&id).to_string())
 }
 
 pub fn set_app_output(pid: u32, device_id: Option<&str>) -> Result<(), String> {
+    let before = persisted_output(pid)?;
+    // Set both console + multimedia roles so games/calls follow too.
+    set_role(pid, E_MULTIMEDIA, device_id)?;
+    if let Err(e) = set_role(pid, E_CONSOLE, device_id) {
+        let before = Some(before.as_str()).filter(|id| !id.is_empty());
+        return Err(match set_role(pid, E_MULTIMEDIA, before) {
+            Ok(()) => e,
+            Err(re) => format!("{e}; rollback also failed ({re})"),
+        });
+    }
+    Ok(())
+}
+
+fn set_role(pid: u32, role: i32, device_id: Option<&str>) -> Result<(), String> {
     let factory = policy_factory()
         .ok_or_else(|| "per-app audio routing is unavailable on this Windows build".to_string())?;
     let set: extern "system" fn(*mut c_void, u32, i32, i32, Hstring) -> Hresult =
         unsafe { slot(factory.ptr(), 25) };
-    // Factory wants the device-interface path, not bare endpoint id.
-    let iface = device_id.map(|id| {
-        if id.starts_with("\\\\?\\") { id.to_string() }
-        else { format!("\\\\?\\SWD#MMDEVAPI#{{0.0.0.00000000}}.{{{id}}}#{{e6327cad-dcec-4949-ae8a-991e976a79d2}}") }
-    });
-    let device_h = match iface.as_deref() {
-        Some(id) => Some(hstring(id).ok_or_else(|| "could not encode device id".to_string())?),
+    let device_h = match device_id {
+        Some(id) => {
+            Some(hstring(&pack(id)).ok_or_else(|| "could not encode device id".to_string())?)
+        }
         None => None,
     };
     let raw = device_h.unwrap_or(std::ptr::null_mut());
-    // Set both console + multimedia roles so games/calls follow too.
-    let mut result = Ok(());
-    for role in [E_MULTIMEDIA, E_CONSOLE] {
-        let hr = set(factory.ptr(), pid, E_RENDER, role, raw);
-        if !ok(hr) {
-            result = Err(format!(
-                "Windows refused the output change (HRESULT 0x{hr:08X}) - nothing was faked"
-            ));
-            break;
-        }
-    }
+    let hr = set(factory.ptr(), pid, E_RENDER, role, raw);
     if let Some(h) = device_h {
         if let Some(cb) = combase() {
             (cb.windows_delete_string)(h);
         }
     }
-    result
+    if ok(hr) {
+        Ok(())
+    } else {
+        Err(format!(
+            "Windows refused the output change (HRESULT 0x{hr:08X}) - nothing was faked"
+        ))
+    }
 }
 
 fn process_exe(pid: u32) -> Option<String> {
@@ -460,6 +450,7 @@ struct RawSession {
     pid: u32,
     display_name: String,
     session_device_id: String,
+    active: bool,
 }
 
 fn sessions_on_device(device: &Com, device_id_str: &str) -> Vec<RawSession> {
@@ -526,7 +517,11 @@ fn sessions_on_device(device: &Com, device_id_str: &str) -> Vec<RawSession> {
         if !ok(get_pid(ctl2.ptr(), &mut pid)) || pid == 0 {
             continue;
         }
-        // IAudioSessionControl: 4 GetDisplayName.
+        // IAudioSessionControl: 3 GetState (1 = active), 4 GetDisplayName.
+        let get_state: extern "system" fn(*mut c_void, *mut i32) -> Hresult =
+            unsafe { slot(ctl.ptr(), 3) };
+        let mut state = 0i32;
+        let active = ok(get_state(ctl.ptr(), &mut state)) && state == 1;
         let get_name: extern "system" fn(*mut c_void, *mut *mut u16) -> Hresult =
             unsafe { slot(ctl.ptr(), 4) };
         let mut name_raw: *mut u16 = std::ptr::null_mut();
@@ -539,6 +534,7 @@ fn sessions_on_device(device: &Com, device_id_str: &str) -> Vec<RawSession> {
             pid,
             display_name,
             session_device_id: device_id_str.to_string(),
+            active,
         });
     }
     out
@@ -626,6 +622,14 @@ pub fn snapshot() -> AudioSnapshot {
             format!("Showing current routing. Changing per-app output is unavailable on this Windows build (factory HRESULT 0x{:08X}).", factory_error())
                         );
     }
+    // A moved app keeps an inactive session on its old device, so the
+    // active one goes first, then the one on the default device.
+    raw_sessions.sort_by_key(|s| {
+        (
+            !s.active,
+            default_id.as_deref() != Some(s.session_device_id.as_str()),
+        )
+    });
     // Dedupe by pid; resolve app name + current routing.
     let mut seen: Vec<u32> = Vec::new();
     for raw in raw_sessions {
