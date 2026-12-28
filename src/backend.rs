@@ -127,44 +127,18 @@ impl Backend for FileBackend {
 
 /// Real HKCU registry backend (Windows only, direct Win32 FFI, no crates).
 /// Also dispatches the two non-registry catalog keys:
-///   "powercfg:lid"  -> lid-close action via powercfg (issue #5)
+///   "powercfg:lid"  -> lid-close action of the power plan (issue #5)
 ///   "audio:app"     -> per-app persisted output, value_name = pid,
 ///                      Value::Text(device id, "" = system default)
-/// Lid reads are cached: setting_card reads state on every render and
-/// spawning powercfg per render would freeze the UI (v4.0.0 lesson).
-/// Cache invalidates on write; TTL 5s so external changes show up.
 #[cfg(windows)]
 #[derive(Default)]
-pub struct RegistryBackend {
-    lid_cache: std::cell::RefCell<Option<(std::time::Instant, crate::power::LidState)>>,
-}
-
-#[cfg(windows)]
-impl RegistryBackend {
-    fn lid_state(&self) -> Result<crate::power::LidState, String> {
-        if let Some((at, state)) = *self.lid_cache.borrow() {
-            if at.elapsed() < std::time::Duration::from_secs(5) {
-                return Ok(state);
-            }
-        }
-        let run = system_runner("powercfg");
-        let state = crate::power::read_lid(&run)?;
-        *self.lid_cache.borrow_mut() = Some((std::time::Instant::now(), state));
-        Ok(state)
-    }
-}
+pub struct RegistryBackend {}
 
 #[cfg(windows)]
 impl Backend for RegistryBackend {
     fn read(&self, key: &str, value_name: &str) -> Result<Option<Value>, String> {
         if key == crate::power::LID_KEY {
-            let state = self.lid_state()?;
-            let action = match value_name {
-                "ac" => state.ac,
-                "dc" => state.dc,
-                other => return Err(format!("lid value must be ac|dc, got {other}")),
-            };
-            return Ok(Some(Value::Dword(action.index())));
+            return crate::power_win::lid_read(value_name);
         }
         if key == "audio:app" {
             let pid: u32 = value_name
@@ -182,10 +156,7 @@ impl Backend for RegistryBackend {
         value: &Value,
     ) -> Result<(), String> {
         if key == crate::power::LID_KEY {
-            let run = system_runner("powercfg");
-            crate::power::lid_write(&run, value_name, value)?;
-            *self.lid_cache.borrow_mut() = None;
-            return Ok(());
+            return crate::power_win::lid_write(value_name, value);
         }
         if key == "audio:app" {
             let pid: u32 = value_name

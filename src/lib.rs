@@ -16,6 +16,8 @@ pub mod history;
 pub mod model;
 pub mod native;
 pub mod power;
+#[cfg(windows)]
+pub mod power_win;
 pub mod prefs;
 pub mod profile;
 pub mod search;

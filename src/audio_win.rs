@@ -27,13 +27,13 @@ type Hstring = *mut c_void;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-struct Guid {
+pub(crate) struct Guid {
     d1: u32,
     d2: u16,
     d3: u16,
     d4: [u8; 8],
 }
-const fn guid(d1: u32, d2: u16, d3: u16, d4: [u8; 8]) -> Guid {
+pub(crate) const fn guid(d1: u32, d2: u16, d3: u16, d4: [u8; 8]) -> Guid {
     Guid { d1, d2, d3, d4 }
 }
 const CLSID_DEVICE_ENUMERATOR: Guid = guid(

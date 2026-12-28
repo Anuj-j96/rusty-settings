@@ -204,7 +204,7 @@ fn check_key(s: &Setting, key: &str) -> Result<(), String> {
     // Safety rule: HKCU-relative keys are live. HKLM keys are allowed
     // only on admin=true entries (badged + disabled until the elevated
     // helper). No other hives, no absolute paths.
-    // Non-registry dispatch keys (backend.rs): lid-close via powercfg.
+    // Non-registry dispatch keys (backend.rs): lid-close action.
     if key == crate::power::LID_KEY {
         return Ok(());
     }

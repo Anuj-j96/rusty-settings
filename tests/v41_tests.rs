@@ -1,46 +1,14 @@
-//! v4.1 tests: lid-close (powercfg) + per-app audio model + history
-//! old→new labels. Mock runners only - never touches the real power
-//! scheme or audio devices.
+//! v4.1 tests: lid-close + per-app audio model + history old→new
+//! labels. Mock backend only - never touches the real power scheme or
+//! audio devices.
 use rusty_settings::audio::{current_label, mock_snapshot, query_matches_audio, AudioDevice};
 use rusty_settings::backend::MockBackend;
 use rusty_settings::catalog::Catalog;
 use rusty_settings::engine::Engine;
 use rusty_settings::model::Value;
-use rusty_settings::power::{lid_read, lid_write, parse_lid_query, LidAction, LidState, LID_KEY};
+use rusty_settings::power::{LidAction, LID_KEY};
 use rusty_settings::search::search;
-use std::cell::RefCell;
 use std::path::PathBuf;
-use std::rc::Rc;
-
-const QUERY_SAMPLE: &str = "\
-Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)
-  Subgroup GUID: 4f971e89-eebd-4455-a8de-9e59040e7347  (Power buttons and lid)
-    Power Setting GUID: 5ca83367-6e45-459f-a27b-476b1d01c936  (Lid close action)
-      Possible Setting Index: 000
-      Possible Setting Friendly Name: Do nothing
-      Possible Setting Index: 001
-      Possible Setting Friendly Name: Sleep
-      Possible Setting Index: 002
-      Possible Setting Friendly Name: Hibernate
-      Possible Setting Index: 003
-      Possible Setting Friendly Name: Shut down
-    Current AC Power Setting Index: 0x00000000
-    Current DC Power Setting Index: 0x00000001
-";
-
-#[test]
-fn powercfg_parse_ac_dc() {
-    let state = parse_lid_query(QUERY_SAMPLE).unwrap();
-    assert_eq!(
-        state,
-        LidState {
-            ac: LidAction::DoNothing,
-            dc: LidAction::Sleep
-        }
-    );
-    assert!(parse_lid_query("garbage").is_err());
-    assert!(parse_lid_query("Current AC Power Setting Index: 0x00000009").is_err());
-}
 
 #[test]
 fn lid_action_mapping() {
@@ -56,46 +24,6 @@ fn lid_action_mapping() {
         assert_eq!(a.option_id(), id);
     }
     assert!(LidAction::from_index(4).is_none());
-}
-
-#[test]
-fn lid_read_write_via_mock_runner() {
-    let calls: Rc<RefCell<Vec<Vec<String>>>> = Rc::new(RefCell::new(Vec::new()));
-    let calls2 = calls.clone();
-    let run: rusty_settings::backend::CommandRunner = Box::new(move |args: &[&str]| {
-        calls2
-            .borrow_mut()
-            .push(args.iter().map(|s| s.to_string()).collect());
-        if args[0] == "/query" {
-            Ok(QUERY_SAMPLE.to_string())
-        } else {
-            Ok(String::new())
-        }
-    });
-    assert_eq!(lid_read(&run, "dc").unwrap(), Some(Value::Dword(1)));
-    assert_eq!(lid_read(&run, "ac").unwrap(), Some(Value::Dword(0)));
-    assert!(lid_read(&run, "xx").is_err());
-    lid_write(&run, "dc", &Value::Dword(0)).unwrap();
-    lid_write(&run, "ac", &Value::Dword(2)).unwrap();
-    assert!(lid_write(&run, "dc", &Value::Dword(9)).is_err());
-    let calls = calls.borrow();
-    assert!(calls.iter().any(|c| c
-        == &[
-            "/setdcvalueindex",
-            "SCHEME_CURRENT",
-            "SUB_BUTTONS",
-            "LIDACTION",
-            "0"
-        ]));
-    assert!(calls.iter().any(|c| c
-        == &[
-            "/setacvalueindex",
-            "SCHEME_CURRENT",
-            "SUB_BUTTONS",
-            "LIDACTION",
-            "2"
-        ]));
-    assert!(calls.iter().any(|c| c == &["/setactive", "SCHEME_CURRENT"]));
 }
 
 fn temp_history(name: &str) -> PathBuf {
@@ -119,7 +47,7 @@ fn lid_catalog_search_and_history_label() {
             results.iter().take(3).map(|s| &s.id).collect::<Vec<_>>()
         );
     }
-    // Engine apply/undo with mock backend seeded like powercfg state.
+    // Engine apply/undo with mock backend seeded like a power scheme.
     let mut backend = MockBackend::new();
     backend.seed(LID_KEY, "dc", Value::Dword(1)); // battery: Sleep
     backend.seed(LID_KEY, "ac", Value::Dword(0)); // plugged: Do nothing
