@@ -17,9 +17,9 @@ fn linux_catalog_loads_60() {
 }
 
 #[test]
-fn macos_catalog_loads_45() {
+fn macos_catalog_loads_41() {
     let c = Catalog::parse(rusty_settings::catalog::MACOS_CATALOG).unwrap();
-    assert_eq!(c.settings.len(), 45);
+    assert_eq!(c.settings.len(), 41);
     assert_eq!(c.presets.len(), 2);
 }
 

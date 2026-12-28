@@ -118,7 +118,7 @@ const ABOUT_DESC: &str =
     "Linux (GNOME) beta: 60 settings via gsettings, instant search, undo for every change.";
 #[cfg(target_os = "macos")]
 const ABOUT_DESC: &str =
-    "macOS beta: 45 settings via defaults, instant search, undo for every change. Unsigned build.";
+    "macOS beta: 41 settings via defaults, instant search, undo for every change. Unsigned build.";
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 const ABOUT_DESC: &str = "Settings hub in Rust, instant search, undo for every change.";
 const NAV_W: f32 = 232.0;

@@ -1,8 +1,8 @@
 //! Catalog entries that were wrong once: these tests keep the corrections.
 use rusty_settings::backend::MockBackend;
-use rusty_settings::catalog::Catalog;
+use rusty_settings::catalog::{Catalog, MACOS_CATALOG};
 use rusty_settings::engine::Engine;
-use rusty_settings::model::{SettingKind, Value};
+use rusty_settings::model::{SettingKind, State, Value};
 use std::path::PathBuf;
 
 /// Setting id, chosen value, and every (key, name, value) it must write.
@@ -188,6 +188,29 @@ fn corrected_entries_write_the_right_values() {
             expected.seed(key, name, Value::Dword(*number));
         }
         assert_eq!(e.backend.values, expected.values, "{id} = {value}");
+    }
+}
+
+#[test]
+fn finder_search_scope_writes_the_right_values() {
+    let mut e = Engine::new(
+        Catalog::parse(MACOS_CATALOG).unwrap(),
+        MockBackend::new(),
+        temp_history("finder"),
+        0,
+    )
+    .unwrap();
+    let setting = e.catalog.get("mac.finder_search_scope").unwrap().clone();
+    assert_eq!(e.state(&setting).unwrap(), State::Enum("mac".to_string()));
+    for (option, value) in [("mac", "SCev"), ("previous", "SCsp"), ("folder", "SCcf")] {
+        e.apply_setting(&setting.id, option, false).unwrap();
+        let mut expected = MockBackend::new();
+        expected.seed(
+            "com.apple.finder",
+            "FXDefaultSearchScope",
+            Value::Text(value.into()),
+        );
+        assert_eq!(e.backend.values, expected.values, "{option}");
     }
 }
 

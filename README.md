@@ -49,7 +49,7 @@ system page for you.
 |---|---|---|
 | **Windows 10 / 11** | 224 settings - 184 native, 40 remaining Windows links | ✅ Ready |
 | **Linux (GNOME)** | 60 settings | 🧪 Beta |
-| **macOS** | 45 settings | 🧪 Beta |
+| **macOS** | 41 settings | 🧪 Beta |
 
 ## ⬇️ Download
 
