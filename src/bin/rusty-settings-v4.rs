@@ -112,7 +112,7 @@ fn open_uri(cx: &mut App, uri: &str) {
 
 #[cfg(windows)]
 const ABOUT_DESC: &str =
-    "Windows Settings, rebuilt in Rust. 239 settings (210 native), instant search, undo for every change.";
+    "Windows Settings, rebuilt in Rust. 224 settings (184 native), instant search, undo for every change.";
 #[cfg(target_os = "linux")]
 const ABOUT_DESC: &str =
     "Linux (GNOME) beta: 60 settings via gsettings, instant search, undo for every change.";

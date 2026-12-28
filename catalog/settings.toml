@@ -961,70 +961,14 @@ off_value=2
 default_when_absent=0
 
 [[setting]]
-id="gaming.mouse_accel_games"
-title="Mouse acceleration in games note"
-description="Windows pointer acceleration (most gamers turn this off for raw aim)."
-category="Gaming"
-keywords=["mouse","aim"]
-risk="safe"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Control Panel\\Mouse"
-value_name="MouseSpeed"
-value_kind="string"
-on_value="1"
-off_value="0"
-default_when_absent="1"
-
-[[setting]]
 id="access.sticky_keys"
-title="Sticky Keys"
-description="Press modifier keys one at a time instead of together."
+title="Sticky, Filter and Toggle Keys"
+description="Open the Keyboard accessibility page in Windows Settings to change Sticky Keys, Filter Keys and Toggle Keys."
 category="Accessibility"
-keywords=["sticky","shift","accessibility"]
-risk="caution"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Control Panel\\Accessibility\\StickyKeys"
-value_name="Flags"
-value_kind="string"
-on_value="510"
-off_value="506"
-
-[[setting]]
-id="access.filter_keys"
-title="Filter Keys"
-description="Ignore brief or repeated keystrokes."
-category="Accessibility"
-keywords=["filter","keyboard","repeat"]
-risk="caution"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Control Panel\\Accessibility\\Keyboard Response"
-value_name="Flags"
-value_kind="string"
-on_value="126"
-off_value="122"
-
-[[setting]]
-id="access.toggle_keys"
-title="Toggle Keys tone"
-description="Play a tone when Caps/Num/Scroll Lock changes."
-category="Accessibility"
-keywords=["caps lock","tone","beep"]
+keywords=["sticky","shift","accessibility","filter","keyboard","repeat","caps lock","tone","beep"]
 risk="safe"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Control Panel\\Accessibility\\ToggleKeys"
-value_name="Flags"
-value_kind="string"
-on_value="62"
-off_value="58"
-default_when_absent="58"
+kind="link"
+uri="ms-settings:easeofaccess-keyboard"
 
 [[setting]]
 id="access.color_filters"
@@ -1160,43 +1104,6 @@ value_name="CursorBaseSize"
 value_kind="dword"
 value=64
 default_when_absent=32
-
-[[setting]]
-id="access.visual_effects"
-title="Visual effects mode"
-description="Overall visual-effects preset."
-category="Accessibility"
-keywords=["effects","performance","appearance"]
-risk="safe"
-kind="enum"
-restart="sign-out"
-[[setting.options]]
-id="auto"
-label="Let Windows choose"
-[[setting.options.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects"
-value_name="VisualFXSetting"
-value_kind="dword"
-value=0
-default_when_absent=0
-[[setting.options]]
-id="appearance"
-label="Best appearance"
-[[setting.options.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects"
-value_name="VisualFXSetting"
-value_kind="dword"
-value=1
-default_when_absent=0
-[[setting.options]]
-id="performance"
-label="Best performance"
-[[setting.options.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects"
-value_name="VisualFXSetting"
-value_kind="dword"
-value=2
-default_when_absent=0
 
 [[setting]]
 id="input.scroll_lines"
@@ -1358,19 +1265,12 @@ default_when_absent="31"
 [[setting]]
 id="input.touchpad"
 title="Touchpad"
-description="Enable the precision touchpad."
+description="Open the Touchpad page in Windows Settings."
 category="Input"
 keywords=["touchpad","trackpad"]
 risk="safe"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad"
-value_name="Enabled"
-value_kind="dword"
-on_value=1
-off_value=0
-default_when_absent=1
+kind="link"
+uri="ms-settings:devices-touchpad"
 
 [[setting]]
 id="input.touchpad_with_mouse"
@@ -1571,22 +1471,6 @@ off_value=0
 default_when_absent=1
 
 [[setting]]
-id="notify.center"
-title="Notification center"
-description="Windows notification center panel."
-category="Notifications"
-keywords=["notification center","action center"]
-risk="safe"
-kind="toggle"
-restart="explorer"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
-value_name="DisableNotificationCenter"
-value_kind="dword"
-on_value=0
-off_value=1
-
-[[setting]]
 id="notify.tips"
 title="Windows tips and suggestions"
 description="Tips, tricks and suggestions notifications."
@@ -1639,23 +1523,6 @@ restart="none"
 [[setting.targets]]
 key="Software\\Microsoft\\Clipboard"
 value_name="CloudClipboardAutomaticUpload"
-value_kind="dword"
-on_value=1
-off_value=0
-
-[[setting]]
-id="clipboard.suggested_actions"
-title="Clipboard suggested actions"
-description="Suggested actions when copying phone numbers/dates (Windows 11)."
-category="Clipboard"
-keywords=["clipboard","paste","suggested"]
-risk="safe"
-kind="toggle"
-restart="none"
-min_build=22000
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
-value_name="ClipboardSuggestedActions"
 value_kind="dword"
 on_value=1
 off_value=0
@@ -2827,19 +2694,13 @@ off_value=0
 
 [[setting]]
 id="network.do_upload"
-title="Delivery Optimization peer upload"
-description="Share update downloads with other PCs (off = Microsoft only)."
+title="Delivery Optimization"
+description="Open the Delivery Optimization page in Windows Settings to choose if this PC shares update downloads with other PCs."
 category="Network"
 keywords=["delivery optimization","upload","update"]
-risk="caution"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\DeliveryOptimization\\Settings"
-value_name="DownloadMode"
-value_kind="dword"
-on_value=3
-off_value=0
+risk="safe"
+kind="link"
+uri="ms-settings:delivery-optimization"
 
 [[setting]]
 id="power.hibernate"
@@ -2964,18 +2825,12 @@ value=3
 [[setting]]
 id="display.hdr_auto"
 title="Auto HDR"
-description="HDR for streaming video where supported."
+description="Open the graphics page in Windows Settings to find the Auto HDR option."
 category="Display"
 keywords=["hdr","gaming","display"]
 risk="safe"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\VideoSettings"
-value_name="EnableHDRForStreamingVideo"
-value_kind="dword"
-on_value=1
-off_value=0
+kind="link"
+uri="ms-settings:display-advancedgraphics"
 
 [[setting]]
 id="display.text_clear_type"
@@ -3156,22 +3011,6 @@ on_value=1
 off_value=0
 
 [[setting]]
-id="apps.store_auto_update"
-title="Store app auto-updates"
-description="Microsoft Store automatic app updates (4=on, 2=off)."
-category="Apps"
-keywords=["store","auto update","apps"]
-risk="safe"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\WindowsStore\\WindowsUpdate"
-value_name="AutoDownload"
-value_kind="dword"
-on_value=4
-off_value=2
-
-[[setting]]
 id="apps.background_apps"
 title="Background apps (global)"
 description="Let apps run in the background (global switch)."
@@ -3189,36 +3028,14 @@ off_value=1
 default_when_absent=0
 
 [[setting]]
-id="update.active_hours_note"
-title="Windows Update restart notifications"
-description="Notify when a restart is required for updates."
-category="Update"
-keywords=["update","restart","notification"]
-risk="safe"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\WindowsUpdate\\UX\\Settings"
-value_name="RestartNotificationsAllowed2"
-value_kind="dword"
-on_value=1
-off_value=0
-
-[[setting]]
 id="update.other_products"
-title="Updates for other Microsoft products"
-description="Receive updates for Office/other Microsoft products via Windows Update."
+title="Advanced Windows Update options"
+description="Open the advanced Windows Update options to change updates for other Microsoft products and restart notifications."
 category="Update"
-keywords=["update","office","microsoft products"]
+keywords=["update","office","microsoft products","restart","notification"]
 risk="safe"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\WindowsUpdate\\UX\\Settings"
-value_name="AllowMUUpdateService"
-value_kind="dword"
-on_value=1
-off_value=0
+kind="link"
+uri="ms-settings:windowsupdate-options"
 
 [[setting]]
 id="update.pause_feature"
@@ -3455,22 +3272,6 @@ off_value=0
 default_when_absent=1
 
 [[setting]]
-id="explorer.thumbnail_cache"
-title="Thumbnail cache"
-description="Cache folder thumbnails for faster browsing."
-category="Explorer"
-keywords=["thumbnail","cache"]
-risk="caution"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
-value_name="DisableThumbnailCache"
-value_kind="dword"
-on_value=0
-off_value=1
-
-[[setting]]
 id="explorer.thumbnail_size"
 title="Thumbnail quality/size hint"
 description="Thumbnail size hint for icon views."
@@ -3531,23 +3332,6 @@ on_value=1
 off_value=0
 
 [[setting]]
-id="widgets.news_feed"
-title="Widgets news feed"
-description="Widgets/news button on the taskbar (Windows 11)."
-category="Widgets"
-keywords=["widgets","news","weather"]
-risk="safe"
-kind="toggle"
-restart="none"
-min_build=22000
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
-value_name="TaskbarDa"
-value_kind="dword"
-on_value=1
-off_value=0
-
-[[setting]]
 id="lockscreen.slideshow"
 title="Lock screen slideshow"
 description="Slideshow on the lock screen."
@@ -3559,38 +3343,6 @@ restart="none"
 [[setting.targets]]
 key="Software\\Microsoft\\Windows\\CurrentVersion\\Lock Screen"
 value_name="SlideshowEnabled"
-value_kind="dword"
-on_value=1
-off_value=0
-
-[[setting]]
-id="lockscreen.camera"
-title="Lock screen camera"
-description="Camera access from the lock screen."
-category="Lock Screen"
-keywords=["lock screen","camera"]
-risk="caution"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Lock Screen"
-value_name="LockScreenCameraEnabled"
-value_kind="dword"
-on_value=1
-off_value=0
-
-[[setting]]
-id="lockscreen.notifications"
-title="Lock screen notifications"
-description="Notifications on the lock screen."
-category="Lock Screen"
-keywords=["lock screen","notifications"]
-risk="safe"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Lock Screen"
-value_name="LockScreenNotificationsEnabled"
 value_kind="dword"
 on_value=1
 off_value=0
@@ -3678,68 +3430,6 @@ value_kind="dword"
 on_value=1
 off_value=0
 default_when_absent=0
-
-[[setting]]
-id="appearance.app_accent"
-title="Accent color in apps"
-description="Accent on Start/taskbar (grouped alias)."
-category="Personalization"
-keywords=["accent","apps"]
-risk="safe"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"
-value_name="ColorPrevalence"
-value_kind="dword"
-on_value=1
-off_value=0
-default_when_absent=0
-
-[[setting]]
-id="appearance.transparency_level"
-title="Transparency intensity hint"
-description="Transparency effects (enum view of the toggle)."
-category="Personalization"
-keywords=["transparency","acrylic"]
-risk="safe"
-kind="enum"
-restart="none"
-[[setting.options]]
-id="on"
-label="On"
-[[setting.options.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"
-value_name="EnableTransparency"
-value_kind="dword"
-value=1
-default_when_absent=1
-[[setting.options]]
-id="off"
-label="Off"
-[[setting.options.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"
-value_name="EnableTransparency"
-value_kind="dword"
-value=0
-default_when_absent=1
-
-[[setting]]
-id="system.end_task_taskbar"
-title="End task from taskbar right-click"
-description="End Task in taskbar jump lists (Windows 11)."
-category="System"
-keywords=["end task","taskbar"]
-risk="safe"
-kind="toggle"
-restart="none"
-min_build=22000
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
-value_name="TaskbarEndTask"
-value_kind="dword"
-on_value=1
-off_value=0
 
 [[setting]]
 id="system.restart_apps"
@@ -4430,71 +4120,23 @@ off_value=0
 
 [[setting]]
 id="appearance.cursor_scheme"
-title="Cursor scheme"
-description="Mouse cursor scheme (applies fully after sign-out)."
+title="Mouse pointer style"
+description="Open the mouse pointer page in Windows Settings to change how the pointer looks."
 category="Personalization"
 keywords=["cursor","scheme","pointer"]
 risk="safe"
-kind="enum"
-restart="sign-out"
-[[setting.options]]
-id="default"
-label="Windows default"
-[[setting.options.targets]]
-key="Control Panel\\Cursors"
-value_name=""
-value_kind="string"
-value=""
-[[setting.options]]
-id="aero"
-label="Windows Aero"
-[[setting.options.targets]]
-key="Control Panel\\Cursors"
-value_name=""
-value_kind="string"
-value="Windows Aero"
-[[setting.options]]
-id="black"
-label="Windows Black"
-[[setting.options.targets]]
-key="Control Panel\\Cursors"
-value_name=""
-value_kind="string"
-value="Windows Black"
-[[setting.options]]
-id="inverted"
-label="Windows Inverted"
-[[setting.options.targets]]
-key="Control Panel\\Cursors"
-value_name=""
-value_kind="string"
-value="Windows Inverted"
+kind="link"
+uri="ms-settings:easeofaccess-mousepointer"
 
 [[setting]]
 id="appearance.sound_scheme"
 title="Sound scheme"
-description="System sound scheme."
+description="Open the Themes page in Windows Settings to change the system sounds."
 category="Sound"
 keywords=["sound scheme","sounds"]
 risk="safe"
-kind="enum"
-restart="none"
-[[setting.options]]
-id="default"
-label="Windows Default"
-[[setting.options.targets]]
-key="AppEvents\\Schemes"
-value_name=""
-value_kind="string"
-value=".Default"
-[[setting.options]]
-id="none"
-label="No sounds"
-[[setting.options.targets]]
-key="AppEvents\\Schemes"
-value_name=""
-value_kind="string"
-value=".None"
+kind="link"
+uri="ms-settings:themes"
 
 [[setting]]
 id="appearance.accent_auto"

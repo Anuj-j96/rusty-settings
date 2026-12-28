@@ -28,13 +28,13 @@ fn engine(name: &str, build: u32) -> Engine<MockBackend> {
 #[test]
 fn catalog_is_valid_and_sized() {
     let catalog = Catalog::embedded().expect("catalog");
-    assert_eq!(catalog.settings.len(), 239, "v4.1 catalog incl. lid-close");
+    assert_eq!(catalog.settings.len(), 224, "v4.1 catalog incl. lid-close");
     let links = catalog
         .settings
         .iter()
         .filter(|s| s.kind == SettingKind::Link)
         .count();
-    assert_eq!(links, 33);
+    assert_eq!(links, 40);
     assert_eq!(catalog.presets.len(), 8);
     assert_eq!(
         catalog.settings.iter().filter(|s| s.admin).count(),

@@ -24,9 +24,9 @@ fn macos_catalog_loads_45() {
 }
 
 #[test]
-fn windows_catalog_239_with_lid() {
+fn windows_catalog_224_with_lid() {
     let c = Catalog::embedded().unwrap();
-    assert_eq!(c.settings.len(), 239);
+    assert_eq!(c.settings.len(), 224);
 }
 
 #[test]
