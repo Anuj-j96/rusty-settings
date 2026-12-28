@@ -27,6 +27,9 @@ fn main() {
             println!("cargo:warning=windres not found; exe icon not embedded (assets/rusty-settings.ico still shipped)");
         }
     } else if target.contains("msvc") {
+        // Load the DLLs in the import table from System32 only, never from
+        // the folder of the exe (a portable copy may run from Downloads).
+        println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
         let res = out_dir.join("app.res");
         let rc = find_rc_exe();
         let ok = Command::new(&rc)

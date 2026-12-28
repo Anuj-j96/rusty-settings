@@ -11,8 +11,6 @@
 //! reported honestly in the UI, never faked and never redirected
 //! silently. Parsers are pure and unit-tested with captured output.
 
-use std::process::Command;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WifiNetwork {
     pub ssid: String,
@@ -48,7 +46,7 @@ pub type Runner<'a> = &'a dyn Fn(&[&str]) -> Result<String, String>;
 
 #[cfg_attr(not(windows), allow(dead_code))]
 fn run(program: &str, args: &[&str]) -> Result<String, String> {
-    let out = Command::new(program)
+    let out = crate::backend::system_command(program)
         .args(args)
         .output()
         .map_err(|e| format!("could not run {program}: {e}"))?;
@@ -73,7 +71,7 @@ fn netsh(args: &[&str]) -> Result<String, String> {
 #[cfg_attr(not(windows), allow(dead_code))]
 fn powershell(script: &str) -> Result<String, String> {
     run(
-        "powershell",
+        r"WindowsPowerShell\v1.0\powershell.exe",
         &["-NoProfile", "-NonInteractive", "-Command", script],
     )
 }

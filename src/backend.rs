@@ -233,9 +233,26 @@ impl Backend for RegistryBackend {
 
 pub type CommandRunner = Box<dyn Fn(&[&str]) -> Result<String, String>>;
 
+/// Command for a program that comes with the OS. On Windows, `program` is a
+/// path under System32: a bare name is looked up in the app's own folder
+/// first, so a curl.exe next to a portable copy would run instead. It also
+/// starts without a console window.
+pub fn system_command(program: &str) -> std::process::Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let mut cmd = std::process::Command::new(crate::win::system_dir().join(program));
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        cmd
+    }
+    #[cfg(not(windows))]
+    std::process::Command::new(program)
+}
+
 pub fn system_runner(program: &'static str) -> CommandRunner {
     Box::new(move |args: &[&str]| {
-        let out = std::process::Command::new(program)
+        let out = system_command(program)
             .args(args)
             .output()
             .map_err(|e| format!("run {program}: {e}"))?;

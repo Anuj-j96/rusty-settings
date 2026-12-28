@@ -193,7 +193,7 @@ fn curl() -> &'static str {
 /// Blocking; call from a background thread only. None on any failure
 /// (offline, rate limit, no curl) - update check must never error UI.
 pub fn fetch_latest() -> Option<ReleaseInfo> {
-    let out = std::process::Command::new(curl())
+    let out = crate::backend::system_command(curl())
         .args([
             "-s",
             "--max-time",
@@ -218,7 +218,7 @@ pub fn download(info: &ReleaseInfo) -> Result<PathBuf, String> {
     let dir = std::env::temp_dir().join("rusty-settings-update");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let dest = dir.join(&info.asset_name);
-    let status = std::process::Command::new(curl())
+    let status = crate::backend::system_command(curl())
         .args(["-L", "--fail", "--max-time", "600", "-o"])
         .arg(&dest)
         .arg(&info.download_url)
