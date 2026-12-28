@@ -34,7 +34,7 @@ fn catalog_is_valid_and_sized() {
         .iter()
         .filter(|s| s.kind == SettingKind::Link)
         .count();
-    assert_eq!(links, 29);
+    assert_eq!(links, 33);
     assert_eq!(catalog.presets.len(), 8);
     assert_eq!(
         catalog.settings.iter().filter(|s| s.admin).count(),

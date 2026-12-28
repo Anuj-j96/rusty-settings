@@ -73,7 +73,7 @@ fn catalog_native_phase1_counts() {
         .filter(|s| s.kind == SettingKind::Link)
         .count();
     assert_eq!(catalog.settings.len(), 239);
-    assert_eq!(links, 29, "remaining honest links");
+    assert_eq!(links, 33, "remaining honest links");
     // Implemented/duplicated redirects are gone.
     for gone in [
         "link.wifi",
@@ -85,7 +85,7 @@ fn catalog_native_phase1_counts() {
     ] {
         assert!(catalog.get(gone).is_none(), "{gone} still redirects");
     }
-    for native in ["privacy.microphone", "input.typing_autocorrect"] {
+    for native in ["lockscreen.spotlight", "input.typing_autocorrect"] {
         assert!(catalog.get(native).is_some(), "{native} missing");
     }
 }

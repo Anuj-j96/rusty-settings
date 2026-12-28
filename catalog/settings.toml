@@ -2074,35 +2074,23 @@ value=80
 
 [[setting]]
 id="privacy.location"
-title="Location access (this user)"
-description="Apps access to device location for this user."
+title="Location access"
+description="Open the Location page in Windows Settings to choose which apps can use your location."
 category="Privacy"
 keywords=["location","gps","privacy"]
-risk="caution"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\DeviceAccess\\Global\\{BFA794E4-F964-4FDB-90F6-51056BFE4B44}"
-value_name="Value"
-value_kind="string"
-on_value="Allow"
-off_value="Deny"
+risk="safe"
+kind="link"
+uri="ms-settings:privacy-location"
 
 [[setting]]
 id="privacy.camera"
-title="Camera access (this user)"
-description="Apps access to the camera for this user."
+title="Camera access"
+description="Open the Camera page in Windows Settings to choose which apps can use your camera."
 category="Privacy"
 keywords=["camera","webcam","privacy"]
-risk="caution"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\DeviceAccess\\Global\\{E5323777-F976-4F5B-9B55-B94699C46E44}"
-value_name="Value"
-value_kind="string"
-on_value="Allow"
-off_value="Deny"
+risk="safe"
+kind="link"
+uri="ms-settings:privacy-webcam"
 
 [[setting]]
 id="privacy.tailored_experiences"
@@ -2285,7 +2273,7 @@ value="off"
 [[preset]]
 id="privacy-deep"
 title="Privacy Deep (HKCU)"
-description="Strong user-level privacy: advertising ID, tracking, suggestions, location/camera off, clipboard cloud off. Admin-level policies join in v2."
+description="Strong user-level privacy: advertising ID, tracking, suggestions, clipboard cloud off. Admin-level policies join in v2."
 [[preset.actions]]
 setting="privacy.advertising_id"
 value="off"
@@ -2300,12 +2288,6 @@ setting="privacy.start_recommendations"
 value="off"
 [[preset.actions]]
 setting="privacy.web_search"
-value="off"
-[[preset.actions]]
-setting="privacy.location"
-value="off"
-[[preset.actions]]
-setting="privacy.camera"
 value="off"
 [[preset.actions]]
 setting="privacy.tailored_experiences"
@@ -2718,12 +2700,6 @@ setting="privacy.suggested_content"
 value="off"
 [[preset.actions]]
 setting="privacy.web_search"
-value="off"
-[[preset.actions]]
-setting="privacy.location"
-value="off"
-[[preset.actions]]
-setting="privacy.camera"
 value="off"
 [[preset.actions]]
 setting="admin.telemetry_level"
@@ -3220,19 +3196,12 @@ off_value=0
 [[setting]]
 id="security.smart_screen_apps"
 title="SmartScreen for apps/files"
-description="Microsoft Defender SmartScreen reputation checks."
+description="Open the Windows Security page in Windows Settings to find the SmartScreen options."
 category="Security"
 keywords=["smartscreen","security"]
-risk="advanced"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer"
-value_name="SmartScreenEnabled"
-value_kind="string"
-on_value="Warn"
-off_value="Off"
-default_when_absent="Warn"
+risk="safe"
+kind="link"
+uri="ms-settings:windowsdefender"
 
 [[setting]]
 id="security.uac_consent"
@@ -4501,19 +4470,13 @@ default_when_absent=0
 # ---------------------------------------------------------------- Native conversions (v4.2)
 [[setting]]
 id = "privacy.microphone"
-title = "Microphone access (this user)"
-description = "Apps access to the microphone for this user. Native - no Windows Settings redirect."
+title = "Microphone access"
+description = "Open the Microphone page in Windows Settings to choose which apps can use your microphone."
 category = "Privacy"
 keywords = ["microphone", "mic", "privacy", "voice"]
-risk = "caution"
-kind = "toggle"
-restart = "none"
-[[setting.targets]]
-key = 'Software\Microsoft\Windows\CurrentVersion\DeviceAccess\Global\{2EEF81BE-33FA-4800-9670-1CD474972C3F}'
-value_name = "Value"
-value_kind = "string"
-on_value = "Allow"
-off_value = "Deny"
+risk = "safe"
+kind = "link"
+uri = "ms-settings:privacy-microphone"
 
 [[setting]]
 id = "input.typing_autocorrect"
