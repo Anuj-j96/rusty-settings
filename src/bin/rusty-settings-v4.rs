@@ -272,6 +272,7 @@ fn push_shim_state(s: &AppSettings) {
     *settings::HG_SURFACE.lock().unwrap() =
         (((s.opacity() - 0.4) / 0.6) * 100.0).clamp(0.0, 100.0) as u8;
     *settings::ANIMATIONS.lock().unwrap() = s.animations;
+    accent::set_override((!s.system_accent).then(|| s.accent_rgb()));
 }
 
 fn material_appearance(s: &AppSettings) -> WindowBackgroundAppearance {
@@ -722,7 +723,7 @@ impl V4App {
             let apply = apply.clone();
             track = track.child(div().id((id, i as usize)).w(px(5.5)).h_full().on_click(
                 cx.listener(move |this, _, window, cx| {
-                    apply(this, (i as f32 + 0.5) / 40.0, window, cx);
+                    apply(this, i as f32 / 39.0, window, cx);
                     cx.notify();
                 }),
             ));
@@ -1084,7 +1085,7 @@ impl V4App {
         match self.page.as_str() {
             "Wi-Fi" => {
                 out.push(h_flex().gap_3().items_center()
-                    .child(div().flex_1().text_sm().text_color(p.text_secondary)
+                    .child(div().flex_1().min_w_0().text_sm().text_color(p.text_secondary)
                         .child("Native Wi-Fi - connect/disconnect here, no Windows Settings redirect. Saved networks connect in one click; first-time password join is Phase 2."))
                     .child(refresh).into_any_element());
                 if let Some(w) = self.wifi.clone() {
@@ -1197,7 +1198,7 @@ impl V4App {
             }
             "Bluetooth" => {
                 out.push(h_flex().gap_3().items_center()
-                    .child(div().flex_1().text_sm().text_color(p.text_secondary)
+                    .child(div().flex_1().min_w_0().text_sm().text_color(p.text_secondary)
                         .child("Native Bluetooth device list. Pairing a brand-new device still needs the Windows pairing dialog (OS-only, Phase 2) - everything already paired shows here."))
                     .child(refresh).into_any_element());
                 if let Some(bt) = self.bt.clone() {
@@ -1232,7 +1233,7 @@ impl V4App {
             }
             _ => {
                 out.push(h_flex().gap_3().items_center()
-                    .child(div().flex_1().text_sm().text_color(p.text_secondary)
+                    .child(div().flex_1().min_w_0().text_sm().text_color(p.text_secondary)
                         .child("Native brightness + master volume - changed here, verified by read-back."))
                     .child(refresh).into_any_element());
                 match self.brightness {
@@ -1310,6 +1311,15 @@ impl V4App {
             }
         }
         out
+    }
+
+    /// Status line of a finished undo. A theme setting needs the same repaint as after a change.
+    fn after_undo(&self, out: rusty_settings::engine::ApplyOutcome) -> String {
+        let batches = &self.engine.history.batches;
+        if let Some(batch) = batches.iter().find(|b| b.id == out.batch_id) {
+            notify_if_theme(batch.changes.iter().map(|c| c.setting_id.as_str()));
+        }
+        out.description
     }
 
     fn page_body(&mut self, p: &Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -1654,7 +1664,7 @@ impl V4App {
                         .child("Undo last change")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.status = match this.engine.undo_last() {
-                                Ok(out) => out.description,
+                                Ok(out) => this.after_undo(out),
                                 Err(e) => format!("{e}"),
                             };
                             cx.notify();
@@ -1717,7 +1727,7 @@ impl V4App {
                                         .child("Undo")
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.status = match this.engine.undo_batch(bid) {
-                                                Ok(out) => out.description,
+                                                Ok(out) => this.after_undo(out),
                                                 Err(e) => format!("Failed: {e}"),
                                             };
                                             cx.notify();
@@ -1844,8 +1854,24 @@ impl V4App {
                     "Frosted strength preference (saved; DWM blur amount is system-fixed).",
                     blur_slider,
                 ));
-                // Accent swatches
-                let mut swatches = h_flex().gap_2().items_center();
+                // Accent: the system's, or one of the swatches
+                let mut swatches = h_flex().gap_2().items_center().child(
+                    div()
+                        .id("accent-system")
+                        .px_3()
+                        .py_1()
+                        .rounded(theme::RADIUS_SM)
+                        .border_1()
+                        .border_color(if s.system_accent { p.text } else { p.border })
+                        .text_sm()
+                        .hover(|s| s.bg(p.pressed))
+                        .child("System")
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.settings.system_accent = true;
+                            this.save_settings(window);
+                            cx.notify();
+                        })),
+                );
                 for (i, hex) in [
                     "#E8683A", "#60CDFF", "#4CC2FF", "#8764B8", "#E81123", "#107C10",
                 ]
@@ -1854,6 +1880,7 @@ impl V4App {
                 {
                     let hex = hex.to_string();
                     let rgb = u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap_or(0);
+                    let chosen = !s.system_accent && s.accent == hex;
                     swatches = swatches.child(
                         div()
                             .id(("accent", i))
@@ -1862,8 +1889,10 @@ impl V4App {
                             .bg(rgb_color(rgb))
                             .border_1()
                             .border_color(p.border)
+                            .when(chosen, |d| d.border_2().border_color(p.text))
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.settings.accent = hex.clone();
+                                this.settings.system_accent = false;
                                 this.save_settings(window);
                                 cx.notify();
                             })),
@@ -1873,7 +1902,7 @@ impl V4App {
                     p,
                     L::Paintbrush,
                     "Accent colour",
-                    "Saved preference; system accent following stays live.",
+                    "Colour of switches, buttons and highlights. System follows the desktop.",
                     swatches.into_any_element(),
                 ));
                 // Density + animations
@@ -1916,9 +1945,9 @@ impl V4App {
                 out.push(self.simple_card(
                     p,
                     L::Settings,
-                    "Rusty Settings 4.1.1",
+                    concat!("Rusty Settings ", env!("CARGO_PKG_VERSION")),
                     ABOUT_DESC,
-                    badge(p, "v4.1.1"),
+                    badge(p, concat!("v", env!("CARGO_PKG_VERSION"))),
                 ));
                 out.push(self.simple_card(p, L::Shield, "Safety model", "Snapshot, write, read-back verify, history, exact undo (absent values deleted again). ADMIN settings stay disabled until the elevated helper.", badge(p, "MIT")));
                 out.push(self.simple_card(p, L::Palette, "Exact UI", "Settings UI/window code adapted from RustyFiles (MIT, (c) 2026 Özer Güzel) - see THIRD_PARTY_NOTICES.md. Logo and catalog are ours.", badge(p, "RustyFiles UI")));
@@ -2472,6 +2501,10 @@ fn main() {
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
                     window_background: material,
+                    titlebar: Some(TitlebarOptions {
+                        title: Some("Rusty Settings".into()),
+                        ..TitleBar::title_bar_options()
+                    }),
                     ..TitleBar::window_options()
                 },
                 move |_, cx| {
