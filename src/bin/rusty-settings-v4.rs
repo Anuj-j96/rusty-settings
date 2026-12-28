@@ -1922,6 +1922,23 @@ impl V4App {
                 out.push(self.simple_card(p, L::Shield, "Safety model", "Snapshot, write, read-back verify, history, exact undo (absent values deleted again). ADMIN settings stay disabled until the elevated helper.", badge(p, "MIT")));
                 out.push(self.simple_card(p, L::Palette, "Exact UI", "Settings UI/window code adapted from RustyFiles (MIT, (c) 2026 Özer Güzel) - see THIRD_PARTY_NOTICES.md. Logo and catalog are ours.", badge(p, "RustyFiles UI")));
                 out.push(self.simple_card(p, L::Keyboard, "Keyboard", "Ctrl+K focuses search. Esc clears it. Enter opens the matching Windows Settings page or jumps to the top tweak.", badge(p, "Ctrl+K")));
+                let check = self.settings.check_updates;
+                out.push(self.simple_card(
+                    p,
+                    L::RefreshCw,
+                    "Check for updates",
+                    "Asks GitHub for a newer version each time the app starts.",
+                    switch("check-updates", p, check, {
+                        let entity = cx.entity().clone();
+                        move |window, cx| {
+                            entity.update(cx, |this, cx| {
+                                this.settings.check_updates = !check;
+                                this.save_settings(window);
+                                cx.notify();
+                            })
+                        }
+                    }),
+                ));
             }
             category => {
                 let settings: Vec<Setting> = self
@@ -1997,7 +2014,7 @@ impl Render for V4App {
         // Auto-update: every app open, background thread, fail-silent offline.
         if !self.update_checked {
             self.update_checked = true;
-            if self.update.is_none() {
+            if self.settings.check_updates && self.update.is_none() {
                 let skipped = self.settings.skipped_update_version.clone();
                 let skip_date = self.settings.update_skip_date.clone();
                 let today = rusty_settings::update::today_local();

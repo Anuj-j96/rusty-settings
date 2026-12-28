@@ -1,3 +1,4 @@
+use rusty_settings::app_settings::AppSettings;
 use rusty_settings::update::*;
 
 const MOCK: &str = r#"{
@@ -51,4 +52,11 @@ fn skip_and_every_open() {
     assert_eq!(date_from_days(0), "1970-01-01");
     assert_eq!(date_from_days(20_813), "2026-12-26");
     assert_eq!(today_local().len(), 10);
+}
+
+#[test]
+fn update_check_is_on_until_the_user_turns_it_off() {
+    let check = |text: &str| toml::from_str::<AppSettings>(text).unwrap().check_updates;
+    assert!(check(""), "a settings file from an older version");
+    assert!(!check("check_updates = false"));
 }
