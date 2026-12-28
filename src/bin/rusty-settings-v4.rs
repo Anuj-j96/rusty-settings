@@ -464,6 +464,9 @@ impl V4App {
     ) -> AnyElement {
         let gated = !setting.applies_to_build(self.engine.windows_build);
         let blocked = setting.admin || gated;
+        let removed = setting
+            .max_build
+            .is_some_and(|max| self.engine.windows_build > max);
         let (state, error) = match self.engine.state(setting) {
             Ok(state) => (state, None),
             Err(e) => (State::Unknown, (!blocked).then_some(e)),
@@ -485,6 +488,8 @@ impl V4App {
         let control: AnyElement = if blocked {
             let msg = if setting.admin {
                 "ADMIN setting: needs the elevated helper (allowlisted catalog IDs only). Disabled until it lands - never written silently."
+            } else if removed {
+                "Only older Windows versions have this setting. Disabled here because it would do nothing."
             } else {
                 "Needs a newer Windows build than this PC. Disabled here instead of breaking anything."
             };
@@ -498,6 +503,8 @@ impl V4App {
                     p,
                     if setting.admin {
                         "ADMIN"
+                    } else if removed {
+                        "OLDER WINDOWS ONLY"
                     } else {
                         "WINDOWS 11 ONLY"
                     },
