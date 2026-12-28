@@ -381,7 +381,6 @@ struct V4App {
     page_limit: usize,
     focus: Option<FocusHandle>,
     update: Option<rusty_settings::update::ReleaseInfo>,
-    update_downloading: bool,
     update_checked: bool,
     audio: Option<rusty_settings::audio::AudioSnapshot>,
     audio_loading: bool,
@@ -2355,55 +2354,14 @@ impl Render for V4App {
                         .border_color(p.accent)
                         .bg(p.hover)
                         .child(div().flex_1().min_w_0().text_sm().child(format!(
-                            "Rusty Settings v{} available (you have v{}). {}",
+                            "Rusty Settings v{} available (you have v{}).",
                             info.version,
                             env!("CARGO_PKG_VERSION"),
-                            if self.update_downloading {
-                                "Downloading update…"
-                            } else {
-                                "Update downloads only if you click Update now."
-                            }
                         )))
                         .child(
-                            btn("Update now", true)
-                                .id("update-now")
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    if this.update_downloading {
-                                        return;
-                                    }
-                                    let Some(info) = this.update.clone() else {
-                                        return;
-                                    };
-                                    this.update_downloading = true;
-                                    this.status = "Downloading update…".into();
-                                    cx.notify();
-                                    cx.spawn(async move |this, cx| {
-                                        let result = cx
-                                            .background_spawn(async move {
-                                                let path = rusty_settings::update::download(&info)?;
-                                                rusty_settings::update::launch_installer(&path)
-                                            })
-                                            .await;
-                                        let _ = this.update(cx, |this, cx| {
-                                            this.update_downloading = false;
-                                            match result {
-                                                Ok(note) => {
-                                                    this.status = note;
-                                                    this.update = None;
-                                                    #[cfg(windows)]
-                                                    cx.quit();
-                                                }
-                                                Err(e) => {
-                                                    this.status = format!(
-                                                        "Failed: update {e}. Try again later."
-                                                    );
-                                                }
-                                            }
-                                            cx.notify();
-                                        });
-                                    })
-                                    .detach();
-                                })),
+                            btn("Open download page", true).id("update-open").on_click(
+                                |_, _, cx| cx.open_url(rusty_settings::update::RELEASES_PAGE),
+                            ),
                         )
                         .child(
                             btn("Skip for today", false)
@@ -2537,15 +2495,9 @@ fn main() {
                             page_limit: 24,
                             focus: None,
                             // Screenshot/dev: RS_V4_UPDATE_MOCK=9.9.9
-                            update: std::env::var("RS_V4_UPDATE_MOCK").ok().map(|v| {
-                                rusty_settings::update::ReleaseInfo {
-                                    version: v,
-                                    asset_name: "RustySettings-Setup.exe".into(),
-                                    download_url: String::new(),
-                                    size: 0,
-                                }
-                            }),
-                            update_downloading: false,
+                            update: std::env::var("RS_V4_UPDATE_MOCK")
+                                .ok()
+                                .map(|version| rusty_settings::update::ReleaseInfo { version }),
                             update_checked: false,
                             audio: None,
                             audio_loading: false,
