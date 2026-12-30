@@ -1652,7 +1652,7 @@ impl V4App {
                                             move |this, _, _, cx| {
                                                 this.status =
                                                     match this.engine.apply_preset(&pid, false) {
-                                                        Ok(out) => {
+                                                        Ok((out, skipped)) => {
                                                             let ids: Vec<String> = this
                                                                 .engine
                                                                 .catalog
@@ -1667,9 +1667,18 @@ impl V4App {
                                                             notify_if_theme(
                                                                 ids.iter().map(|i| i.as_str()),
                                                             );
+                                                            let skipped = if skipped.is_empty() {
+                                                                String::new()
+                                                            } else {
+                                                                format!(
+                                                                    " {} step(s) skipped: {}.",
+                                                                    skipped.len(),
+                                                                    skipped.join(", ")
+                                                                )
+                                                            };
                                                             format!(
-                                                                "{} - single undo available",
-                                                                out.description
+                                                                "{} - single undo available.{}",
+                                                                out.description, skipped
                                                             )
                                                         }
                                                         Err(e) => format!("Failed: {e}"),

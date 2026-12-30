@@ -252,7 +252,7 @@ fn run<B: Backend>(mut engine: Engine<B>, opts: &Opts) -> Result<(), String> {
                 .unwrap_or(false);
             #[cfg(not(windows))]
             let _ = theme;
-            let outcome = engine.apply_preset(id, opts.force)?;
+            let (outcome, skipped) = engine.apply_preset(id, opts.force)?;
             #[cfg(windows)]
             if theme {
                 rusty_settings::win::notify_setting_change();
@@ -261,6 +261,9 @@ fn run<B: Backend>(mut engine: Engine<B>, opts: &Opts) -> Result<(), String> {
                 "OK: {} ({} value(s) written, verified, undo batch #{})",
                 outcome.description, outcome.changed_values, outcome.batch_id
             );
+            for sk in &skipped {
+                println!("  skipped: {sk}");
+            }
             for note in outcome.restart_notes {
                 println!("Note: {note}");
             }

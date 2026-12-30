@@ -230,14 +230,16 @@ impl<B: Backend> Engine<B> {
                 .get(&action.setting)
                 .ok_or_else(|| format!("unknown setting {}", action.setting))?;
             let current = self.state(setting)?;
-            let gated = if setting.applies_to_build(self.windows_build) {
+            let skipped = if setting.admin {
+                " [skipped: needs admin]"
+            } else if setting.applies_to_build(self.windows_build) {
                 ""
             } else {
                 " [not applicable to this Windows build]"
             };
             lines.push(format!(
                 "{}: {} -> {}{}",
-                setting.title, current, action.value, gated
+                setting.title, current, action.value, skipped
             ));
         }
         Ok(lines)
@@ -300,7 +302,13 @@ impl<B: Backend> Engine<B> {
         Ok((outcome, skipped))
     }
 
-    pub fn apply_preset(&mut self, id: &str, force: bool) -> Result<ApplyOutcome, String> {
+    /// Apply a preset as ONE undoable batch. Steps that cannot run here are
+    /// left out and returned by title, so the caller can show them.
+    pub fn apply_preset(
+        &mut self,
+        id: &str,
+        force: bool,
+    ) -> Result<(ApplyOutcome, Vec<String>), String> {
         let preset = self
             .catalog
             .preset(id)
@@ -308,6 +316,7 @@ impl<B: Backend> Engine<B> {
             .clone();
         let mut planned = Vec::new();
         let mut restarts = Vec::new();
+        let mut skipped = Vec::new();
         for action in &preset.actions {
             let setting = self
                 .catalog
@@ -315,12 +324,12 @@ impl<B: Backend> Engine<B> {
                 .ok_or_else(|| format!("unknown setting {}", action.setting))?
                 .clone();
             if setting.admin {
-                // Skip ADMIN entries until the elevated helper (v3.1);
-                // the rest of the preset still applies, nothing silent.
+                // No elevated helper yet (v3.1); the rest still applies.
+                skipped.push(format!("{} (needs admin)", setting.title));
                 continue;
             }
             if !force && !setting.applies_to_build(self.windows_build) {
-                // Skip gated entries in presets instead of failing the batch.
+                skipped.push(format!("{} (not for this Windows build)", setting.title));
                 continue;
             }
             planned.extend(self.plan_setting(&setting, &action.value, true)?);
@@ -332,7 +341,8 @@ impl<B: Backend> Engine<B> {
                 self.windows_build
             ));
         }
-        self.apply_planned(planned, format!("Preset: {}", preset.title), restarts)
+        let outcome = self.apply_planned(planned, format!("Preset: {}", preset.title), restarts)?;
+        Ok((outcome, skipped))
     }
 
     fn apply_planned(
