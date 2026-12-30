@@ -43,6 +43,11 @@ fn usage() -> &'static str {
 
 fn parse_opts() -> Result<Opts, String> {
     let mut state_dir = default_state_dir();
+    // Here the tool changes a mock registry, not real settings. Its history
+    // must stay out of the app's history.json, or `undo` marks real changes as
+    // undone.
+    #[cfg(not(windows))]
+    state_dir.push("cli-mock");
     #[cfg(windows)]
     let mut build = rusty_settings::win::windows_build();
     #[cfg(not(windows))]

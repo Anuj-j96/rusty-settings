@@ -78,7 +78,8 @@ search-engine crate.
 v1: `RegistryBackend` (Windows, direct advapi32 FFI: RegOpenKeyExW /
 RegQueryValueExW / RegSetValueExW / RegDeleteValueW, HKCU only),
 `MockBackend` (tests), `FileBackend` (JSON, so the CLI fully works on
-Linux for testing, clearly labelled mock).
+Linux for testing, clearly labelled mock, with its own `cli-mock` state
+folder).
 
 Windows build detection uses `RtlGetVersion` (no compatibility shim);
 the build number is injectable for tests and via CLI `--build`.
