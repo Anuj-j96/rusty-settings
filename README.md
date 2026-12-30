@@ -61,7 +61,7 @@ Pick the file for your computer:
 |---|---|
 | Windows | `RustySettings-Setup.exe` (installer) - or `RustySettings-Windows-Portable.zip` if you don't want to install |
 | Linux | `RustySettings-Linux-x86_64.AppImage` - or `RustySettings-Linux.tar.gz` |
-| macOS | `RustySettings-macOS.zip` |
+| macOS | `RustySettings-macOS.zip` (Apple Silicon only: M1 or newer) |
 
 > **Windows note:** the installer is not code-signed yet, so Windows may
 > show an "unknown publisher" warning. Click **More info → Run anyway**.
@@ -100,8 +100,11 @@ Pick the file for your computer:
 - 🛡️ **Safe by design** - settings that need admin rights are clearly
   marked **ADMIN** and stay off until the safe admin helper is ready.
   Nothing is changed silently.
-- ⌨️ **Command line too** - the same settings work in a terminal:
-  `search`, `get`, `set`, `presets`, `undo`, `history`.
+- ⌨️ **Command line too** - the same settings work in a Windows terminal:
+  `search`, `get`, `set`, `presets`, `undo`, `history`. The downloads don't
+  include this tool: build it with
+  `cargo build --release --bin rusty-settings-cli`. On Linux and macOS it
+  only simulates changes.
 
 ## 🚀 How to use
 
@@ -121,7 +124,9 @@ Yes - safety is the main idea of this app:
 2. After changing, it reads the value back to check it worked.
 3. If something fails halfway, it puts everything back.
 4. **Undo** restores the exact old state - even if there was no value
-   before, undo removes the value again instead of guessing.
+   before, undo removes the value again instead of guessing. (On Linux
+   `gsettings` does not tell whether a value was set, so undo writes the
+   old value back.)
 5. Admin settings are blocked until a safe, limited admin helper exists.
 
 ## 📊 How much memory does it use?

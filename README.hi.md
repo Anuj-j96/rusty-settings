@@ -63,7 +63,7 @@ Rusty Settings एक छोटा, मुफ़्त, ओपन-सोर्�
 |---|---|
 | Windows | `RustySettings-Setup.exe` (इंस्टॉलर) - या `RustySettings-Windows-Portable.zip` अगर आप इंस्टॉल नहीं करना चाहते |
 | Linux | `RustySettings-Linux-x86_64.AppImage` - या `RustySettings-Linux.tar.gz` |
-| macOS | `RustySettings-macOS.zip` |
+| macOS | `RustySettings-macOS.zip` (Apple Silicon) |
 
 > **Windows नोट:** इंस्टॉलर अभी कोड-साइन नहीं है, इसलिए Windows
 > "unknown publisher" (अज्ञात प्रकाशक) की चेतावनी दिखा सकता है। **More info → Run anyway** पर क्लिक करें।

@@ -59,7 +59,7 @@ Rusty Settings は、何百ものパソコンの設定を1つの場所にまと�
 |---|---|
 | Windows | `RustySettings-Setup.exe`（インストーラー） -  または、インストールしたくない場合は `RustySettings-Windows-Portable.zip` |
 | Linux | `RustySettings-Linux-x86_64.AppImage` - または `RustySettings-Linux.tar.gz` |
-| macOS | `RustySettings-macOS.zip` |
+| macOS | `RustySettings-macOS.zip` (Apple Silicon) |
 
 > **Windows の注意:** インストーラーはまだコード署名されていないため、Windows が「不明な発行元」という警告を表示する場合があります。**詳細情報 → 実行** をクリックしてください。
 >

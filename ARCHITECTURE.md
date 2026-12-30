@@ -94,7 +94,9 @@ the build number is injectable for tests and via CLI `--build`.
 | Elevated helper in scope | Deferred; v1 is HKCU-only | Safety first: no admin, no HKLM, no debloat until undo/verify is proven on real Windows |
 | 30–50 settings | 45 entries (34 real + 11 links), each key checked, unsure defaults omitted | Correctness over count |
 
-Dependencies total: `serde`, `toml`, `serde_json`. Nothing else.
+The settings engine depends on `serde`, `toml` and `serde_json` only. The
+v4 window is built with GPUI, which brings the Windows build to about 400
+crates.
 
 ## GUI notes
 

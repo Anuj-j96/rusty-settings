@@ -64,7 +64,7 @@ Wähle die Datei für deinen Computer:
 |---|---|
 | Windows | `RustySettings-Setup.exe` (Installationsprogramm) - oder `RustySettings-Windows-Portable.zip`, wenn du nichts installieren möchtest |
 | Linux | `RustySettings-Linux-x86_64.AppImage` - oder `RustySettings-Linux.tar.gz` |
-| macOS | `RustySettings-macOS.zip` |
+| macOS | `RustySettings-macOS.zip` (Apple Silicon) |
 
 > **Hinweis zu Windows:** Das Installationsprogramm ist noch nicht
 > code-signiert, deshalb kann Windows eine Warnung über einen
