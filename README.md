@@ -167,6 +167,28 @@ translate this README.
 Please read [CONTRIBUTING.md](CONTRIBUTING.md) before your first pull
 request.
 
+## 👥 Contributors
+
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://github.com/Anuj-j96"><img src="https://github.com/Anuj-j96.png" width="80" alt="Anuj-j96" /></a><br />
+      <strong>Anuj-j96</strong><br />
+      <sub>Owner/maintainer</sub>
+    </td>
+    <td align="center">
+      <a href="https://github.com/toobi-jpg"><img src="https://github.com/toobi-jpg.png" width="80" alt="toobi-jpg" /></a><br />
+      <strong>toobi-jpg</strong><br />
+      <sub>Contributor</sub>
+    </td>
+    <td align="center">
+      <a href="https://github.com/Anuj-j19"><img src="https://github.com/Anuj-j19.png" width="80" alt="Anuj-j19" /></a><br />
+      <strong>Anuj-j19</strong><br />
+      <sub>Maintainer assistant (bot account)</sub>
+    </td>
+  </tr>
+</table>
+
 ## 🙏 Credits
 
 The settings window design is adapted from
