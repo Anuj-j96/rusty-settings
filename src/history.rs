@@ -1,5 +1,7 @@
 use crate::model::{Restart, Value, ValueKind};
 use serde::{Deserialize, Serialize};
+use std::fs::{File, TryLockError};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -50,6 +52,43 @@ impl History {
         serde_json::from_str(&text).map_err(|e| format!("parse {}: {e}", path.display()))
     }
 
+    /// Like `load`, but a damaged file is renamed and the history starts
+    /// empty. The second value tells the user what happened.
+    pub fn load_or_set_aside(path: &Path) -> (History, Option<String>) {
+        let error = match Self::load(path) {
+            Ok(history) => return (history, None),
+            Err(e) => e,
+        };
+        let aside = path.with_file_name(format!("history.damaged-{}.json", now_unix()));
+        let notice = match std::fs::rename(path, &aside) {
+            Ok(()) => format!(
+                "The change history was damaged, so it starts empty. The old file is {}",
+                aside.display()
+            ),
+            Err(e) => format!("The change history cannot be used ({error}; rename: {e})"),
+        };
+        (History::default(), Some(notice))
+    }
+
+    /// Held while one program changes settings and history. The lock ends when
+    /// the returned file is dropped, also after a crash.
+    pub fn lock(path: &Path) -> Result<File, String> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("create {}: {e}", parent.display()))?;
+        }
+        // A separate file, because saving replaces history.json.
+        let lock = path.with_extension("lock");
+        let file = File::create(&lock).map_err(|e| format!("open {}: {e}", lock.display()))?;
+        match file.try_lock() {
+            Err(TryLockError::WouldBlock) => {
+                Err("another Rusty Settings window is changing a setting, try again".to_string())
+            }
+            // A file system without locks must not block every change.
+            _ => Ok(file),
+        }
+    }
+
     pub fn save(&self, path: &Path) -> Result<(), String> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)
@@ -58,7 +97,13 @@ impl History {
         let text = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
         // Write-then-rename so a crash mid-write cannot corrupt history.
         let tmp = path.with_extension("json.tmp");
-        std::fs::write(&tmp, text).map_err(|e| format!("write {}: {e}", tmp.display()))?;
+        File::create(&tmp)
+            .and_then(|mut f| {
+                f.write_all(text.as_bytes())?;
+                // Without this a power cut can leave a renamed but empty file.
+                f.sync_all()
+            })
+            .map_err(|e| format!("write {}: {e}", tmp.display()))?;
         std::fs::rename(&tmp, path).map_err(|e| format!("rename to {}: {e}", path.display()))
     }
 
@@ -68,6 +113,19 @@ impl History {
 
     pub fn last_undoable(&self) -> Option<&Batch> {
         self.batches.iter().rev().find(|b| !b.undone)
+    }
+
+    /// The newest later batch that changed one of the same values and is still
+    /// in place. Undoing batch `idx` before it would end on the wrong value.
+    pub fn blocked_by(&self, idx: usize) -> Option<&Batch> {
+        let mine = &self.batches[idx].changes;
+        let same = |a: &Change, b: &Change| {
+            a.key.eq_ignore_ascii_case(&b.key) && a.value_name.eq_ignore_ascii_case(&b.value_name)
+        };
+        self.batches[idx + 1..]
+            .iter()
+            .rev()
+            .find(|b| !b.undone && b.changes.iter().any(|c| mine.iter().any(|m| same(m, c))))
     }
 }
 

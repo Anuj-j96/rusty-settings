@@ -1023,7 +1023,7 @@ impl V4App {
                             app.app, app.current_label, device_label
                         );
                         let batch = rusty_settings::history::Batch {
-                            id: this.engine.history.next_id(),
+                            id: 0, // record sets it
                             timestamp_unix: rusty_settings::history::now_unix(),
                             description: label.clone(),
                             changes: vec![rusty_settings::history::Change {
@@ -1038,9 +1038,10 @@ impl V4App {
                             restart: Vec::new(),
                             undone: false,
                         };
-                        this.engine.history.batches.push(batch);
-                        let _ = this.engine.history.save(&this.engine.history_path);
-                        this.status = format!("{label} - undo available in History");
+                        this.status = match this.engine.record(batch) {
+                            Ok(_) => format!("{label} - undo available in History"),
+                            Err(e) => format!("{label} - no undo for this change: {e}"),
+                        };
                         this.audio = None;
                         this.ensure_audio(cx);
                     }
@@ -2583,9 +2584,13 @@ fn main() {
                         } else {
                             AnyBackend::Platform(platform_backend)
                         };
-                        let engine =
+                        let mut engine =
                             Engine::new(catalog, backend, state_dir.join("history.json"), build)
                                 .expect("engine");
+                        let status = engine.notice.take().unwrap_or_else(|| {
+                            "Every change is snapshot, verified and undoable. Ctrl+K to search."
+                                .into()
+                        });
                         let favourites_path = state_dir.join("favourites.json");
                         V4App {
                             engine,
@@ -2594,9 +2599,7 @@ fn main() {
                             favourites: Favourites::load(&favourites_path),
                             favourites_path,
                             page: start_page,
-                            status:
-                                "Every change is snapshot, verified and undoable. Ctrl+K to search."
-                                    .into(),
+                            status,
                             scroll: ScrollHandle::new(),
                             nav_scroll: ScrollHandle::new(),
                             collapsed: HashSet::new(),

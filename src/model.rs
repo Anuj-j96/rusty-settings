@@ -9,6 +9,15 @@ pub enum Value {
     Text(String),
 }
 
+impl Value {
+    pub fn kind(&self) -> ValueKind {
+        match self {
+            Value::Dword(_) => ValueKind::Dword,
+            Value::Text(_) => ValueKind::String,
+        }
+    }
+}
+
 impl fmt::Display for Value {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
