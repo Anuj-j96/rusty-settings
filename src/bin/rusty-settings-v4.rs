@@ -348,6 +348,42 @@ fn switch(
         .into_any_element()
 }
 
+/// Drawn instead of a switch when the setting is neither on nor off.
+fn on_off_buttons(
+    idx: usize,
+    p: &Palette,
+    state: &'static str,
+    on: impl Fn(&mut Window, &mut App) + 'static,
+    off: impl Fn(&mut Window, &mut App) + 'static,
+) -> AnyElement {
+    let button = |id: &'static str, text: &'static str| {
+        div()
+            .id((id, idx))
+            .px_3()
+            .py_1()
+            .rounded(theme::RADIUS_SM)
+            .border_1()
+            .border_color(p.border)
+            .bg(p.hover)
+            .text_sm()
+            .hover(|s| s.bg(p.pressed))
+            .child(text)
+    };
+    h_flex()
+        .gap_1()
+        .items_center()
+        .child(
+            div()
+                .pr_2()
+                .text_sm()
+                .text_color(p.text_secondary)
+                .child(state),
+        )
+        .child(button("set-on", "On").on_click(move |_, window, cx| on(window, cx)))
+        .child(button("set-off", "Off").on_click(move |_, window, cx| off(window, cx)))
+        .into_any_element()
+}
+
 fn badge(p: &Palette, text: &str) -> AnyElement {
     div()
         .px_2()
@@ -401,6 +437,24 @@ impl V4App {
         }
     }
 
+    fn apply_toggle(&mut self, id: &str, value: &str, cx: &mut Context<Self>) {
+        self.status = match self.engine.apply_setting(id, value, false) {
+            Ok(out) => {
+                notify_if_theme([id]);
+                format!(
+                    "{} - undo available{}",
+                    out.description,
+                    out.restart_notes
+                        .first()
+                        .map(|n| format!(" ({n})"))
+                        .unwrap_or_default()
+                )
+            }
+            Err(e) => format!("Failed: {e}"),
+        };
+        cx.notify();
+    }
+
     fn setting_card(
         &mut self,
         p: &Palette,
@@ -408,8 +462,15 @@ impl V4App {
         idx: usize,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let state = self.engine.state(setting).unwrap_or(State::Unknown);
         let gated = !setting.applies_to_build(self.engine.windows_build);
+        let blocked = setting.admin || gated;
+        let removed = setting
+            .max_build
+            .is_some_and(|max| self.engine.windows_build > max);
+        let (state, error) = match self.engine.state(setting) {
+            Ok(state) => (state, None),
+            Err(e) => (State::Unknown, (!blocked).then_some(e)),
+        };
         let fav = self.favourites.contains(&setting.id);
         let found = self.found.as_deref() == Some(setting.id.as_str());
         let pulse = if found {
@@ -424,9 +485,11 @@ impl V4App {
         } else {
             0.0
         };
-        let control: AnyElement = if setting.admin || gated {
+        let control: AnyElement = if blocked {
             let msg = if setting.admin {
                 "ADMIN setting: needs the elevated helper (allowlisted catalog IDs only). Disabled until it lands - never written silently."
+            } else if removed {
+                "Only older Windows versions have this setting. Disabled here because it would do nothing."
             } else {
                 "Needs a newer Windows build than this PC. Disabled here instead of breaking anything."
             };
@@ -440,42 +503,33 @@ impl V4App {
                     p,
                     if setting.admin {
                         "ADMIN"
+                    } else if removed {
+                        "OLDER WINDOWS ONLY"
                     } else {
                         "WINDOWS 11 ONLY"
                     },
                 ))
                 .into_any_element()
+        } else if error.is_some() {
+            badge(p, "NOT AVAILABLE")
         } else {
             match setting.kind {
                 SettingKind::Toggle => {
-                    let on = state == State::On;
                     let id = setting.id.clone();
-                    switch(("sw", idx), p, on, {
-                        let entity = cx.entity().clone();
-                        move |_, cx| {
-                            entity.update(cx, |this, cx| {
-                                this.status = match this.engine.apply_setting(
-                                    &id,
-                                    if on { "off" } else { "on" },
-                                    false,
-                                ) {
-                                    Ok(out) => {
-                                        notify_if_theme([id.as_str()]);
-                                        format!(
-                                            "{} - undo available{}",
-                                            out.description,
-                                            out.restart_notes
-                                                .first()
-                                                .map(|n| format!(" ({n})"))
-                                                .unwrap_or_default()
-                                        )
-                                    }
-                                    Err(e) => format!("Failed: {e}"),
-                                };
-                                cx.notify();
-                            });
+                    let entity = cx.entity().clone();
+                    let set = move |value: &'static str| {
+                        let (id, entity) = (id.clone(), entity.clone());
+                        move |_: &mut Window, cx: &mut App| {
+                            entity.update(cx, |this, cx| this.apply_toggle(&id, value, cx))
                         }
-                    })
+                    };
+                    // Never draw a guess: "Camera access: Off" would be a promise.
+                    match state {
+                        State::On => switch(("sw", idx), p, true, set("off")),
+                        State::Off => switch(("sw", idx), p, false, set("on")),
+                        State::Mixed => on_off_buttons(idx, p, "Mixed", set("on"), set("off")),
+                        _ => on_off_buttons(idx, p, "Not set", set("on"), set("off")),
+                    }
                 }
                 SettingKind::Enum => {
                     let current = match &state {
@@ -596,6 +650,14 @@ impl V4App {
                                             .text_xs()
                                             .text_color(p.text_secondary)
                                             .child(setting.description.clone())
+                                    }))
+                                    .children(error.map(|e| {
+                                        div()
+                                            .min_w_0()
+                                            .whitespace_normal()
+                                            .text_xs()
+                                            .text_color(p.text_secondary)
+                                            .child(format!("Not available: {e}"))
                                     })),
                             ),
                     )
