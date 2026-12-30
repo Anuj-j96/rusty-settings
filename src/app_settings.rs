@@ -45,6 +45,8 @@ impl ThemeMode {
 pub struct AppSettings {
     pub theme: ThemeMode,
     pub accent: String,
+    /// v4: wear the accent colour of the system instead of `accent`.
+    pub system_accent: bool,
     pub animations: bool,
     /// HyperGlass frosted-glass look (visual only).
     pub hyperglass: bool,
@@ -73,6 +75,7 @@ impl Default for AppSettings {
         Self {
             theme: ThemeMode::Dark,
             accent: "#E8683A".into(),
+            system_accent: true,
             animations: true,
             hyperglass: true,
             hyperglass_blur: 18.0,
@@ -132,5 +135,8 @@ mod tests {
         assert!(ThemeMode::System.is_dark(Some(false)));
         assert!(!ThemeMode::System.is_dark(Some(true)));
         assert!(ThemeMode::Dark.is_dark(Some(true)));
+        // Older versions saved a colour without using it: such a file keeps the system accent.
+        let old: AppSettings = toml::from_str("accent = \"#107C10\"").unwrap();
+        assert!(old.system_accent);
     }
 }
