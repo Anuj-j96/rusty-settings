@@ -211,6 +211,31 @@ const PAGES: &[(&str, L)] = &[
     ("Appearance", L::Palette),
     ("About", L::Info),
 ];
+/// Settings on Home. Linux and macOS have none of these and show their first switches instead.
+const HOME_IDS: &[&str] = &[
+    "appearance.dark_mode",
+    "explorer.show_extensions",
+    "taskbar.align_left",
+    "privacy.advertising_id",
+    "system.clipboard_history",
+    "appearance.transparency",
+];
+
+/// Page name of a catalog category. The prefix keeps the "Appearance" category of Linux and
+/// macOS apart from the app's own Appearance page.
+fn category_page(category: &str) -> String {
+    format!("cat:{category}")
+}
+
+/// Rows that a category page must draw to include this setting.
+fn rows_to_show(catalog: &Catalog, setting: &Setting) -> usize {
+    catalog
+        .settings
+        .iter()
+        .filter(|s| s.category == setting.category)
+        .position(|s| s.id == setting.id)
+        .map_or(0, |i| i + 1)
+}
 
 fn category_icon(cat: &str) -> L {
     match cat {
@@ -413,6 +438,8 @@ struct V4App {
     query: String,
     found: Option<String>,
     found_at: Option<std::time::Instant>,
+    /// The row of `found` still has to be scrolled into view.
+    reveal_found: bool,
     preset_preview: Option<(String, Vec<String>)>,
     page_limit: usize,
     focus: Option<FocusHandle>,
@@ -429,6 +456,33 @@ struct V4App {
 }
 
 impl V4App {
+    /// Open a page at its top, with an empty search box.
+    fn open_page(&mut self, page: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.page = page.to_string();
+        self.page_limit = 24;
+        self.scroll.set_offset(point(px(0.), px(0.)));
+        self.clear_search(window, cx);
+    }
+
+    /// Show a search hit on its page, also when it is below the rows that a
+    /// page draws at first.
+    fn open_found(&mut self, setting: Setting, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_page(&category_page(&setting.category), window, cx);
+        let rows = rows_to_show(&self.engine.catalog, &setting);
+        self.page_limit = self.page_limit.max(rows);
+        self.found = Some(setting.id);
+        self.found_at = Some(std::time::Instant::now());
+        self.reveal_found = true;
+    }
+
+    fn clear_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.query.clear();
+        if let Some(input) = self.search_input.clone() {
+            input.update(cx, |input, cx| input.set_value("", window, cx));
+        }
+        cx.notify();
+    }
+
     fn save_settings(&mut self, window: &mut Window) {
         push_shim_state(&self.settings);
         window.set_background_appearance(material_appearance(&self.settings));
@@ -604,7 +658,19 @@ impl V4App {
                 ..p.accent
             };
         }
+        let reveal = found && std::mem::take(&mut self.reveal_found);
+        let scroll = self.scroll.clone();
         v_flex()
+            .when(reveal, |card| {
+                // The place of a row is known only after layout, so the page scrolls one frame later.
+                card.on_children_prepainted(move |row, window, _| {
+                    let to_middle = scroll.bounds().center().y - row[0].center().y;
+                    scroll.set_offset(scroll.offset() + point(px(0.), to_middle));
+                    window.request_animation_frame();
+                })
+            })
+            // The ids inside are row numbers, and search shows two lists that both start at 0.
+            .id(SharedString::from(format!("card-{}", setting.id)))
             .w_full()
             .rounded(theme::RADIUS)
             .bg(bg)
@@ -1429,10 +1495,8 @@ impl V4App {
                                 ),
                         )
                         .child(badge(p, "OPEN"))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.page = page_owned.clone();
-                            this.query.clear();
-                            cx.notify();
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.open_page(&page_owned, window, cx);
                         }))
                         .into_any_element(),
                 );
@@ -1452,10 +1516,8 @@ impl V4App {
                                     .child("Send Discord (or any app) to headphones - shows where each app plays now")),
                         )
                         .child(badge(p, "OPEN"))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.page = "Per-app audio".into();
-                            this.query.clear();
-                            cx.notify();
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.open_page("Per-app audio", window, cx);
                         }))
                         .into_any_element(),
                 );
@@ -1500,15 +1562,7 @@ impl V4App {
                 out.push(div().text_sm().text_color(p.text_secondary)
                     .child("Quick setup - most-needed settings, one click. Star any setting to pin it in Favourites.")
                     .into_any_element());
-                let quick_ids = [
-                    "personalization.dark_mode",
-                    "explorer.show_extensions",
-                    "taskbar.align_left",
-                    "privacy.advertising_id",
-                    "system.clipboard_history",
-                    "personalization.transparency",
-                ];
-                let quick: Vec<Setting> = quick_ids
+                let quick: Vec<Setting> = HOME_IDS
                     .iter()
                     .filter_map(|id| self.engine.catalog.get(id).cloned())
                     .collect();
@@ -1549,9 +1603,8 @@ impl V4App {
                             .hover(|s| s.bg(p.pressed))
                             .child(Icon::new(*icon).size(px(16.)).text_color(p.accent))
                             .child(div().text_sm().child(name.clone()))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.page = name.clone();
-                                cx.notify();
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.open_page(&name, window, cx);
                             }))
                             .into_any_element(),
                     );
@@ -1996,7 +2049,8 @@ impl V4App {
                 out.push(self.simple_card(p, L::Palette, "Exact UI", "Settings UI/window code adapted from RustyFiles (MIT, (c) 2026 Özer Güzel) - see THIRD_PARTY_NOTICES.md. Logo and catalog are ours.", badge(p, "RustyFiles UI")));
                 out.push(self.simple_card(p, L::Keyboard, "Keyboard", "Ctrl+K focuses search. Esc clears it. Enter opens the matching Windows Settings page or jumps to the top tweak.", badge(p, "Ctrl+K")));
             }
-            category => {
+            page => {
+                let category = page.strip_prefix("cat:").unwrap_or(page);
                 let settings: Vec<Setting> = self
                     .engine
                     .catalog
@@ -2101,9 +2155,10 @@ impl Render for V4App {
             cx.subscribe_in(
                 &input,
                 window,
-                |this: &mut Self, input, ev: &InputEvent, _, cx| match ev {
+                |this: &mut Self, input, ev: &InputEvent, window, cx| match ev {
                     InputEvent::Change => {
                         this.query = input.read(cx).value().to_string();
+                        this.scroll.set_offset(point(px(0.), px(0.)));
                         cx.notify();
                     }
                     InputEvent::PressEnter { .. } => {
@@ -2111,28 +2166,22 @@ impl Render for V4App {
                         // first, else jump to top tweak. Never redirect
                         // to Windows Settings (Anuj directive v4.2).
                         if rusty_settings::audio::query_matches_audio(&this.query) {
-                            this.page = "Per-app audio".into();
-                            this.query.clear();
+                            this.open_page("Per-app audio", window, cx);
                         } else if let Some(page) =
                             rusty_settings::native::query_native_page(&this.query)
                         {
-                            this.page = page.into();
-                            this.query.clear();
+                            this.open_page(page, window, cx);
                         } else {
                             let results =
                                 rusty_settings::search::search(&this.engine.catalog, &this.query);
                             if let Some(first) =
                                 results.iter().find(|s| s.kind != SettingKind::Link)
                             {
-                                this.found = Some(first.id.clone());
-                                this.found_at = Some(std::time::Instant::now());
-                                this.page = first.category.clone();
-                                this.query.clear();
+                                let first = (*first).clone();
+                                this.open_found(first, window, cx);
                             } else if let Some(first) = results.first() {
-                                this.found = Some(first.id.clone());
-                                this.found_at = Some(std::time::Instant::now());
-                                this.page = first.category.clone();
-                                this.query.clear();
+                                let first = (*first).clone();
+                                this.open_found(first, window, cx);
                                 this.status =
                                     "No native control yet for this - shown in Remaining Windows links".into();
                             }
@@ -2193,11 +2242,10 @@ impl Render for V4App {
                     ),
             );
 
-        let nav_row = |this: &Self, name: &str, icon: L, cx: &mut Context<Self>| {
-            let on = this.page == name && this.query.is_empty();
-            let name_owned = name.to_string();
+        let nav_row = |this: &Self, page: String, name: &str, icon: L, cx: &mut Context<Self>| {
+            let on = this.page == page && this.query.is_empty();
             h_flex()
-                .id(SharedString::from(format!("nav-{name}")))
+                .id(SharedString::from(format!("nav-{page}")))
                 .h(px(36.))
                 .px_3()
                 .gap_3()
@@ -2223,11 +2271,8 @@ impl Render for V4App {
                             .child(name.to_string()),
                     )
                 })
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.page = name_owned.clone();
-                    this.query.clear();
-                    this.page_limit = 24;
-                    cx.notify();
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.open_page(&page, window, cx);
                 }))
         };
 
@@ -2256,7 +2301,7 @@ impl Render for V4App {
                 d.child(div().mb_2().child(Input::new(&input)))
             });
         for (name, icon) in PAGES {
-            nav = nav.child(nav_row(self, name, *icon, cx));
+            nav = nav.child(nav_row(self, name.to_string(), name, *icon, cx));
         }
         for (group, cats) in GROUPS {
             let collapsed = self.collapsed.contains(*group);
@@ -2298,14 +2343,16 @@ impl Render for V4App {
                         .iter()
                         .any(|s| &s.category == cat)
                     {
-                        nav = nav.child(nav_row(self, cat, category_icon(cat), cx));
+                        let icon = category_icon(cat);
+                        nav = nav.child(nav_row(self, category_page(cat), cat, icon, cx));
                     }
                 }
             }
         }
 
         let title = if self.query.is_empty() {
-            self.page.clone()
+            let page = self.page.as_str();
+            page.strip_prefix("cat:").unwrap_or(page).to_string()
         } else {
             "Search".into()
         };
@@ -2393,8 +2440,7 @@ impl Render for V4App {
                     }
                     cx.notify();
                 } else if key == "escape" && !this.query.is_empty() {
-                    this.query.clear();
-                    cx.notify();
+                    this.clear_search(window, cx);
                 }
             }))
             .bg(p.window_bg)
@@ -2519,7 +2565,10 @@ fn main() {
     }
     push_shim_state(&app_settings);
     // Screenshot/dev overrides: RS_V4_PAGE=Appearance RS_V4_THEME=dark
-    let start_page = std::env::var("RS_V4_PAGE").unwrap_or_else(|_| "Home".into());
+    let mut start_page = std::env::var("RS_V4_PAGE").unwrap_or_else(|_| "Home".into());
+    if !start_page.starts_with("cat:") && !PAGES.iter().any(|(name, _)| *name == start_page) {
+        start_page = category_page(&start_page);
+    }
     let start_query = std::env::var("RS_V4_QUERY").unwrap_or_default();
     gpui_kit::application()
         .with_assets(gpui_kit::assets::AllAssets)
@@ -2607,6 +2656,7 @@ fn main() {
                             query: start_query,
                             found: None,
                             found_at: None,
+                            reveal_found: false,
                             preset_preview: None,
                             page_limit: 24,
                             focus: None,
@@ -2635,4 +2685,43 @@ fn main() {
             .detach_and_log_err(cx);
             cx.activate(true);
         });
+}
+
+#[cfg(test)]
+mod tests {
+    // (not super::*: gpui-kit has a `test` of its own)
+    use super::{Catalog, GROUPS};
+
+    #[test]
+    fn every_category_is_in_the_sidebar() {
+        for setting in &Catalog::platform().unwrap().settings {
+            let category = setting.category.as_str();
+            assert!(
+                GROUPS.iter().any(|(_, names)| names.contains(&category)),
+                "{category} is missing"
+            );
+        }
+    }
+
+    #[test]
+    fn every_search_hit_can_be_shown_on_its_page() {
+        let catalog = Catalog::platform().unwrap();
+        for setting in &catalog.settings {
+            let rows = super::rows_to_show(&catalog, setting);
+            let mut page = catalog
+                .settings
+                .iter()
+                .filter(|s| s.category == setting.category);
+            assert_eq!(page.nth(rows - 1).unwrap().id, setting.id);
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn every_home_setting_is_in_the_catalog() {
+        let catalog = Catalog::platform().unwrap();
+        for id in super::HOME_IDS {
+            assert!(catalog.get(id).is_some(), "{id} is missing");
+        }
+    }
 }
