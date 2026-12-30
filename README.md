@@ -184,7 +184,7 @@ request.
     <td align="center">
       <a href="https://github.com/Anuj-j19"><img src="https://github.com/Anuj-j19.png" width="80" alt="Anuj-j19" /></a><br />
       <strong>Anuj-j19</strong><br />
-      <sub>Maintainer assistant (bot account)</sub>
+      <sub>Anuj's second account</sub>
     </td>
   </tr>
 </table>
