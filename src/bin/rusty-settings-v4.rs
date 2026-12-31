@@ -300,6 +300,22 @@ fn push_shim_state(s: &AppSettings) {
     accent::set_override((!s.system_accent).then(|| s.accent_rgb()));
 }
 
+/// The text fields come from gpui-kit, which has a dark and a light theme of its own. Keep it on
+/// the side the app is on, or typed text is dark on dark.
+fn sync_field_theme(window: &Window, cx: &mut App) {
+    use gpui_kit::component::theme::{Theme, ThemeMode as FieldTheme};
+    let mode = if Palette::for_window(window).dark {
+        FieldTheme::Dark
+    } else {
+        FieldTheme::Light
+    };
+    Theme::change(mode, None, cx);
+    Theme::update(cx, |t| {
+        t.background = transparent_black();
+        t.font_family = ui_font::INAL_SANS.into();
+    });
+}
+
 fn material_appearance(s: &AppSettings) -> WindowBackgroundAppearance {
     match s.material.as_str() {
         "solid" => WindowBackgroundAppearance::Opaque,
@@ -1891,6 +1907,7 @@ impl V4App {
                             entity.update(cx, |this, cx| {
                                 this.settings.theme = m;
                                 this.save_settings(window);
+                                sync_field_theme(window, cx);
                                 cx.notify();
                             });
                         })
@@ -2607,14 +2624,6 @@ fn main() {
                 menu_material: settings::MenuMaterial::Automatic,
             });
             ui_font::register(cx);
-            {
-                use gpui_kit::component::theme::Theme;
-                Theme::sync_system_appearance(None, cx);
-                Theme::update(cx, |t| {
-                    t.background = transparent_black();
-                    t.font_family = ui_font::INAL_SANS.into();
-                });
-            }
             theme::follow_system_accent(cx);
             let bounds = Bounds::centered(None, size(px(1100.), px(760.)), cx);
             let material = material_appearance(&app_settings);
@@ -2628,13 +2637,18 @@ fn main() {
                     }),
                     ..TitleBar::window_options()
                 },
-                move |_, cx| {
+                move |window, cx| {
+                    sync_field_theme(window, cx);
                     let state_dir = state_dir.clone();
                     let settings_path = settings_path.clone();
                     let app_settings = app_settings.clone();
                     let start_page = start_page.clone();
                     let start_query = start_query.clone();
-                    cx.new(move |_| {
+                    cx.new(move |cx| {
+                        cx.observe_window_appearance(window, |_: &mut V4App, window, cx| {
+                            sync_field_theme(window, cx)
+                        })
+                        .detach();
                         let catalog = if std::env::var("RS_V4_CATALOG").as_deref() == Ok("windows")
                         {
                             Catalog::embedded().expect("windows catalog")
