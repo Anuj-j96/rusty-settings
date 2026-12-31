@@ -69,6 +69,8 @@ pub struct AppSettings {
     pub last_update_check: i64,
     /// Local date "YYYY-MM-DD" user chose "Skip for today" ("" = none).
     pub update_skip_date: String,
+    /// Ask GitHub for a newer version when the app starts.
+    pub check_updates: bool,
 }
 impl Default for AppSettings {
     fn default() -> Self {
@@ -89,6 +91,7 @@ impl Default for AppSettings {
             skipped_update_version: String::new(),
             last_update_check: 0,
             update_skip_date: String::new(),
+            check_updates: true,
         }
     }
 }
