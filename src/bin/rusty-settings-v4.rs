@@ -2539,11 +2539,9 @@ impl Render for V4App {
                             info.version,
                             env!("CARGO_PKG_VERSION"),
                         )))
-                        .child(
-                            btn("Open download page", true).id("update-open").on_click(
-                                |_, _, cx| cx.open_url(rusty_settings::update::RELEASES_PAGE),
-                            ),
-                        )
+                        .child(btn("Open download page", true).id("update-open").on_click(
+                            |_, _, cx| cx.open_url(rusty_settings::update::RELEASES_PAGE),
+                        ))
                         .child(
                             btn("Skip for today", false)
                                 .id("update-skip-today")
