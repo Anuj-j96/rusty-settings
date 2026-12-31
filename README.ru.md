@@ -56,7 +56,7 @@ Rusty Settings - это небольшое бесплатное приложен
 
 ## ⬇️ Скачать
 
-**[⬇️ Скачать последнюю версию](https://github.com/Anuj-j96/rusty-settings/releases/latest)**
+**[⬇️ Скачать последнюю версию](https://github.com/Anuj-j96/rustysettings/releases/latest)**
 
 Выберите файл для вашего компьютера:
 
@@ -149,8 +149,8 @@ Rusty Settings - это небольшое бесплатное приложен
 Вам нужен установленный [Rust](https://rustup.rs). Затем:
 
 ```bash
-git clone https://github.com/Anuj-j96/rusty-settings.git
-cd rusty-settings
+git clone https://github.com/Anuj-j96/rustysettings.git
+cd rustysettings
 cargo build --release --bin rusty-settings-v4
 ```
 

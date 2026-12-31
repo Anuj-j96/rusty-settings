@@ -51,7 +51,7 @@ Rusty Settings は、何百ものパソコンの設定を1つの場所にまと�
 
 ## ⬇️ ダウンロード
 
-**[⬇️ 最新版をダウンロード](https://github.com/Anuj-j96/rusty-settings/releases/latest)**
+**[⬇️ 最新版をダウンロード](https://github.com/Anuj-j96/rustysettings/releases/latest)**
 
 あなたのパソコン用のファイルを選んでください：
 
@@ -123,8 +123,8 @@ Windows 10（タスク マネージャー）で測った本当の数字です。
 [Rust](https://rustup.rs) がインストールされている必要があります。その後：
 
 ```bash
-git clone https://github.com/Anuj-j96/rusty-settings.git
-cd rusty-settings
+git clone https://github.com/Anuj-j96/rustysettings.git
+cd rustysettings
 cargo build --release --bin rusty-settings-v4
 ```
 

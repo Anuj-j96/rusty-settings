@@ -55,7 +55,7 @@ page du système pour toi.
 
 ## ⬇️ Télécharger
 
-**[⬇️ Télécharger la dernière version](https://github.com/Anuj-j96/rusty-settings/releases/latest)**
+**[⬇️ Télécharger la dernière version](https://github.com/Anuj-j96/rustysettings/releases/latest)**
 
 Choisis le fichier pour ton ordinateur :
 
@@ -138,8 +138,8 @@ Des chiffres réels mesurés sur Windows 10 (Gestionnaire des tâches), pas de c
 Il te faut [Rust](https://rustup.rs) installé. Ensuite :
 
 ```bash
-git clone https://github.com/Anuj-j96/rusty-settings.git
-cd rusty-settings
+git clone https://github.com/Anuj-j96/rustysettings.git
+cd rustysettings
 cargo build --release --bin rusty-settings-v4
 ```
 

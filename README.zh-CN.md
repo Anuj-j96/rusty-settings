@@ -51,7 +51,7 @@ Rusty Settings 是一个小巧、免费、开源的应用，它把几百个电�
 
 ## ⬇️ 下载
 
-**[⬇️ 下载最新版](https://github.com/Anuj-j96/rusty-settings/releases/latest)**
+**[⬇️ 下载最新版](https://github.com/Anuj-j96/rustysettings/releases/latest)**
 
 选择适合你电脑的文件：
 
@@ -123,8 +123,8 @@ Rusty Settings 是一个小巧、免费、开源的应用，它把几百个电�
 你需要安装 [Rust](https://rustup.rs)。然后：
 
 ```bash
-git clone https://github.com/Anuj-j96/rusty-settings.git
-cd rusty-settings
+git clone https://github.com/Anuj-j96/rustysettings.git
+cd rustysettings
 cargo build --release --bin rusty-settings-v4
 ```
 

@@ -56,7 +56,7 @@ outra coisa, abre a página certa do sistema para você.
 
 ## ⬇️ Baixar
 
-**[⬇️ Baixar a versão mais recente](https://github.com/Anuj-j96/rusty-settings/releases/latest)**
+**[⬇️ Baixar a versão mais recente](https://github.com/Anuj-j96/rustysettings/releases/latest)**
 
 Escolha o arquivo para o seu computador:
 
@@ -145,8 +145,8 @@ de marketing:
 Você precisa do [Rust](https://rustup.rs) instalado. Depois:
 
 ```bash
-git clone https://github.com/Anuj-j96/rusty-settings.git
-cd rusty-settings
+git clone https://github.com/Anuj-j96/rustysettings.git
+cd rustysettings
 cargo build --release --bin rusty-settings-v4
 ```
 

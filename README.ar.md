@@ -51,7 +51,7 @@ Rusty Settings هو تطبيق صغير ومجاني ومفتوح المصدر،
 
 ## ⬇️ التنزيل
 
-**[⬇️ تنزيل أحدث إصدار](https://github.com/Anuj-j96/rusty-settings/releases/latest)**
+**[⬇️ تنزيل أحدث إصدار](https://github.com/Anuj-j96/rustysettings/releases/latest)**
 
 اختر الملف المناسب للكمبيوتر الخاص بك:
 
@@ -123,8 +123,8 @@ Rusty Settings هو تطبيق صغير ومجاني ومفتوح المصدر،
 تحتاج إلى تثبيت [Rust](https://rustup.rs). ثم:
 
 ```bash
-git clone https://github.com/Anuj-j96/rusty-settings.git
-cd rusty-settings
+git clone https://github.com/Anuj-j96/rustysettings.git
+cd rustysettings
 cargo build --release --bin rusty-settings-v4
 ```
 
