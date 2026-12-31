@@ -78,6 +78,11 @@ jobs:
           bash packaging/linux/build-appimage.sh target/release/rusty-settings-v4 dist
           tar -czf dist/RustySettings-Linux.tar.gz -C dist/appdir usr
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - name: Verify AppImage libs resolve from bundle
+        run: |
+          LD_LIBRARY_PATH="$PWD/dist/appdir/usr/lib" ldd dist/appdir/usr/bin/rusty-settings
+          ! LD_LIBRARY_PATH="$PWD/dist/appdir/usr/lib" ldd dist/appdir/usr/bin/rusty-settings | grep 'not found'
+          ls -lh dist/RustySettings-Linux-x86_64.AppImage
         with:
           name: linux
           path: |
