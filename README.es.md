@@ -55,7 +55,7 @@ del sistema por ti.
 
 ## ⬇️ Descargar
 
-**[⬇️ Descargar la última versión](https://github.com/Anuj-j96/rusty-settings/releases/latest)**
+**[⬇️ Descargar la última versión](https://github.com/Anuj-j96/rustysettings/releases/latest)**
 
 Elige el archivo para tu computadora:
 
@@ -138,8 +138,8 @@ Números reales medidos en Windows 10 (Administrador de tareas), sin trucos de m
 Necesitas tener [Rust](https://rustup.rs) instalado. Después:
 
 ```bash
-git clone https://github.com/Anuj-j96/rusty-settings.git
-cd rusty-settings
+git clone https://github.com/Anuj-j96/rustysettings.git
+cd rustysettings
 cargo build --release --bin rusty-settings-v4
 ```
 

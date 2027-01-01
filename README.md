@@ -24,7 +24,7 @@
 <p align="center">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-stable-orange?style=flat-square&logo=rust">
   <img alt="Platform" src="https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20macOS-0078D4?style=flat-square">
-  <img alt="Version" src="https://img.shields.io/badge/version-v4.2.0-E8683A?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-v4.3.0-E8683A?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-green?style=flat-square">
   <img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square">
 </p>
@@ -51,9 +51,11 @@ system page for you.
 | **Linux (GNOME)** | 60 settings | 🧪 Beta |
 | **macOS** | 45 settings | 🧪 Beta |
 
+105+ downloads and 3 contributors so far (31 Dec 2026). Request a setting - we will add it. Contribute, or drop a star.
+
 ## ⬇️ Download
 
-**[⬇️ Download the latest version](https://github.com/Anuj-j96/rusty-settings/releases/latest)**
+**[⬇️ Download the latest version](https://github.com/Anuj-j96/rustysettings/releases/latest)**
 
 Pick the file for your computer:
 
@@ -145,8 +147,8 @@ Real numbers measured on Windows 10 (Task Manager), no marketing math:
 You need [Rust](https://rustup.rs) installed. Then:
 
 ```bash
-git clone https://github.com/Anuj-j96/rusty-settings.git
-cd rusty-settings
+git clone https://github.com/Anuj-j96/rustysettings.git
+cd rustysettings
 cargo build --release --bin rusty-settings-v4
 ```
 

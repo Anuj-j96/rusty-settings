@@ -55,7 +55,7 @@ Rusty Settings एक छोटा, मुफ़्त, ओपन-सोर्�
 
 ## ⬇️ डाउनलोड
 
-**[⬇️ नवीनतम संस्करण डाउनलोड करें](https://github.com/Anuj-j96/rusty-settings/releases/latest)**
+**[⬇️ नवीनतम संस्करण डाउनलोड करें](https://github.com/Anuj-j96/rustysettings/releases/latest)**
 
 अपने कंप्यूटर के लिए फ़ाइल चुनें:
 
@@ -138,8 +138,8 @@ Windows 10 पर मापे गए असली आँकड़े (Task Mana
 आपको [Rust](https://rustup.rs) इंस्टॉल चाहिए। फिर:
 
 ```bash
-git clone https://github.com/Anuj-j96/rusty-settings.git
-cd rusty-settings
+git clone https://github.com/Anuj-j96/rustysettings.git
+cd rustysettings
 cargo build --release --bin rusty-settings-v4
 ```
 
