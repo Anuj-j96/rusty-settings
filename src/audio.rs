@@ -24,6 +24,7 @@ pub struct AppSession {
     pub pid: u32,
     /// Friendly app name (process basename without .exe, or session name).
     pub app: String,
+    /// Full path of the program, empty if Windows does not tell.
     pub exe: String,
     /// Device id this app is persisted to; None = system default.
     pub routed_device_id: Option<String>,
@@ -51,6 +52,48 @@ impl AudioSnapshot {
             .find(|d| d.id == id)
             .map(|d| d.name.as_str())
     }
+}
+
+const PATH_PREFIX: &str = r"\\?\SWD#MMDEVAPI#";
+const PATH_SUFFIX: &str = "#{e6327cad-dcec-4949-ae8a-991e976a79d2}";
+
+/// Endpoint id -> device path, the form the policy factory stores.
+pub fn pack(id: &str) -> String {
+    format!("{PATH_PREFIX}{}{PATH_SUFFIX}", unpack(id))
+}
+
+/// Device path -> endpoint id; an id without the wrapping stays as is.
+pub fn unpack(path: &str) -> &str {
+    let id = path.strip_prefix(PATH_PREFIX).unwrap_or(path);
+    id.strip_suffix(PATH_SUFFIX).unwrap_or(id)
+}
+
+/// File name of a Windows path.
+pub fn file_name(path: &str) -> &str {
+    path.rsplit(['\\', '/']).next().unwrap_or(path)
+}
+
+/// Find the running app a history entry belongs to by the path of its
+/// program: many apps share a file name such as launcher.exe. Windows
+/// stores the output per program, so any process of it will do.
+pub fn session_pid(apps: &[AppSession], exe: &str) -> Result<u32, String> {
+    if exe.is_empty() {
+        return Err("this entry has no app name and cannot be undone safely".to_string());
+    }
+    if exe.parse::<u32>().is_ok() {
+        return Err(format!(
+            "this entry was recorded by process number ({exe}) and cannot be undone safely"
+        ));
+    }
+    apps.iter()
+        .find(|a| a.exe.eq_ignore_ascii_case(exe))
+        .map(|a| a.pid)
+        .ok_or_else(|| {
+            format!(
+                "{} is not playing audio; start it and undo again",
+                file_name(exe)
+            )
+        })
 }
 
 /// Resolve the "plays now" label: persisted device if it still exists,
@@ -120,7 +163,7 @@ pub fn mock_snapshot() -> AudioSnapshot {
     .map(|(app, pid, routed)| AppSession {
         pid,
         app: app.into(),
-        exe: format!("{app}.exe"),
+        exe: format!(r"C:\Program Files\{app}\{app}.exe"),
         routed_device_id: routed.map(|s| s.to_string()),
         current_label: current_label(routed, &devices),
     })

@@ -8,6 +8,7 @@ category="Appearance"
 keywords=["dark","theme"]
 risk="safe"
 kind="toggle"
+restart="sign-out"
 [[setting.targets]]
 key="NSGlobalDomain"
 value_name="AppleInterfaceStyle"
@@ -212,6 +213,7 @@ category="Finder"
 keywords=["finder","extensions"]
 risk="safe"
 kind="toggle"
+restart="sign-out"
 [[setting.targets]]
 key="NSGlobalDomain"
 value_name="AppleShowAllExtensions"
@@ -228,6 +230,7 @@ category="Dock"
 keywords=["dock","hide"]
 risk="safe"
 kind="toggle"
+restart="sign-out"
 [[setting.targets]]
 key="com.apple.dock"
 value_name="autohide"
@@ -244,6 +247,7 @@ category="Dock"
 keywords=["dock","position"]
 risk="safe"
 kind="enum"
+restart="sign-out"
 [[setting.options]]
 id="bottom"
 label="Bottom"
@@ -280,6 +284,7 @@ category="Dock"
 keywords=["dock","icons"]
 risk="safe"
 kind="enum"
+restart="sign-out"
 [[setting.options]]
 id="36"
 label="36 px"
@@ -316,6 +321,7 @@ category="Dock"
 keywords=["dock","zoom"]
 risk="safe"
 kind="toggle"
+restart="sign-out"
 [[setting.targets]]
 key="com.apple.dock"
 value_name="magnification"
@@ -332,6 +338,7 @@ category="Dock"
 keywords=["dock","recent"]
 risk="safe"
 kind="toggle"
+restart="sign-out"
 [[setting.targets]]
 key="com.apple.dock"
 value_name="show-recents"
@@ -348,6 +355,7 @@ category="Dock"
 keywords=["dock","minimize"]
 risk="safe"
 kind="toggle"
+restart="sign-out"
 [[setting.targets]]
 key="com.apple.dock"
 value_name="minimize-to-application"
@@ -364,6 +372,7 @@ category="Dock"
 keywords=["dock","animation"]
 risk="safe"
 kind="toggle"
+restart="sign-out"
 [[setting.targets]]
 key="com.apple.dock"
 value_name="launchanim"
@@ -380,6 +389,7 @@ category="Dock"
 keywords=["dock","running"]
 risk="safe"
 kind="toggle"
+restart="sign-out"
 [[setting.targets]]
 key="com.apple.dock"
 value_name="static-only"
@@ -396,6 +406,7 @@ category="Dock"
 keywords=["spaces","mission","control"]
 risk="safe"
 kind="toggle"
+restart="sign-out"
 [[setting.targets]]
 key="com.apple.dock"
 value_name="mru-spaces"
@@ -412,6 +423,7 @@ category="Finder"
 keywords=["finder","hidden"]
 risk="safe"
 kind="toggle"
+restart="sign-out"
 [[setting.targets]]
 key="com.apple.finder"
 value_name="AppleShowAllFiles"
@@ -428,6 +440,7 @@ category="Finder"
 keywords=["finder","path"]
 risk="safe"
 kind="toggle"
+restart="sign-out"
 [[setting.targets]]
 key="com.apple.finder"
 value_name="ShowPathbar"
@@ -444,6 +457,7 @@ category="Finder"
 keywords=["finder","status"]
 risk="safe"
 kind="toggle"
+restart="sign-out"
 [[setting.targets]]
 key="com.apple.finder"
 value_name="ShowStatusBar"
@@ -460,6 +474,7 @@ category="Finder"
 keywords=["finder","view"]
 risk="safe"
 kind="enum"
+restart="sign-out"
 [[setting.options]]
 id="icon"
 label="Icon"
@@ -505,6 +520,7 @@ category="Finder"
 keywords=["finder","search"]
 risk="safe"
 kind="enum"
+restart="sign-out"
 [[setting.options]]
 id="folder"
 label="Current folder"
@@ -513,7 +529,7 @@ key="com.apple.finder"
 value_name="FXDefaultSearchScope"
 value_kind="string"
 value="SCcf"
-default_when_absent="SCsp"
+default_when_absent="SCev"
 [[setting.options]]
 id="mac"
 label="This Mac"
@@ -521,8 +537,8 @@ label="This Mac"
 key="com.apple.finder"
 value_name="FXDefaultSearchScope"
 value_kind="string"
-value="SCsp"
-default_when_absent="SCsp"
+value="SCev"
+default_when_absent="SCev"
 [[setting.options]]
 id="previous"
 label="Previous scope"
@@ -530,8 +546,8 @@ label="Previous scope"
 key="com.apple.finder"
 value_name="FXDefaultSearchScope"
 value_kind="string"
-value="SCev"
-default_when_absent="SCsp"
+value="SCsp"
+default_when_absent="SCev"
 
 [[setting]]
 id="mac.finder_folders_first"
@@ -541,6 +557,7 @@ category="Finder"
 keywords=["finder","sort"]
 risk="safe"
 kind="toggle"
+restart="sign-out"
 [[setting.targets]]
 key="com.apple.finder"
 value_name="_FXSortFoldersFirst"
@@ -557,6 +574,7 @@ category="Finder"
 keywords=["finder","extension"]
 risk="safe"
 kind="toggle"
+restart="sign-out"
 [[setting.targets]]
 key="com.apple.finder"
 value_name="FXEnableExtensionChangeWarning"
@@ -573,6 +591,7 @@ category="Finder"
 keywords=["finder","quit"]
 risk="safe"
 kind="toggle"
+restart="sign-out"
 [[setting.targets]]
 key="com.apple.finder"
 value_name="QuitMenuItem"
@@ -682,38 +701,6 @@ off_value=0
 default_when_absent=0
 
 [[setting]]
-id="mac.auto_update_check"
-title="Check for updates"
-description="Automatic software update checks."
-category="System"
-keywords=["update"]
-risk="safe"
-kind="toggle"
-[[setting.targets]]
-key="com.apple.SoftwareUpdate"
-value_name="AutomaticCheckEnabled"
-value_kind="dword"
-on_value=1
-off_value=0
-default_when_absent=1
-
-[[setting]]
-id="mac.app_auto_update"
-title="Auto-update App Store apps"
-description="Automatic app updates."
-category="System"
-keywords=["update","apps"]
-risk="safe"
-kind="toggle"
-[[setting.targets]]
-key="com.apple.commerce"
-value_name="AutoUpdate"
-value_kind="dword"
-on_value=1
-off_value=0
-default_when_absent=1
-
-[[setting]]
 id="mac.no_ds_store_network"
 title="No .DS_Store on network"
 description="Don't write .DS_Store to network drives."
@@ -721,6 +708,7 @@ category="Finder"
 keywords=["ds_store","network"]
 risk="safe"
 kind="toggle"
+restart="sign-out"
 [[setting.targets]]
 key="com.apple.desktopservices"
 value_name="DSDontWriteNetworkStores"
@@ -743,58 +731,6 @@ value_name="DSDontWriteUSBStores"
 value_kind="dword"
 on_value=1
 off_value=0
-default_when_absent=0
-
-[[setting]]
-id="mac.screensaver_password"
-title="Password after screensaver"
-description="Require password after screensaver."
-category="Privacy"
-keywords=["password","lock","privacy"]
-risk="safe"
-kind="toggle"
-[[setting.targets]]
-key="com.apple.screensaver"
-value_name="askForPassword"
-value_kind="dword"
-on_value=1
-off_value=0
-default_when_absent=0
-
-[[setting]]
-id="mac.screensaver_delay"
-title="Password delay"
-description="Delay before password required (seconds)."
-category="Privacy"
-keywords=["password","lock"]
-risk="safe"
-kind="enum"
-[[setting.options]]
-id="0"
-label="Immediately"
-[[setting.options.targets]]
-key="com.apple.screensaver"
-value_name="askForPasswordDelay"
-value_kind="dword"
-value=0
-default_when_absent=0
-[[setting.options]]
-id="60"
-label="1 minute"
-[[setting.options.targets]]
-key="com.apple.screensaver"
-value_name="askForPasswordDelay"
-value_kind="dword"
-value=60
-default_when_absent=0
-[[setting.options]]
-id="300"
-label="5 minutes"
-[[setting.options.targets]]
-key="com.apple.screensaver"
-value_name="askForPasswordDelay"
-value_kind="dword"
-value=300
 default_when_absent=0
 
 [[setting]]

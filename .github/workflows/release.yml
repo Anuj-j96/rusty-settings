@@ -14,7 +14,11 @@ permissions:
   contents: read
 
 jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
   windows:
+    needs: checks
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -46,6 +50,7 @@ jobs:
             dist/RustySettings-Windows-Portable.zip
 
   linux:
+    needs: checks
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -90,6 +95,7 @@ jobs:
             dist/RustySettings-Linux.tar.gz
 
   macos:
+    needs: checks
     continue-on-error: true
     runs-on: macos-latest
     steps:

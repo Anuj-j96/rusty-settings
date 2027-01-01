@@ -1,10 +1,12 @@
 //! Linux/macOS backend + catalog tests. Mock command runner only -
 //! never touches real gsettings/defaults.
 use rusty_settings::backend::{
-    format_gsettings, parse_defaults, parse_gsettings, Backend, DefaultsBackend, GsettingsBackend,
+    format_gsettings, parse_defaults, parse_gsettings, Backend, CachedBackend, DefaultsBackend,
+    GsettingsBackend,
 };
 use rusty_settings::catalog::Catalog;
-use rusty_settings::model::{Value, ValueKind};
+use rusty_settings::engine::Engine;
+use rusty_settings::model::{State, Value, ValueKind};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -17,16 +19,16 @@ fn linux_catalog_loads_60() {
 }
 
 #[test]
-fn macos_catalog_loads_45() {
+fn macos_catalog_loads_41() {
     let c = Catalog::parse(rusty_settings::catalog::MACOS_CATALOG).unwrap();
-    assert_eq!(c.settings.len(), 45);
+    assert_eq!(c.settings.len(), 41);
     assert_eq!(c.presets.len(), 2);
 }
 
 #[test]
-fn windows_catalog_239_with_lid() {
+fn windows_catalog_224_with_lid() {
     let c = Catalog::embedded().unwrap();
-    assert_eq!(c.settings.len(), 239);
+    assert_eq!(c.settings.len(), 224);
 }
 
 #[test]
@@ -153,6 +155,152 @@ fn defaults_backend_mock_absent_and_roundtrip() {
         be.read("NSGlobalDomain", "AppleInterfaceStyle").unwrap(),
         None
     );
+}
+
+const INTERFACE: &str = "org.gnome.desktop.interface";
+const ANIMATIONS: &str = "org.gnome.desktop.interface enable-animations";
+
+/// Fake GNOME desktop that logs every gsettings call.
+#[derive(Default)]
+struct FakeDesktop {
+    values: RefCell<HashMap<String, String>>,
+    calls: RefCell<Vec<String>>,
+    /// Test hook: `set` changes nothing and returns this.
+    set_result: RefCell<Option<Result<String, String>>>,
+}
+
+impl FakeDesktop {
+    fn put(&self, key: &str, raw: &str) {
+        self.values.borrow_mut().insert(key.into(), raw.into());
+    }
+    fn count(&self, call: &str) -> usize {
+        self.calls.borrow().iter().filter(|c| *c == call).count()
+    }
+}
+
+fn cached_engine(name: &str) -> (Rc<FakeDesktop>, Engine<CachedBackend<GsettingsBackend>>) {
+    let desktop = Rc::new(FakeDesktop::default());
+    desktop.put(ANIMATIONS, "true");
+    desktop.put("org.gnome.desktop.interface color-scheme", "'default'");
+    let d2 = desktop.clone();
+    let backend = GsettingsBackend::with_runner(Box::new(move |args: &[&str]| {
+        d2.calls.borrow_mut().push(args[..3].join(" "));
+        let key = format!("{} {}", args[1], args[2]);
+        match args[0] {
+            "get" => d2
+                .values
+                .borrow()
+                .get(&key)
+                .cloned()
+                .ok_or_else(|| "no such key".to_string()),
+            "set" => {
+                if let Some(result) = d2.set_result.borrow().clone() {
+                    return result;
+                }
+                d2.put(&key, args[3]);
+                Ok(String::new())
+            }
+            _ => Err("bad cmd".into()),
+        }
+    }));
+    let dir = std::env::temp_dir().join(format!(
+        "rusty-settings-test-{}-{}",
+        name,
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    let engine = Engine::new(
+        Catalog::parse(rusty_settings::catalog::LINUX_CATALOG).unwrap(),
+        CachedBackend::new(backend),
+        dir.join("history.json"),
+        rusty_settings::DEFAULT_MOCK_BUILD,
+    )
+    .unwrap();
+    (desktop, engine)
+}
+
+fn state(engine: &Engine<CachedBackend<GsettingsBackend>>, id: &str) -> State {
+    engine.state(engine.catalog.get(id).unwrap()).unwrap()
+}
+
+#[test]
+fn repeated_state_starts_one_process_per_value() {
+    let (desktop, engine) = cached_engine("cached-reads");
+    for _ in 0..5 {
+        assert_eq!(state(&engine, "linux.animations"), State::On);
+        // Three options, all on the same value.
+        assert_eq!(
+            state(&engine, "linux.color_scheme"),
+            State::Enum("default".into())
+        );
+        // A read that fails is remembered too.
+        assert!(engine.backend.read(INTERFACE, "missing").is_err());
+    }
+    assert_eq!(desktop.calls.borrow().len(), 3);
+}
+
+#[test]
+fn change_made_elsewhere_shows_after_forget() {
+    let (desktop, engine) = cached_engine("cached-forget");
+    assert_eq!(state(&engine, "linux.animations"), State::On);
+    desktop.put(ANIMATIONS, "false");
+    assert_eq!(state(&engine, "linux.animations"), State::On);
+    engine.backend.forget();
+    assert_eq!(state(&engine, "linux.animations"), State::Off);
+}
+
+#[test]
+fn read_back_after_write_is_real() {
+    let (desktop, mut engine) = cached_engine("cached-verify");
+    assert_eq!(state(&engine, "linux.animations"), State::On);
+    // gsettings reports success, but the value stays the same.
+    *desktop.set_result.borrow_mut() = Some(Ok(String::new()));
+    let err = engine
+        .apply_setting("linux.animations", "off", false)
+        .err()
+        .unwrap();
+    assert!(err.contains("verify failed"), "{err}");
+    assert!(engine.history.batches.is_empty());
+    assert_eq!(state(&engine, "linux.animations"), State::On);
+}
+
+#[test]
+fn failed_write_drops_the_remembered_value() {
+    let (desktop, mut engine) = cached_engine("cached-failed-write");
+    *desktop.set_result.borrow_mut() = Some(Err("denied".into()));
+    let read = format!("get {ANIMATIONS}");
+    engine.backend.read(INTERFACE, "enable-animations").unwrap();
+    assert!(engine
+        .backend
+        .write(
+            INTERFACE,
+            "enable-animations",
+            ValueKind::Dword,
+            &Value::Dword(0)
+        )
+        .is_err());
+    // write itself also reads the raw value once.
+    assert_eq!(desktop.count(&read), 2);
+    engine.backend.read(INTERFACE, "enable-animations").unwrap();
+    assert_eq!(desktop.count(&read), 3);
+}
+
+#[test]
+fn undo_saves_the_current_value_not_a_remembered_one() {
+    let (desktop, mut engine) = cached_engine("cached-undo");
+    assert_eq!(state(&engine, "linux.animations"), State::On);
+    desktop.put(ANIMATIONS, "false");
+    engine
+        .apply_setting("linux.animations", "on", false)
+        .unwrap();
+    let change = &engine.history.batches[0].changes[0];
+    assert_eq!(change.before, Some(Value::Dword(0)));
+    let label = change.label.as_deref().unwrap();
+    assert!(label.ends_with("Off \u{2192} On"), "{label}");
+    assert_eq!(state(&engine, "linux.animations"), State::On);
+    engine.undo_last().unwrap();
+    assert_eq!(desktop.values.borrow()[ANIMATIONS], "false");
+    assert_eq!(state(&engine, "linux.animations"), State::Off);
 }
 
 #[test]

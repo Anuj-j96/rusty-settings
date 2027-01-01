@@ -12,7 +12,7 @@ search Enter and the volume-mixer button no longer redirect.
 
 ## Implemented natively in Phase 1
 - Wi-Fi page: list networks (signal/security/saved/connected),
-  connect saved profile, disconnect - `netsh wlan`, no admin.
+  connect saved profile, disconnect - Windows WLAN API, no admin.
   First-time password join = Phase 2.
 - Bluetooth page: paired/PnP device list. Pairing new device =
   OS dialog (Phase 2 research: WinRT pairing APIs).

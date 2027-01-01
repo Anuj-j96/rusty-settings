@@ -25,7 +25,7 @@ impl Catalog {
         Self::parse(EMBEDDED_CATALOG)
     }
 
-    /// Catalog for the OS this binary runs on: Windows 239 entries (210 native + 29 remaining links),
+    /// Catalog for the OS this binary runs on: Windows 224 entries (119 native + 65 admin + 40 links),
     /// Linux GNOME beta, macOS beta. Windows behaviour unchanged.
     pub fn platform() -> Result<Catalog, String> {
         #[cfg(target_os = "linux")]
@@ -204,7 +204,7 @@ fn check_key(s: &Setting, key: &str) -> Result<(), String> {
     // Safety rule: HKCU-relative keys are live. HKLM keys are allowed
     // only on admin=true entries (badged + disabled until the elevated
     // helper). No other hives, no absolute paths.
-    // Non-registry dispatch keys (backend.rs): lid-close via powercfg.
+    // Non-registry dispatch keys (backend.rs): lid-close action.
     if key == crate::power::LID_KEY {
         return Ok(());
     }
