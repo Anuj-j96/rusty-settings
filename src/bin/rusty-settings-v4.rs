@@ -45,7 +45,7 @@ use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, Textar
 use gpui_kit::component::{h_flex, v_flex, Icon, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use rusty_settings::app_settings::{AppSettings, ThemeMode};
+use rusty_settings::app_settings::{rank_by_recent, touch_recent, AppSettings, ThemeMode};
 use rusty_settings::catalog::Catalog;
 use rusty_settings::engine::Engine;
 use rusty_settings::history::default_state_dir;
@@ -146,10 +146,12 @@ const ABOUT_DESC: &str = "Settings hub in Rust, instant search, undo for every c
 const NAV_W: f32 = 232.0;
 const TITLEBAR_LEAD: f32 = 32.0;
 
-/// Sidebar order (v4.4): Rusty custom pages first (below), then the
-/// most-used Windows categories open, less-used ones collapsed inside
-/// "More" / "Advanced" so the sidebar stays short. Third field =
-/// collapsed by default.
+/// Sidebar default order (v4.4): Rusty custom pages first (below),
+/// then Windows categories. At runtime the order is usage-ranked
+/// (MRU, persisted in settings.toml): used pages/categories rise to
+/// the top, the previous top shifts down, less-used sink into the
+/// collapsed second group. This list is only the starting order for
+/// never-used entries. Third field = collapsed by default.
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
 const GROUPS: &[(&str, &[&str], bool)] = &[
     (
@@ -579,6 +581,16 @@ impl V4App {
                     self.collapsed.remove(*group);
                 }
             }
+            // Ranked sidebar: less-used categories live in the second
+            // group, whatever group they started in.
+            if let Some((more, _, _)) = GROUPS.get(1) {
+                self.collapsed.remove(*more);
+            }
+        }
+        // Usage-ranked sidebar: this page rises to the top of its
+        // section, the previous top shifts down. Persisted.
+        if touch_recent(&mut self.settings.recent_pages, page) {
+            let _ = self.settings.save(&self.settings_path);
         }
         self.page = page.to_string();
         self.page_limit = 24;
@@ -617,6 +629,17 @@ impl V4App {
         self.status = match self.engine.apply_setting(id, value, false) {
             Ok(out) => {
                 notify_if_theme([id]);
+                // Using a setting also ranks its category up.
+                if let Some(category) = self
+                    .engine
+                    .catalog
+                    .get(id)
+                    .map(|s| category_page(&s.category))
+                {
+                    if touch_recent(&mut self.settings.recent_pages, &category) {
+                        let _ = self.settings.save(&self.settings_path);
+                    }
+                }
                 format!(
                     "{} - undo available{}",
                     out.description,
@@ -3669,12 +3692,44 @@ impl Render for V4App {
                 .map(|(_, icon)| *icon)
                 .unwrap_or(L::Settings)
         };
+        // Usage-ranked: used pages first (most recent on top, previous
+        // shifts down), unused sink below in default order. Home stays
+        // pinned as the anchor.
+        let recent = &self.settings.recent_pages;
         nav = section(nav, "RUSTY - CUSTOM");
-        for name in RUSTY_PAGES {
+        nav = nav.child(nav_row(self, "Home".into(), "Home", page_icon("Home"), cx));
+        for name in rank_by_recent(&RUSTY_PAGES[1..], recent, |n| n.to_string()) {
             nav = nav.child(nav_row(self, name.to_string(), name, page_icon(name), cx));
         }
-        for (group, cats, _) in GROUPS {
-            let collapsed = self.collapsed.contains(*group);
+        // All Windows categories in one ranked list: the top slice is
+        // "most used" (open), the rest sink into the collapsed group.
+        // Using a sunk category pulls it back into the top slice.
+        let all_cats: Vec<&str> = GROUPS
+            .iter()
+            .flat_map(|(_, cats, _)| cats.iter().copied())
+            .filter(|cat| {
+                self.engine
+                    .catalog
+                    .settings
+                    .iter()
+                    .any(|s| &s.category == cat)
+            })
+            .collect();
+        let ranked_cats = rank_by_recent(&all_cats, recent, category_page);
+        let top_n = GROUPS.first().map_or(0, |(_, cats, _)| cats.len());
+        let (top_cats, sunk_cats) = ranked_cats.split_at(top_n.min(ranked_cats.len()));
+        let dyn_groups: Vec<(&str, &[&str])> = match (GROUPS.first(), GROUPS.get(1)) {
+            (Some((top, _, _)), Some((more, _, _))) => {
+                vec![(*top, top_cats), (*more, sunk_cats)]
+            }
+            (Some((top, _, _)), None) => vec![(*top, top_cats)],
+            _ => Vec::new(),
+        };
+        for (group, cats) in dyn_groups {
+            if cats.is_empty() {
+                continue;
+            }
+            let collapsed = self.collapsed.contains(group);
             if !narrow {
                 let g = group.to_string();
                 nav = nav.child(
@@ -3705,22 +3760,14 @@ impl Render for V4App {
                 );
             }
             if !collapsed || narrow {
-                for cat in *cats {
-                    if self
-                        .engine
-                        .catalog
-                        .settings
-                        .iter()
-                        .any(|s| &s.category == cat)
-                    {
-                        let icon = category_icon(cat);
-                        nav = nav.child(nav_row(self, category_page(cat), cat, icon, cx));
-                    }
+                for cat in cats {
+                    let icon = category_icon(cat);
+                    nav = nav.child(nav_row(self, category_page(cat), cat, icon, cx));
                 }
             }
         }
         nav = section(nav, "APP");
-        for name in APP_PAGES {
+        for name in rank_by_recent(APP_PAGES, recent, |n| n.to_string()) {
             nav = nav.child(nav_row(self, name.to_string(), name, page_icon(name), cx));
         }
 
