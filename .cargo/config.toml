@@ -1,0 +1,4 @@
+# Link the C runtime into the exe. VCRUNTIME140.dll does not come with
+# Windows, and build.rs lets the exe load DLLs from System32 only.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
