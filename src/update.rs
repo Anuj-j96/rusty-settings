@@ -18,7 +18,7 @@ pub struct ReleaseInfo {
 
 pub fn parse_version(s: &str) -> Option<(u64, u64, u64)> {
     let s = s.trim().trim_start_matches('v');
-    let mut it = s.split(|c: char| c == '.' || c == '-' || c == '+');
+    let mut it = s.split(['.', '-', '+']);
     let major: u64 = it.next()?.parse().ok()?;
     let minor: u64 = it.next().unwrap_or("0").parse().ok()?;
     let patch: u64 = it.next().unwrap_or("0").parse().ok()?;

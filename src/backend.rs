@@ -1,4 +1,5 @@
 use crate::model::{Value, ValueKind};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -19,6 +20,8 @@ pub trait Backend {
     /// Delete the value. Deleting an absent value is Ok.
     fn delete(&mut self, key: &str, value_name: &str) -> Result<(), String>;
     fn name(&self) -> &'static str;
+    /// Drop remembered values: the next read asks the system.
+    fn forget(&self) {}
 }
 
 fn map_key(key: &str, value_name: &str) -> String {
@@ -127,49 +130,26 @@ impl Backend for FileBackend {
 
 /// Real HKCU registry backend (Windows only, direct Win32 FFI, no crates).
 /// Also dispatches the two non-registry catalog keys:
-///   "powercfg:lid"  -> lid-close action via powercfg (issue #5)
-///   "audio:app"     -> per-app persisted output, value_name = pid,
+///   "powercfg:lid"  -> lid-close action of the power plan (issue #5)
+///   "audio:app"     -> per-app persisted output, value_name = program path,
 ///                      Value::Text(device id, "" = system default)
-/// Lid reads are cached: setting_card reads state on every render and
-/// spawning powercfg per render would freeze the UI (v4.0.0 lesson).
-/// Cache invalidates on write; TTL 5s so external changes show up.
 #[cfg(windows)]
 #[derive(Default)]
-pub struct RegistryBackend {
-    lid_cache: std::cell::RefCell<Option<(std::time::Instant, crate::power::LidState)>>,
-}
+pub struct RegistryBackend {}
 
 #[cfg(windows)]
-impl RegistryBackend {
-    fn lid_state(&self) -> Result<crate::power::LidState, String> {
-        if let Some((at, state)) = *self.lid_cache.borrow() {
-            if at.elapsed() < std::time::Duration::from_secs(5) {
-                return Ok(state);
-            }
-        }
-        let run = system_runner("powercfg");
-        let state = crate::power::read_lid(&run)?;
-        *self.lid_cache.borrow_mut() = Some((std::time::Instant::now(), state));
-        Ok(state)
-    }
+fn audio_pid(exe: &str) -> Result<u32, String> {
+    crate::audio::session_pid(&crate::audio::snapshot().apps, exe)
 }
 
 #[cfg(windows)]
 impl Backend for RegistryBackend {
     fn read(&self, key: &str, value_name: &str) -> Result<Option<Value>, String> {
         if key == crate::power::LID_KEY {
-            let state = self.lid_state()?;
-            let action = match value_name {
-                "ac" => state.ac,
-                "dc" => state.dc,
-                other => return Err(format!("lid value must be ac|dc, got {other}")),
-            };
-            return Ok(Some(Value::Dword(action.index())));
+            return crate::power_win::lid_read(value_name);
         }
         if key == "audio:app" {
-            let pid: u32 = value_name
-                .parse()
-                .map_err(|_| format!("audio:app value_name must be a pid, got {value_name}"))?;
+            let pid = audio_pid(value_name)?;
             return Ok(Some(Value::Text(crate::audio::persisted_output(pid)?)));
         }
         crate::win::reg_read(key, value_name)
@@ -182,15 +162,10 @@ impl Backend for RegistryBackend {
         value: &Value,
     ) -> Result<(), String> {
         if key == crate::power::LID_KEY {
-            let run = system_runner("powercfg");
-            crate::power::lid_write(&run, value_name, value)?;
-            *self.lid_cache.borrow_mut() = None;
-            return Ok(());
+            return crate::power_win::lid_write(value_name, value);
         }
         if key == "audio:app" {
-            let pid: u32 = value_name
-                .parse()
-                .map_err(|_| format!("audio:app value_name must be a pid, got {value_name}"))?;
+            let pid = audio_pid(value_name)?;
             let Value::Text(device) = value else {
                 return Err("audio:app value must be a device id string".to_string());
             };
@@ -212,8 +187,7 @@ impl Backend for RegistryBackend {
             );
         }
         if key == "audio:app" {
-            let pid: u32 = value_name.parse().unwrap_or(0);
-            return crate::audio::set_app_output(pid, None);
+            return crate::audio::set_app_output(audio_pid(value_name)?, None);
         }
         crate::win::reg_delete(key, value_name)
     }
@@ -231,11 +205,89 @@ impl Backend for RegistryBackend {
 // never touch the real desktop settings.
 // ---------------------------------------------------------------------------
 
+/// Remembers every read (errors too) until that value is written or
+/// `forget` is called: setting_card reads state on every render, and each
+/// gsettings/defaults read starts a process.
+#[derive(Default)]
+pub struct CachedBackend<B> {
+    inner: B,
+    /// (key, value name) -> read result. Both are case-sensitive here.
+    reads: RefCell<HashMap<(String, String), ReadResult>>,
+}
+
+type ReadResult = Result<Option<Value>, String>;
+
+impl<B> CachedBackend<B> {
+    pub fn new(inner: B) -> Self {
+        Self {
+            inner,
+            reads: RefCell::default(),
+        }
+    }
+    fn drop_read(&self, key: &str, value_name: &str) {
+        self.reads
+            .borrow_mut()
+            .remove(&(key.to_string(), value_name.to_string()));
+    }
+}
+
+impl<B: Backend> Backend for CachedBackend<B> {
+    fn read(&self, key: &str, value_name: &str) -> Result<Option<Value>, String> {
+        let id = (key.to_string(), value_name.to_string());
+        if let Some(result) = self.reads.borrow().get(&id) {
+            return result.clone();
+        }
+        let result = self.inner.read(key, value_name);
+        self.reads.borrow_mut().insert(id, result.clone());
+        result
+    }
+    fn write(
+        &mut self,
+        key: &str,
+        value_name: &str,
+        kind: ValueKind,
+        value: &Value,
+    ) -> Result<(), String> {
+        // Also after a failed write: the engine's read-back must be real.
+        let result = self.inner.write(key, value_name, kind, value);
+        self.drop_read(key, value_name);
+        result
+    }
+    fn delete(&mut self, key: &str, value_name: &str) -> Result<(), String> {
+        let result = self.inner.delete(key, value_name);
+        self.drop_read(key, value_name);
+        result
+    }
+    fn name(&self) -> &'static str {
+        self.inner.name()
+    }
+    fn forget(&self) {
+        self.reads.borrow_mut().clear();
+    }
+}
+
 pub type CommandRunner = Box<dyn Fn(&[&str]) -> Result<String, String>>;
+
+/// Command for a program that comes with the OS. On Windows, `program` is a
+/// path under System32: a bare name is looked up in the app's own folder
+/// first, so a curl.exe next to a portable copy would run instead. It also
+/// starts without a console window.
+pub fn system_command(program: &str) -> std::process::Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let mut cmd = std::process::Command::new(crate::win::system_dir().join(program));
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        cmd
+    }
+    #[cfg(not(windows))]
+    std::process::Command::new(program)
+}
 
 pub fn system_runner(program: &'static str) -> CommandRunner {
     Box::new(move |args: &[&str]| {
-        let out = std::process::Command::new(program)
+        let out = system_command(program)
             .args(args)
             .output()
             .map_err(|e| format!("run {program}: {e}"))?;

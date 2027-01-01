@@ -16,10 +16,15 @@ pub mod history;
 pub mod model;
 pub mod native;
 pub mod power;
+#[cfg(windows)]
+pub mod power_win;
 pub mod prefs;
 pub mod profile;
 pub mod search;
 pub mod update;
+pub mod wlan;
+#[cfg(windows)]
+pub mod wlan_win;
 
 #[cfg(windows)]
 pub mod win;
