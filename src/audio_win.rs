@@ -700,6 +700,10 @@ const IID_ENDPOINT_VOLUME: Guid = guid(
 );
 
 fn endpoint_volume() -> Option<Com> {
+    endpoint_volume_flow(E_RENDER)
+}
+
+fn endpoint_volume_flow(flow: i32) -> Option<Com> {
     init_com();
     let mut enum_ptr: *mut c_void = std::ptr::null_mut();
     let hr = unsafe {
@@ -720,7 +724,7 @@ fn endpoint_volume() -> Option<Com> {
     let mut dev_ptr: *mut c_void = std::ptr::null_mut();
     if !ok(get_default(
         enumerator.ptr(),
-        E_RENDER,
+        flow,
         E_MULTIMEDIA,
         &mut dev_ptr,
     )) || dev_ptr.is_null()
@@ -790,5 +794,32 @@ pub fn set_muted(muted: bool) -> Result<(), String> {
         Ok(())
     } else {
         Err(format!("mute change refused (HRESULT 0x{hr:08X})"))
+    }
+}
+
+const E_CAPTURE: i32 = 1;
+
+/// Microphone mute (capture endpoint), same IAudioEndpointVolume slots.
+pub fn mic_muted() -> Option<bool> {
+    let vol = endpoint_volume_flow(E_CAPTURE)?;
+    let get_mute: extern "system" fn(*mut c_void, *mut i32) -> Hresult =
+        unsafe { slot(vol.ptr(), 15) };
+    let mut muted = 0i32;
+    if ok(get_mute(vol.ptr(), &mut muted)) {
+        Some(muted != 0)
+    } else {
+        None
+    }
+}
+
+pub fn set_mic_muted(muted: bool) -> Result<(), String> {
+    let vol = endpoint_volume_flow(E_CAPTURE).ok_or("microphone unavailable")?;
+    let set: extern "system" fn(*mut c_void, i32, *const Guid) -> Hresult =
+        unsafe { slot(vol.ptr(), 14) };
+    let hr = set(vol.ptr(), muted as i32, std::ptr::null());
+    if ok(hr) {
+        Ok(())
+    } else {
+        Err(format!("mic mute refused (HRESULT 0x{hr:08X})"))
     }
 }

@@ -71,6 +71,60 @@ pub struct AppSettings {
     pub update_skip_date: String,
     /// Ask GitHub for a newer version when the app starts.
     pub check_updates: bool,
+    /// Auto Dark Mode schedule (v4.4, runs while the app is open).
+    pub auto_dark: bool,
+    /// Minutes since midnight dark starts / light starts.
+    pub auto_dark_from: u16,
+    pub auto_light_from: u16,
+    /// Hot Corners (v4.4, while the app is open).
+    pub hot_corners: bool,
+    /// Global Ctrl+Shift+M mic mute (v4.4, while the app is open).
+    pub mic_hotkey: bool,
+    /// Clipboard history watcher (off by default: clipboard is private).
+    pub clipboard_history: bool,
+    /// Auto-clean after this many days (1/3/7/30, pinned exempt).
+    pub clipboard_retention_days: u32,
+    /// Add-on ids the user enabled (coming-soon ones only save this).
+    pub enabled_addons: Vec<String>,
+    /// Sidebar pages most-recently-used first ("Wi-Fi", "cat:Power"...).
+    /// The sidebar ranks by this: used pages rise to the top, the
+    /// previous one shifts down, unused pages sink in default order.
+    pub recent_pages: Vec<String>,
+}
+
+/// Move `page` to the front of the MRU list (previous front shifts
+/// to second, and so on). Returns true if the order changed.
+pub fn touch_recent(recent: &mut Vec<String>, page: &str) -> bool {
+    if page.is_empty() || recent.first().is_some_and(|p| p == page) {
+        return false;
+    }
+    recent.retain(|p| p != page);
+    recent.insert(0, page.to_string());
+    recent.truncate(64);
+    true
+}
+
+/// Order `defaults` by recency: pages in `recent` first (most recent
+/// first), the rest after in their default order (less used sink).
+/// `key` maps a default entry to its recent-list page id.
+pub fn rank_by_recent<'a>(
+    defaults: &[&'a str],
+    recent: &[String],
+    key: impl Fn(&str) -> String,
+) -> Vec<&'a str> {
+    let mut ranked: Vec<(usize, usize, &'a str)> = defaults
+        .iter()
+        .enumerate()
+        .map(|(i, name)| {
+            let pos = recent
+                .iter()
+                .position(|p| *p == key(name))
+                .unwrap_or(usize::MAX);
+            (pos, i, *name)
+        })
+        .collect();
+    ranked.sort_by_key(|(pos, i, _)| (*pos, *i));
+    ranked.into_iter().map(|(_, _, name)| name).collect()
 }
 impl Default for AppSettings {
     fn default() -> Self {
@@ -92,6 +146,15 @@ impl Default for AppSettings {
             last_update_check: 0,
             update_skip_date: String::new(),
             check_updates: true,
+            auto_dark: false,
+            auto_dark_from: 19 * 60,
+            auto_light_from: 7 * 60,
+            hot_corners: false,
+            mic_hotkey: false,
+            clipboard_history: false,
+            clipboard_retention_days: 7,
+            enabled_addons: Vec::new(),
+            recent_pages: Vec::new(),
         }
     }
 }
@@ -141,5 +204,39 @@ mod tests {
         // Older versions saved a colour without using it: such a file keeps the system accent.
         let old: AppSettings = toml::from_str("accent = \"#107C10\"").unwrap();
         assert!(old.system_accent);
+        assert!(old.recent_pages.is_empty());
+    }
+
+    #[test]
+    fn mru_used_page_tops_previous_shifts_down() {
+        let mut recent = Vec::new();
+        assert!(touch_recent(&mut recent, "cat:Power"));
+        assert!(touch_recent(&mut recent, "Wi-Fi"));
+        // Wi-Fi used last: top. Power was first, now second.
+        assert_eq!(recent, ["Wi-Fi", "cat:Power"]);
+        // Using Power again brings it back to the top.
+        assert!(touch_recent(&mut recent, "cat:Power"));
+        assert_eq!(recent, ["cat:Power", "Wi-Fi"]);
+        // Re-touching the front page changes nothing.
+        assert!(!touch_recent(&mut recent, "cat:Power"));
+        assert!(!touch_recent(&mut recent, ""));
+    }
+
+    #[test]
+    fn rank_recent_first_unused_sink_in_default_order() {
+        let defaults = ["Personalization", "Power", "Display", "Gaming", "Admin"];
+        let recent = vec!["cat:Admin".to_string(), "cat:Power".to_string()];
+        let ranked = rank_by_recent(&defaults, &recent, |c| format!("cat:{c}"));
+        // Admin (used last) jumps from last to top, Power second,
+        // never-used keep default order below.
+        assert_eq!(
+            ranked,
+            ["Admin", "Power", "Personalization", "Display", "Gaming"]
+        );
+        // No usage yet: default order untouched.
+        assert_eq!(
+            rank_by_recent(&defaults, &[], |c| format!("cat:{c}")),
+            defaults
+        );
     }
 }

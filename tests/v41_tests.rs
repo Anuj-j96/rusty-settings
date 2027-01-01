@@ -37,7 +37,7 @@ fn temp_history(name: &str) -> PathBuf {
 #[test]
 fn lid_catalog_search_and_history_label() {
     let catalog = Catalog::embedded().unwrap();
-    assert_eq!(catalog.settings.len(), 224);
+    assert_eq!(catalog.settings.len(), 237);
     for q in ["close lid", "external monitor", "laptop awake"] {
         let results = search(&catalog, q);
         assert!(

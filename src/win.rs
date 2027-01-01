@@ -234,11 +234,11 @@ pub fn reg_read(key: &str, value_name: &str) -> Result<Option<Value>, String> {
             ]))))
         }
         REG_SZ => {
-            // chunks_exact keeps compatibility with older stable Rust.
-            #[allow(clippy::chunks_exact_to_as_chunks)]
             let units: Vec<u16> = buf
-                .chunks_exact(2)
-                .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|c| u16::from_le_bytes(*c))
                 .collect();
             let text = String::from_utf16_lossy(&units);
             Ok(Some(Value::Text(text.trim_end_matches('\0').to_string())))
@@ -372,5 +372,309 @@ pub fn notify_setting_change() {
             100,
             &mut result,
         );
+    }
+}
+
+// --- v4.4 extras: Efficiency Mode, battery, hot corners, mic hotkey ---
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut c_void;
+    fn CloseHandle(handle: *mut c_void) -> i32;
+    fn SetProcessInformation(process: *mut c_void, class: i32, info: *mut c_void, size: u32)
+        -> i32;
+    fn SetPriorityClass(process: *mut c_void, class: u32) -> i32;
+    fn GetSystemPowerStatus(status: *mut u8) -> i32;
+}
+
+#[link(name = "user32")]
+extern "system" {
+    fn GetCursorPos(point: *mut i32) -> i32;
+    fn GetSystemMetrics(index: i32) -> i32;
+    fn SendInput(count: u32, inputs: *const u8, size: i32) -> u32;
+    fn RegisterHotKey(hwnd: *mut c_void, id: i32, modifiers: u32, vk: u32) -> i32;
+    fn GetMessageW(msg: *mut u8, hwnd: *mut c_void, min: u32, max: u32) -> i32;
+}
+
+/// Efficiency Mode (EcoQoS) for one process. eco=false restores the
+/// default QoS + normal priority: fully reversible, no admin for own
+/// user's processes.
+pub fn set_efficiency_mode(pid: u32, eco: bool) -> Result<(), String> {
+    const PROCESS_SET_INFORMATION: u32 = 0x0200;
+    const PROCESS_POWER_THROTTLING: i32 = 4;
+    const EXECUTION_SPEED: u32 = 1;
+    #[repr(C)]
+    struct PowerThrottling {
+        version: u32,
+        control_mask: u32,
+        state_mask: u32,
+    }
+    unsafe {
+        let handle = OpenProcess(PROCESS_SET_INFORMATION, 0, pid);
+        if handle.is_null() {
+            return Err(format!("could not open process {pid}"));
+        }
+        let mut state = PowerThrottling {
+            version: 1,
+            control_mask: EXECUTION_SPEED,
+            state_mask: if eco { EXECUTION_SPEED } else { 0 },
+        };
+        let ok = SetProcessInformation(
+            handle,
+            PROCESS_POWER_THROTTLING,
+            &mut state as *mut _ as *mut c_void,
+            std::mem::size_of::<PowerThrottling>() as u32,
+        );
+        // EcoQoS pairs with idle priority; restore normal on the way back.
+        SetPriorityClass(handle, if eco { 0x40 } else { 0x20 });
+        CloseHandle(handle);
+        if ok != 0 {
+            Ok(())
+        } else {
+            Err(format!("Windows refused Efficiency Mode for process {pid}"))
+        }
+    }
+}
+
+/// Battery percent 0..100, None on desktops / unknown.
+pub fn battery_percent() -> Option<u8> {
+    let mut status = [0u8; 12];
+    let ok = unsafe { GetSystemPowerStatus(status.as_mut_ptr()) };
+    // status[2] = BatteryLifePercent, 255 = unknown.
+    if ok != 0 && status[2] != 255 {
+        Some(status[2].min(100))
+    } else {
+        None
+    }
+}
+
+pub fn cursor_pos() -> Option<(i32, i32)> {
+    let mut point = [0i32; 2];
+    if unsafe { GetCursorPos(point.as_mut_ptr()) } != 0 {
+        Some((point[0], point[1]))
+    } else {
+        None
+    }
+}
+
+pub fn screen_size() -> (i32, i32) {
+    unsafe { (GetSystemMetrics(0), GetSystemMetrics(1)) }
+}
+
+/// Press and release a Win+key chord (hot corners).
+pub fn send_win_chord(vk: u16) {
+    const VK_LWIN: u16 = 0x5B;
+    const KEYUP: u32 = 2;
+    fn key_input(vk: u16, flags: u32) -> [u8; 40] {
+        // INPUT { type=INPUT_KEYBOARD(1), KEYBDINPUT { wVk, wScan, dwFlags, time, dwExtraInfo } }
+        let mut input = [0u8; 40];
+        input[0..4].copy_from_slice(&1u32.to_le_bytes());
+        input[8..10].copy_from_slice(&vk.to_le_bytes());
+        input[12..16].copy_from_slice(&flags.to_le_bytes());
+        input
+    }
+    let inputs = [
+        key_input(VK_LWIN, 0),
+        key_input(vk, 0),
+        key_input(vk, KEYUP),
+        key_input(VK_LWIN, KEYUP),
+    ];
+    unsafe {
+        SendInput(4, inputs.as_ptr() as *const u8, 40);
+    }
+}
+
+/// Blocking Ctrl+Shift+M loop for the global mic-mute hotkey. Calls
+/// `on_hotkey` per press. Err if another app already owns the chord.
+pub fn mic_hotkey_loop(mut on_hotkey: impl FnMut()) -> Result<(), String> {
+    const MOD_CONTROL: u32 = 2;
+    const MOD_SHIFT: u32 = 4;
+    const MOD_NOREPEAT: u32 = 0x4000;
+    const WM_HOTKEY: u32 = 0x0312;
+    unsafe {
+        if RegisterHotKey(
+            std::ptr::null_mut(),
+            1,
+            MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT,
+            0x4D, // M
+        ) == 0
+        {
+            return Err("Ctrl+Shift+M is already taken by another app".into());
+        }
+        let mut msg = [0u8; 48];
+        loop {
+            let rc = GetMessageW(msg.as_mut_ptr(), std::ptr::null_mut(), 0, 0);
+            if rc <= 0 {
+                break;
+            }
+            let message = u32::from_le_bytes([msg[8], msg[9], msg[10], msg[11]]);
+            if message == WM_HOTKEY {
+                on_hotkey();
+            }
+        }
+    }
+    Ok(())
+}
+
+// --- Clipboard read (history watcher) + registry enum/binary (startup) ---
+
+#[link(name = "user32")]
+extern "system" {
+    fn OpenClipboard(hwnd: *mut c_void) -> i32;
+    fn CloseClipboard() -> i32;
+    fn GetClipboardData(format: u32) -> *mut c_void;
+    fn IsClipboardFormatAvailable(format: u32) -> i32;
+}
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn GlobalLock(handle: *mut c_void) -> *mut c_void;
+    fn GlobalUnlock(handle: *mut c_void) -> i32;
+    fn GlobalSize(handle: *mut c_void) -> usize;
+}
+
+fn clipboard_bytes(format: u32) -> Option<Vec<u8>> {
+    unsafe {
+        if IsClipboardFormatAvailable(format) == 0 || OpenClipboard(std::ptr::null_mut()) == 0 {
+            return None;
+        }
+        let handle = GetClipboardData(format);
+        let bytes = if handle.is_null() {
+            None
+        } else {
+            let ptr = GlobalLock(handle) as *const u8;
+            if ptr.is_null() {
+                None
+            } else {
+                let size = GlobalSize(handle);
+                let bytes = std::slice::from_raw_parts(ptr, size).to_vec();
+                GlobalUnlock(handle);
+                Some(bytes)
+            }
+        };
+        CloseClipboard();
+        bytes
+    }
+}
+
+/// Clipboard text (CF_UNICODETEXT), None when the clipboard holds
+/// something else (image, files...).
+pub fn clipboard_text() -> Option<String> {
+    let bytes = clipboard_bytes(13)?;
+    let wide: Vec<u16> = bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| u16::from_le_bytes(*c))
+        .take_while(|c| *c != 0)
+        .collect();
+    let text = String::from_utf16_lossy(&wide);
+    (!text.trim().is_empty()).then_some(text)
+}
+
+/// Clipboard screenshot as DIB bytes (CF_DIB), None when no image.
+pub fn clipboard_dib() -> Option<Vec<u8>> {
+    clipboard_bytes(8).filter(|b| b.len() > 40)
+}
+
+#[link(name = "advapi32")]
+extern "system" {
+    fn RegEnumValueW(
+        hkey: Hkey,
+        index: u32,
+        value_name: *mut u16,
+        value_name_len: *mut u32,
+        reserved: *mut u32,
+        ty: *mut u32,
+        data: *mut u8,
+        data_len: *mut u32,
+    ) -> i32;
+}
+
+/// All (name, string value) pairs under a key; HKLM read-only as usual.
+pub fn reg_enum_strings(key: &str) -> Vec<(String, String)> {
+    let Ok(Some(handle)) = open_key(key, false, false) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for index in 0..512u32 {
+        let mut name = [0u16; 512];
+        let mut name_len = name.len() as u32;
+        let mut ty = 0u32;
+        let mut data = [0u8; 4096];
+        let mut data_len = data.len() as u32;
+        let rc = unsafe {
+            RegEnumValueW(
+                handle.0,
+                index,
+                name.as_mut_ptr(),
+                &mut name_len,
+                std::ptr::null_mut(),
+                &mut ty,
+                data.as_mut_ptr(),
+                &mut data_len,
+            )
+        };
+        if rc != ERROR_SUCCESS {
+            break;
+        }
+        if ty == REG_SZ || ty == 2 {
+            // REG_SZ / REG_EXPAND_SZ
+            let wide: Vec<u16> = data[..data_len as usize]
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|c| u16::from_le_bytes(*c))
+                .take_while(|c| *c != 0)
+                .collect();
+            out.push((
+                String::from_utf16_lossy(&name[..name_len as usize]),
+                String::from_utf16_lossy(&wide),
+            ));
+        }
+    }
+    out
+}
+
+/// Raw binary value (StartupApproved state), HKCU or HKLM read.
+pub fn reg_read_binary(key: &str, value_name: &str) -> Option<Vec<u8>> {
+    let handle = open_key(key, false, false).ok()??;
+    let wname = wide(value_name);
+    let mut ty = 0u32;
+    let mut data = [0u8; 64];
+    let mut len = data.len() as u32;
+    let rc = unsafe {
+        RegQueryValueExW(
+            handle.0,
+            name_ptr(&wname, value_name),
+            std::ptr::null_mut(),
+            &mut ty,
+            data.as_mut_ptr(),
+            &mut len,
+        )
+    };
+    (rc == ERROR_SUCCESS).then(|| data[..len as usize].to_vec())
+}
+
+/// Write a binary value under HKCU (StartupApproved enable/disable).
+pub fn reg_write_binary(key: &str, value_name: &str, bytes: &[u8]) -> Result<(), String> {
+    let handle = open_key(key, true, true)?.ok_or("could not create key")?;
+    let wname = wide(value_name);
+    let rc = unsafe {
+        RegSetValueExW(
+            handle.0,
+            name_ptr(&wname, value_name),
+            0,
+            3, // REG_BINARY
+            bytes.as_ptr(),
+            bytes.len() as u32,
+        )
+    };
+    if rc == ERROR_SUCCESS {
+        Ok(())
+    } else {
+        Err(format!(
+            "write HKCU\\{key}\\{value_name}: Windows error {rc}"
+        ))
     }
 }

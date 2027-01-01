@@ -152,6 +152,12 @@ impl Backend for RegistryBackend {
             let pid = audio_pid(value_name)?;
             return Ok(Some(Value::Text(crate::audio::persisted_output(pid)?)));
         }
+        if key == "force:process" {
+            // value_name = stubborn id, Dword 1 = running, 0 = stopped.
+            return Ok(Some(Value::Dword(
+                crate::force::is_running(value_name) as u32
+            )));
+        }
         crate::win::reg_read(key, value_name)
     }
     fn write(
@@ -176,6 +182,14 @@ impl Backend for RegistryBackend {
             };
             return crate::audio::set_app_output(pid, target);
         }
+        if key == "force:process" {
+            // Undo of a force-stop restarts it; redo stops it again.
+            return match value {
+                Value::Dword(0) => crate::force::force_stop(value_name).map(|_| ()),
+                Value::Dword(_) => crate::force::start_again(value_name).map(|_| ()),
+                _ => Err("force:process value must be a dword".to_string()),
+            };
+        }
         crate::win::reg_write(key, value_name, kind, value)
     }
     fn delete(&mut self, key: &str, value_name: &str) -> Result<(), String> {
@@ -188,6 +202,9 @@ impl Backend for RegistryBackend {
         }
         if key == "audio:app" {
             return crate::audio::set_app_output(audio_pid(value_name)?, None);
+        }
+        if key == "force:process" {
+            return crate::force::force_stop(value_name).map(|_| ());
         }
         crate::win::reg_delete(key, value_name)
     }

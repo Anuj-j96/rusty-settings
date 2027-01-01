@@ -255,3 +255,26 @@ pub fn set_muted(muted: bool) -> Result<(), String> {
         Err("volume control is only available on Windows".into())
     }
 }
+
+/// Microphone (capture endpoint) mute state, None = no mic.
+pub fn mic_muted() -> Option<bool> {
+    #[cfg(windows)]
+    {
+        crate::audio_win::mic_muted()
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+pub fn set_mic_muted(muted: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        crate::audio_win::set_mic_muted(muted)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = muted;
+        Err("microphone control is only available on Windows".into())
+    }
+}

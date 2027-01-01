@@ -47,7 +47,7 @@ system page for you.
 
 | System | Settings included | Status |
 |---|---|---|
-| **Windows 10 / 11** | 224 settings - 119 you can change here, 65 that need admin rights (not available yet), 40 links to Windows Settings | ✅ Ready |
+| **Windows 10 / 11** | 237 settings - 121 you can change here, 76 that need admin rights (not available yet), 40 links to Windows Settings | ✅ Ready |
 | **Linux (GNOME)** | 60 settings | 🧪 Beta |
 | **macOS** | 41 settings | 🧪 Beta |
 
@@ -90,6 +90,14 @@ Pick the file for your computer:
   results instantly. Press `Ctrl+K` to search from anywhere.
 - 💻 **Close-lid action** - search `close lid`: Sleep / Hibernate /
   Do nothing / Shut down, separately on battery and plugged in.
+- 🧭 **Easy sidebar** - Rusty custom features on top, Windows most-used next, less-used collapsed inside More/Advanced.
+- 🔎 **Search speaks user** - "close lid", "stop apps tracking me", typos and related suggestions.
+- 🙋 **Request a setting** - describe it in the app, open a prefilled GitHub issue or copy the text.
+- 🛑 **Force stop** - Copilot/Recall/Widgets/OneDrive stop-now + disable, ADMIN services labelled, Efficiency Mode.
+- 🛡️ **Antivirus & firewall** - Defender status with Tamper Protection label, profile toggles with warnings.
+- 🌙 **Auto Dark schedule, Hot Corners, Ctrl+Shift+M mic mute** - Mac/Linux features Windows does not have.
+- 📋 **Clipboard history** - text + screenshots, auto-clean 1/3/7/30 days, pin/delete/search.
+- 🚀 **Startup manager + Battery health + Add-ons** (Taskbar, Dynamic Island coming soon).
 - 🎧 **Per-app audio** - search `send Discord to headphones`: see
   where each app plays now, then move it to headphones or speakers.
 - ↩️ **Undo everything** - every change is saved before it happens.

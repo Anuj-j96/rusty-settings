@@ -49,7 +49,7 @@ del sistema por ti.
 
 | Sistema | Ajustes incluidos | Estado |
 |---|---|---|
-| **Windows 10 / 11** | 224 ajustes | ✅ Listo |
+| **Windows 10 / 11** | 237 ajustes | ✅ Listo |
 | **Linux (GNOME)** | 60 ajustes | 🧪 Beta |
 | **macOS** | 41 ajustes | 🧪 Beta |
 

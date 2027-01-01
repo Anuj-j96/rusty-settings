@@ -41,11 +41,11 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use gpui_kit::assets::IconName as L;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::{h_flex, v_flex, Icon, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use rusty_settings::app_settings::{AppSettings, ThemeMode};
+use rusty_settings::app_settings::{rank_by_recent, touch_recent, AppSettings, ThemeMode};
 use rusty_settings::catalog::Catalog;
 use rusty_settings::engine::Engine;
 use rusty_settings::history::default_state_dir;
@@ -134,7 +134,7 @@ fn open_uri(cx: &mut App, uri: &str) {
 
 #[cfg(windows)]
 const ABOUT_DESC: &str =
-    "Windows Settings, rebuilt in Rust. 224 settings (119 to change here, 65 need admin rights, 40 open Windows Settings), instant search, undo for every change.";
+    "Windows Settings, rebuilt in Rust. 237 settings (121 to change here, 76 need admin rights, 40 open Windows Settings), instant search, undo for every change.";
 #[cfg(target_os = "linux")]
 const ABOUT_DESC: &str =
     "Linux (GNOME) beta: 60 settings via gsettings, instant search, undo for every change.";
@@ -146,42 +146,46 @@ const ABOUT_DESC: &str = "Settings hub in Rust, instant search, undo for every c
 const NAV_W: f32 = 232.0;
 const TITLEBAR_LEAD: f32 = 32.0;
 
+/// Sidebar default order (v4.4): Rusty custom pages first (below),
+/// then Windows categories. At runtime the order is usage-ranked
+/// (MRU, persisted in settings.toml): used pages/categories rise to
+/// the top, the previous top shifts down, less-used sink into the
+/// collapsed second group. This list is only the starting order for
+/// never-used entries. Third field = collapsed by default.
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-const GROUPS: &[(&str, &[&str])] = &[
+const GROUPS: &[(&str, &[&str], bool)] = &[
     (
-        "Personalize",
+        "Windows - most used",
         &[
             "Personalization",
             "Taskbar",
-            "Start",
-            "Lock Screen",
-            "Widgets",
-        ],
-    ),
-    (
-        "System",
-        &[
-            "System",
             "Explorer",
-            "Multitasking",
-            "Clipboard",
-            "Notifications",
+            "Privacy",
+            "Security",
             "Power",
-            "Update",
-            "Apps",
-        ],
-    ),
-    ("Privacy & Security", &["Privacy", "Security"]),
-    (
-        "Devices & Network",
-        &[
             "Display",
             "Sound",
             "Network",
             "Input",
+            "Notifications",
+        ],
+        false,
+    ),
+    (
+        "More Windows",
+        &[
+            "System",
+            "Start",
+            "Lock Screen",
+            "Widgets",
+            "Multitasking",
+            "Clipboard",
+            "Apps",
+            "Update",
             "Gaming",
             "Accessibility",
         ],
+        true,
     ),
     (
         "Advanced",
@@ -192,34 +196,40 @@ const GROUPS: &[(&str, &[&str])] = &[
             "Debloat",
             "Remaining Windows links",
         ],
+        true,
     ),
 ];
 #[cfg(target_os = "linux")]
-const GROUPS: &[(&str, &[&str])] = &[
-    ("Personalize", &["Appearance", "Top Bar", "Dock", "Display"]),
+const GROUPS: &[(&str, &[&str], bool)] = &[
     (
-        "System",
+        "Most used",
         &[
-            "Windows",
+            "Appearance",
+            "Dock",
+            "Display",
             "Input",
-            "Notifications",
             "Sound",
-            "Files",
             "Power",
+            "Privacy",
         ],
+        false,
     ),
-    ("Privacy & Security", &["Privacy"]),
-    ("Advanced", &["GNOME Settings"]),
+    (
+        "More",
+        &["Top Bar", "Windows", "Notifications", "Files"],
+        true,
+    ),
+    ("Advanced", &["GNOME Settings"], true),
 ];
 #[cfg(target_os = "macos")]
-const GROUPS: &[(&str, &[&str])] = &[
+const GROUPS: &[(&str, &[&str], bool)] = &[
     (
-        "Personalize",
-        &["Appearance", "Dock", "Menu Bar", "Screenshots"],
+        "Most used",
+        &["Appearance", "Dock", "Finder", "Input", "Privacy"],
+        false,
     ),
-    ("System", &["Finder", "Input", "Apps", "System"]),
-    ("Privacy & Security", &["Privacy"]),
-    ("Advanced", &["System Settings"]),
+    ("More", &["Menu Bar", "Screenshots", "Apps", "System"], true),
+    ("Advanced", &["System Settings"], true),
 ];
 const PAGES: &[(&str, L)] = &[
     ("Home", L::House),
@@ -229,10 +239,37 @@ const PAGES: &[(&str, L)] = &[
     ("Bluetooth", L::Bluetooth),
     ("Display & sound", L::Monitor),
     ("Per-app audio", L::Volume2),
+    ("Force stop", L::Zap),
+    ("Clipboard", L::Clipboard),
+    ("Startup", L::RefreshCw),
+    ("Battery health", L::Zap),
+    ("Add-ons", L::Package),
+    ("Antivirus & firewall", L::Shield),
+    ("Request a setting", L::Sparkles),
     ("History", L::RotateCcw),
     ("Appearance", L::Palette),
     ("About", L::Info),
 ];
+/// Rusty custom features: top of the sidebar, separate from Windows.
+const RUSTY_PAGES: &[&str] = &[
+    "Home",
+    "Favourites",
+    "Presets",
+    "Wi-Fi",
+    "Bluetooth",
+    "Display & sound",
+    "Per-app audio",
+    "Force stop",
+    "Clipboard",
+    "Startup",
+    "Battery health",
+    "Add-ons",
+    "Antivirus & firewall",
+    "Request a setting",
+];
+/// App pages: bottom of the sidebar, below the Windows categories.
+const APP_PAGES: &[&str] = &["History", "Appearance", "About"];
+
 /// Settings on Home. Linux and macOS have none of these and show their first switches instead.
 const HOME_IDS: &[&str] = &[
     "appearance.dark_mode",
@@ -495,13 +532,25 @@ struct V4App {
     display_loaded: bool,
     brightness: Option<u8>,
     volume: Option<(f32, bool)>,
+    request_input: Option<Entity<TextareaState>>,
+    force_running: Option<Vec<&'static str>>,
+    force_loading: bool,
+    security: Option<rusty_settings::security::SecuritySnapshot>,
+    security_loading: bool,
+    mic_muted: Option<bool>,
+    battery: Option<u8>,
+    clipboard_search_input: Option<Entity<InputState>>,
+    clipboard_query: String,
+    startup_entries: Option<Vec<rusty_settings::startup::StartupEntry>>,
+    battery_health: Option<rusty_settings::battery::BatteryHealth>,
+    state_dir: PathBuf,
 }
 
 /// What one native page shows.
 enum NativeState {
     Wifi(rusty_settings::native::WifiSnapshot),
     Bluetooth(rusty_settings::native::BtSnapshot),
-    Display(Option<u8>, Option<(f32, bool)>),
+    Display(Option<u8>, Option<(f32, bool)>, Option<bool>, Option<u8>),
 }
 
 impl NativeState {
@@ -512,10 +561,12 @@ impl NativeState {
             "Wi-Fi" => Self::Wifi(rusty_settings::native::wifi_snapshot()),
             "Bluetooth" if mock => Self::Bluetooth(rusty_settings::native::mock_bluetooth()),
             "Bluetooth" => Self::Bluetooth(rusty_settings::native::bluetooth_snapshot()),
-            _ if mock => Self::Display(Some(70), Some((0.6, false))),
+            _ if mock => Self::Display(Some(70), Some((0.6, false)), Some(false), Some(82)),
             _ => Self::Display(
                 rusty_settings::native::brightness(),
                 rusty_settings::audio::master_volume(),
+                rusty_settings::audio::mic_muted(),
+                rusty_settings::extras::battery_percent(),
             ),
         }
     }
@@ -524,6 +575,23 @@ impl NativeState {
 impl V4App {
     /// Open a page at its top, with an empty search box.
     fn open_page(&mut self, page: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(category) = page.strip_prefix("cat:") {
+            for (group, cats, _) in GROUPS {
+                if cats.contains(&category) {
+                    self.collapsed.remove(*group);
+                }
+            }
+            // Ranked sidebar: less-used categories live in the second
+            // group, whatever group they started in.
+            if let Some((more, _, _)) = GROUPS.get(1) {
+                self.collapsed.remove(*more);
+            }
+        }
+        // Usage-ranked sidebar: this page rises to the top of its
+        // section, the previous top shifts down. Persisted.
+        if touch_recent(&mut self.settings.recent_pages, page) {
+            let _ = self.settings.save(&self.settings_path);
+        }
         self.page = page.to_string();
         self.page_limit = 24;
         self.scroll.set_offset(point(px(0.), px(0.)));
@@ -561,6 +629,17 @@ impl V4App {
         self.status = match self.engine.apply_setting(id, value, false) {
             Ok(out) => {
                 notify_if_theme([id]);
+                // Using a setting also ranks its category up.
+                if let Some(category) = self
+                    .engine
+                    .catalog
+                    .get(id)
+                    .map(|s| category_page(&s.category))
+                {
+                    if touch_recent(&mut self.settings.recent_pages, &category) {
+                        let _ = self.settings.save(&self.settings_path);
+                    }
+                }
                 format!(
                     "{} - undo available{}",
                     out.description,
@@ -1236,9 +1315,11 @@ impl V4App {
                 match state {
                     NativeState::Wifi(wifi) => this.wifi = Some(wifi),
                     NativeState::Bluetooth(bt) => this.bt = Some(bt),
-                    NativeState::Display(brightness, volume) => {
+                    NativeState::Display(brightness, volume, mic, battery) => {
                         this.brightness = brightness;
                         this.volume = volume;
+                        this.mic_muted = mic;
+                        this.battery = battery;
                         this.display_loaded = true;
                     }
                 }
@@ -1527,6 +1608,70 @@ impl V4App {
                             .into_any_element(),
                     ),
                 }
+                if let Some(mic) = self.mic_muted {
+                    let entity = cx.entity().clone();
+                    out.push(
+                        h_flex()
+                            .gap_3()
+                            .items_center()
+                            .child(div().text_sm().child("Microphone muted"))
+                            .child(switch("mic-mute", p, mic, move |_, cx| {
+                                entity.update(cx, |this, cx| {
+                                    this.mic_muted = Some(!mic);
+                                    this.native_action(
+                                        move || {
+                                            rusty_settings::audio::set_mic_muted(!mic).map(|_| {
+                                                if !mic {
+                                                    "Mic muted".into()
+                                                } else {
+                                                    "Mic unmuted".into()
+                                                }
+                                            })
+                                        },
+                                        cx,
+                                    );
+                                });
+                            }))
+                            .into_any_element(),
+                    );
+                }
+                let mic_hotkey = self.settings.mic_hotkey;
+                out.push(self.simple_card(
+                    p,
+                    L::Keyboard,
+                    "Global mic mute shortcut (Ctrl+Shift+M)",
+                    "Mute/unmute the mic from any app while Rusty Settings is open.",
+                    switch("mic-hotkey", p, mic_hotkey, {
+                        let entity = cx.entity().clone();
+                        move |window, cx| {
+                            entity.update(cx, |this, cx| {
+                                let next = !mic_hotkey;
+                                match rusty_settings::extras::set_mic_hotkey(next) {
+                                    Ok(()) => {
+                                        this.settings.mic_hotkey = next;
+                                        this.save_settings(window);
+                                        this.status = if next {
+                                            "Ctrl+Shift+M mic mute on".into()
+                                        } else {
+                                            "Mic shortcut off".into()
+                                        };
+                                    }
+                                    Err(e) => this.status = format!("Failed: {e}"),
+                                }
+                                cx.notify();
+                            })
+                        }
+                    }),
+                ));
+                if let Some(battery) = self.battery {
+                    out.push(self.simple_card(
+                        p,
+                        L::Zap,
+                        "Battery",
+                        "Live charge level. A taskbar tray icon needs the tray helper (later).",
+                        badge(p, &format!("{battery}%")),
+                    ));
+                }
                 out.push(div().text_xs().text_color(p.text_tertiary)
                     .child("Per-app output: Per-app audio page. Night light schedule: Phase 2 (registry blob).")
                     .into_any_element());
@@ -1544,6 +1689,891 @@ impl V4App {
         out.description
     }
 
+    fn ensure_force(&mut self, cx: &mut Context<Self>) {
+        if self.force_running.is_some() || self.force_loading {
+            return;
+        }
+        self.force_loading = true;
+        cx.spawn(async move |this, cx| {
+            let running = cx
+                .background_spawn(async {
+                    if std::env::var("RS_V4_NATIVE_MOCK").as_deref() == Ok("1") {
+                        vec!["widgets", "onedrive"]
+                    } else {
+                        rusty_settings::force::running()
+                    }
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.force_running = Some(running);
+                this.force_loading = false;
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn ensure_security(&mut self, cx: &mut Context<Self>) {
+        if self.security.is_some() || self.security_loading {
+            return;
+        }
+        self.security_loading = true;
+        cx.spawn(async move |this, cx| {
+            let snap = cx
+                .background_spawn(async {
+                    if std::env::var("RS_V4_NATIVE_MOCK").as_deref() == Ok("1") {
+                        rusty_settings::security::mock_snapshot()
+                    } else {
+                        rusty_settings::security::snapshot()
+                    }
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.security = Some(snap);
+                this.security_loading = false;
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Force-stop with history: undo restarts it (backend dispatch
+    /// "force:process"), the Disable toggle is the durable change.
+    fn force_stop(&mut self, id: &'static str, title: &'static str, cx: &mut Context<Self>) {
+        let batch_id = self.engine.history.next_id();
+        let label = format!("Force-stopped {title}");
+        self.engine
+            .history
+            .batches
+            .push(rusty_settings::history::Batch {
+                id: batch_id,
+                timestamp_unix: rusty_settings::history::now_unix(),
+                description: label.clone(),
+                changes: vec![rusty_settings::history::Change {
+                    setting_id: format!("force.{id}"),
+                    key: "force:process".into(),
+                    value_name: id.into(),
+                    value_kind: rusty_settings::model::ValueKind::Dword,
+                    before: Some(rusty_settings::model::Value::Dword(1)),
+                    after: Some(rusty_settings::model::Value::Dword(0)),
+                    label: Some(label),
+                }],
+                restart: Vec::new(),
+                undone: false,
+            });
+        if let Err(e) = self.engine.history.save(&self.engine.history_path) {
+            self.engine.history.batches.retain(|b| b.id != batch_id);
+            self.status = format!("Failed: {e}");
+            cx.notify();
+            return;
+        }
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { rusty_settings::force::force_stop(id) })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                match result {
+                    Ok(m) => this.status = format!("{m} - undo available in History"),
+                    Err(e) => {
+                        this.status = format!("Failed: {e}");
+                        this.engine.history.batches.retain(|b| b.id != batch_id);
+                        let _ = this.engine.history.save(&this.engine.history_path);
+                    }
+                }
+                this.force_running = None;
+                this.ensure_force(cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn request_page(&mut self, p: &Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut out: Vec<AnyElement> = Vec::new();
+        out.push(div().text_sm().text_color(p.text_secondary)
+            .child("Request a setting, we will add it. Describe it in your own words - e.g. \"close lid pe laptop awake rahe\" or \"auto dark mode at sunset\". Opening GitHub sends nothing: you review and submit the issue yourself.")
+            .into_any_element());
+        if let Some(input) = self.request_input.clone() {
+            out.push(Textarea::new(&input).h(px(140.)).into_any_element());
+        }
+        let os = if cfg!(windows) {
+            "Windows"
+        } else if cfg!(target_os = "macos") {
+            "macOS"
+        } else {
+            "Linux"
+        };
+        let description = self
+            .request_input
+            .as_ref()
+            .map(|input| input.read(cx).value().to_string())
+            .unwrap_or_default();
+        let url = rusty_settings::request::issue_url(&description, env!("CARGO_PKG_VERSION"), os);
+        let text =
+            rusty_settings::request::request_text(&description, env!("CARGO_PKG_VERSION"), os);
+        out.push(
+            h_flex()
+                .gap_3()
+                .items_center()
+                .child(
+                    div()
+                        .id("request-open")
+                        .px_4()
+                        .py_2()
+                        .rounded(theme::RADIUS_SM)
+                        .bg(p.accent)
+                        .text_color(p.accent_text)
+                        .text_sm()
+                        .child("Open GitHub issue (prefilled)")
+                        .on_click(move |_, _, cx| cx.open_url(&url)),
+                )
+                .child(
+                    div()
+                        .id("request-copy")
+                        .px_4()
+                        .py_2()
+                        .rounded(theme::RADIUS_SM)
+                        .border_1()
+                        .border_color(p.border)
+                        .bg(p.hover)
+                        .text_sm()
+                        .hover(|s| s.bg(p.pressed))
+                        .child("Copy request text")
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+                            this.status = "Request copied - paste it anywhere".into();
+                            cx.notify();
+                        })),
+                )
+                .into_any_element(),
+        );
+        out.push(
+            div()
+                .text_xs()
+                .text_color(p.text_tertiary)
+                .child("No GitHub account? Copy the text and send it to the maintainer anywhere.")
+                .into_any_element(),
+        );
+        out
+    }
+
+    fn force_page(&mut self, p: &Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        self.ensure_force(cx);
+        let mut out: Vec<AnyElement> = Vec::new();
+        out.push(div().text_sm().text_color(p.text_secondary)
+            .child("Stubborn extras, two levels: Stop now ends the process (it can come back; undo/Start restarts it), Disable is the durable policy toggle with undo. ADMIN rows need the elevated helper and are never attempted silently.")
+            .into_any_element());
+        let running: Vec<&'static str> = self.force_running.clone().unwrap_or_default();
+        for (i, item) in rusty_settings::force::STUBBORN.iter().enumerate() {
+            let is_running = running.contains(&item.id);
+            let mut row = h_flex()
+                .w_full()
+                .px_4()
+                .py_3()
+                .gap_4()
+                .items_center()
+                .flex_wrap()
+                .rounded(theme::RADIUS)
+                .bg(p.hover)
+                .border_1()
+                .border_color(p.border)
+                .child(
+                    Icon::new(L::Zap)
+                        .size(px(18.))
+                        .flex_shrink_0()
+                        .text_color(p.accent),
+                )
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .min_w(px(220.))
+                        .gap_0p5()
+                        .child(div().text_sm().child(item.title))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(p.text_secondary)
+                                .child(item.description),
+                        ),
+                )
+                .child(badge(
+                    p,
+                    if item.admin {
+                        "ADMIN"
+                    } else if is_running {
+                        "RUNNING"
+                    } else {
+                        "NOT RUNNING"
+                    },
+                ));
+            if !item.admin && !item.processes.is_empty() {
+                let (id, title) = (item.id, item.title);
+                row = row.child(
+                    div()
+                        .id(("force-stop", i))
+                        .px_3()
+                        .py_1()
+                        .rounded(theme::RADIUS_SM)
+                        .bg(p.accent)
+                        .text_color(p.accent_text)
+                        .text_sm()
+                        .child("Stop now")
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.force_stop(id, title, cx);
+                        })),
+                );
+            }
+            if item.restart.is_some() {
+                let id = item.id;
+                row = row.child(
+                    div()
+                        .id(("force-start", i))
+                        .px_3()
+                        .py_1()
+                        .rounded(theme::RADIUS_SM)
+                        .border_1()
+                        .border_color(p.border)
+                        .text_sm()
+                        .hover(|s| s.bg(p.pressed))
+                        .child("Start again")
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.status = match rusty_settings::force::start_again(id) {
+                                Ok(m) => m,
+                                Err(e) => format!("Failed: {e}"),
+                            };
+                            this.force_running = None;
+                            this.ensure_force(cx);
+                            cx.notify();
+                        })),
+                );
+            }
+            out.push(row.into_any_element());
+            if let Some(setting_id) = item.disable_setting {
+                if let Some(setting) = self.engine.catalog.get(setting_id).cloned() {
+                    out.push(self.setting_card(p, &setting, 100 + i, cx));
+                }
+            }
+        }
+        // Efficiency Mode (EcoQoS) for heavy background apps.
+        out.push(
+            div()
+                .pt_3()
+                .text_base()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child("Efficiency Mode (EcoQoS)")
+                .into_any_element(),
+        );
+        out.push(div().text_sm().text_color(p.text_secondary)
+            .child("Windows 11 Efficiency Mode on Windows 10 too: throttles a background app's CPU. Reversible, no admin for your own apps.")
+            .into_any_element());
+        for (i, image) in [
+            "chrome.exe",
+            "msedge.exe",
+            "ms-teams.exe",
+            "OneDrive.exe",
+            "Widgets.exe",
+        ]
+        .iter()
+        .enumerate()
+        {
+            let image = *image;
+            out.push(
+                h_flex()
+                    .w_full()
+                    .px_4()
+                    .py_3()
+                    .gap_4()
+                    .items_center()
+                    .rounded(theme::RADIUS)
+                    .bg(p.hover)
+                    .border_1()
+                    .border_color(p.border)
+                    .child(div().flex_1().text_sm().child(image))
+                    .child(
+                        div()
+                            .id(("eco-on", i))
+                            .px_3()
+                            .py_1()
+                            .rounded(theme::RADIUS_SM)
+                            .border_1()
+                            .border_color(p.border)
+                            .text_sm()
+                            .hover(|s| s.bg(p.pressed))
+                            .child("Eco on")
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.status =
+                                    match rusty_settings::force::set_efficiency(image, true) {
+                                        Ok(m) => m,
+                                        Err(e) => format!("Failed: {e}"),
+                                    };
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        div()
+                            .id(("eco-off", i))
+                            .px_3()
+                            .py_1()
+                            .rounded(theme::RADIUS_SM)
+                            .border_1()
+                            .border_color(p.border)
+                            .text_sm()
+                            .hover(|s| s.bg(p.pressed))
+                            .child("Eco off")
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.status =
+                                    match rusty_settings::force::set_efficiency(image, false) {
+                                        Ok(m) => m,
+                                        Err(e) => format!("Failed: {e}"),
+                                    };
+                                cx.notify();
+                            })),
+                    )
+                    .into_any_element(),
+            );
+        }
+        out
+    }
+
+    fn security_page(&mut self, p: &Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        self.ensure_security(cx);
+        let mut out: Vec<AnyElement> = Vec::new();
+        out.push(div().px_4().py_3().rounded(theme::RADIUS).border_1().border_color(p.accent).bg(p.hover)
+            .text_sm()
+            .child("WARNING: turning Defender or a firewall profile off leaves this PC unprotected. Every toggle here is ADMIN policy, reversible with undo, and Tamper Protection is never bypassed.")
+            .into_any_element());
+        match &self.security {
+            None => out.push(
+                div()
+                    .text_sm()
+                    .text_color(p.text_secondary)
+                    .child("Reading Defender + Firewall status...")
+                    .into_any_element(),
+            ),
+            Some(snap) => {
+                let d = &snap.defender;
+                let yn = |v: Option<bool>| match v {
+                    Some(true) => "On",
+                    Some(false) => "Off",
+                    None => "Unknown",
+                };
+                out.push(self.simple_card(
+                    p,
+                    L::Shield,
+                    "Defender antivirus",
+                    &format!(
+                            "Antivirus: {} - Real-time protection: {} - Tamper Protection: {}{}",
+                            yn(d.antivirus_enabled),
+                            yn(d.realtime_enabled),
+                            yn(d.tamper_protected),
+                            d.signature_updated
+                                .as_ref()
+                                .map(|s| format!(" - Signatures: {s}"))
+                                .unwrap_or_default()
+                        ),
+                    badge(p, yn(d.realtime_enabled)),
+                ));
+                if let Some(note) = &d.note {
+                    out.push(
+                        div()
+                            .text_sm()
+                            .text_color(p.text_secondary)
+                            .child(note.clone())
+                            .into_any_element(),
+                    );
+                }
+                for profile in &snap.firewall {
+                    out.push(self.simple_card(
+                        p,
+                        L::Shield,
+                        &format!("Firewall - {} profile", profile.name),
+                        "Live profile state from Windows.",
+                        badge(p, if profile.enabled { "On" } else { "Off" }),
+                    ));
+                }
+            }
+        }
+        out.push(
+            div()
+                .pt_3()
+                .text_base()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child("Toggles (ADMIN, reversible)")
+                .into_any_element(),
+        );
+        let ids = [
+            "admin.defender_realtime",
+            "admin.defender_behavior",
+            "admin.defender_cloud",
+            "admin.firewall_domain",
+            "admin.firewall_private",
+            "admin.firewall_public",
+            "security.firewall_notifications",
+            "security.smart_screen_apps",
+        ];
+        let settings: Vec<Setting> = ids
+            .iter()
+            .filter_map(|id| self.engine.catalog.get(id).cloned())
+            .collect();
+        out.extend(self.cards_for(p, settings, cx));
+        out
+    }
+
+    fn clipboard_page(&mut self, p: &Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        use rusty_settings::clipboard_history as clip;
+        let mut out: Vec<AnyElement> = Vec::new();
+        let enabled = self.settings.clipboard_history;
+        let retention = self.settings.clipboard_retention_days;
+        out.push(self.simple_card(
+            p,
+            L::Clipboard,
+            "Clipboard history",
+            "Text + screenshots (Win+Shift+S) saved on this PC while Rusty Settings is open. Off by default because clipboard content is private; passwords you copy would be saved too.",
+            switch("clipboard-history", p, enabled, {
+                let entity = cx.entity().clone();
+                move |window, cx| {
+                    entity.update(cx, |this, cx| {
+                        this.settings.clipboard_history = !enabled;
+                        clip::set_watching(
+                            this.settings.clipboard_history,
+                            this.settings.clipboard_retention_days,
+                            this.state_dir.clone(),
+                        );
+                        this.save_settings(window);
+                        cx.notify();
+                    })
+                }
+            }),
+        ));
+        out.push(
+            div()
+                .text_sm()
+                .child("Auto-clean after (pinned never auto-clean)")
+                .into_any_element(),
+        );
+        let mut chips = h_flex().gap_2().items_center();
+        for days in clip::RETENTION_OPTIONS {
+            let days = *days;
+            chips = chips.child(
+                div()
+                    .id(("clip-retention", days as usize))
+                    .px_3()
+                    .py_1()
+                    .rounded(theme::RADIUS_SM)
+                    .border_1()
+                    .border_color(if retention == days {
+                        p.accent
+                    } else {
+                        p.border
+                    })
+                    .bg(p.hover)
+                    .text_sm()
+                    .hover(|s| s.bg(p.pressed))
+                    .child(format!("{days} day{}", if days == 1 { "" } else { "s" }))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.settings.clipboard_retention_days = days;
+                        clip::set_watching(
+                            this.settings.clipboard_history,
+                            days,
+                            this.state_dir.clone(),
+                        );
+                        // Apply the new retention right away.
+                        let path = clip::store_path(&this.state_dir);
+                        let mut store = clip::ClipboardStore::load(&path);
+                        let removed = store.prune(days, rusty_settings::history::now_unix() as i64);
+                        for file in &removed {
+                            if !file.contains(['\\', '/']) {
+                                let _ = std::fs::remove_file(
+                                    clip::images_dir(&this.state_dir).join(file),
+                                );
+                            }
+                        }
+                        let _ = store.save(&path);
+                        this.save_settings(window);
+                        cx.notify();
+                    })),
+            );
+        }
+        out.push(chips.into_any_element());
+        if let Some(input) = self.clipboard_search_input.clone() {
+            out.push(Input::new(&input).into_any_element());
+        }
+        let store = clip::ClipboardStore::load(&clip::store_path(&self.state_dir));
+        let entries: Vec<clip::ClipEntry> = store
+            .search(&self.clipboard_query)
+            .into_iter()
+            .cloned()
+            .collect();
+        out.push(
+            h_flex()
+                .gap_3()
+                .items_center()
+                .child(
+                    div()
+                        .flex_1()
+                        .text_sm()
+                        .text_color(p.text_secondary)
+                        .child(format!(
+                            "{} entr{} saved",
+                            entries.len(),
+                            if entries.len() == 1 { "y" } else { "ies" }
+                        )),
+                )
+                .child(
+                    div()
+                        .id("clip-clear")
+                        .px_3()
+                        .py_1()
+                        .rounded(theme::RADIUS_SM)
+                        .border_1()
+                        .border_color(p.border)
+                        .text_sm()
+                        .hover(|s| s.bg(p.pressed))
+                        .child("Clear unpinned")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            let path = clip::store_path(&this.state_dir);
+                            let mut store = clip::ClipboardStore::load(&path);
+                            let removed = store.clear_unpinned();
+                            for file in &removed {
+                                if !file.contains(['\\', '/']) {
+                                    let _ = std::fs::remove_file(
+                                        clip::images_dir(&this.state_dir).join(file),
+                                    );
+                                }
+                            }
+                            let _ = store.save(&path);
+                            this.status = "Clipboard history cleared (pinned kept)".into();
+                            cx.notify();
+                        })),
+                )
+                .into_any_element(),
+        );
+        if entries.is_empty() {
+            out.push(
+                div()
+                    .text_sm()
+                    .text_color(p.text_secondary)
+                    .child(if enabled {
+                        "Nothing yet - copy some text or take a screenshot (Win+Shift+S)."
+                    } else {
+                        "Turn Clipboard history on, then copy text or take a screenshot."
+                    })
+                    .into_any_element(),
+            );
+        }
+        for (i, entry) in entries.iter().take(50).enumerate() {
+            let preview = match (&entry.kind, &entry.text, &entry.image_file) {
+                (clip::ClipKind::Image, _, Some(file)) => {
+                    format!("Screenshot image - {file} (saved in clipboard-images)")
+                }
+                (_, Some(text), _) => {
+                    let one_line = text.replace('\n', " ");
+                    if one_line.chars().count() > 120 {
+                        format!("{}...", one_line.chars().take(120).collect::<String>())
+                    } else {
+                        one_line
+                    }
+                }
+                _ => String::new(),
+            };
+            let id = entry.id;
+            let text = entry.text.clone();
+            out.push(
+                h_flex()
+                    .w_full()
+                    .px_4()
+                    .py_3()
+                    .gap_3()
+                    .items_center()
+                    .flex_wrap()
+                    .rounded(theme::RADIUS)
+                    .bg(p.hover)
+                    .border_1()
+                    .border_color(if entry.pinned { p.accent } else { p.border })
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w(px(220.))
+                            .gap_0p5()
+                            .child(div().text_sm().child(preview))
+                            .child(div().text_xs().text_color(p.text_secondary).child(
+                                if entry.pinned {
+                                    "Pinned - never auto-cleaned"
+                                } else {
+                                    "Auto-cleans by retention"
+                                },
+                            )),
+                    )
+                    .when(text.is_some(), |row| {
+                        row.child(
+                            div()
+                                .id(("clip-copy", i))
+                                .px_3()
+                                .py_1()
+                                .rounded(theme::RADIUS_SM)
+                                .border_1()
+                                .border_color(p.border)
+                                .text_sm()
+                                .hover(|s| s.bg(p.pressed))
+                                .child("Copy")
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if let Some(text) = &text {
+                                        cx.write_to_clipboard(ClipboardItem::new_string(
+                                            text.clone(),
+                                        ));
+                                        this.status = "Copied from history".into();
+                                    }
+                                    cx.notify();
+                                })),
+                        )
+                    })
+                    .child(
+                        div()
+                            .id(("clip-pin", i))
+                            .px_3()
+                            .py_1()
+                            .rounded(theme::RADIUS_SM)
+                            .border_1()
+                            .border_color(p.border)
+                            .text_sm()
+                            .hover(|s| s.bg(p.pressed))
+                            .child(if entry.pinned { "Unpin" } else { "Pin" })
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                let path = clip::store_path(&this.state_dir);
+                                let mut store = clip::ClipboardStore::load(&path);
+                                store.toggle_pin(id);
+                                let _ = store.save(&path);
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        div()
+                            .id(("clip-delete", i))
+                            .px_3()
+                            .py_1()
+                            .rounded(theme::RADIUS_SM)
+                            .border_1()
+                            .border_color(p.border)
+                            .text_sm()
+                            .hover(|s| s.bg(p.pressed))
+                            .child("Delete")
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                let path = clip::store_path(&this.state_dir);
+                                let mut store = clip::ClipboardStore::load(&path);
+                                if let Some(file) = store.delete(id) {
+                                    if !file.contains(['\\', '/']) {
+                                        let _ = std::fs::remove_file(
+                                            clip::images_dir(&this.state_dir).join(file),
+                                        );
+                                    }
+                                }
+                                let _ = store.save(&path);
+                                cx.notify();
+                            })),
+                    )
+                    .into_any_element(),
+            );
+        }
+        out
+    }
+
+    fn startup_page(&mut self, p: &Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if self.startup_entries.is_none() {
+            self.startup_entries = Some(
+                if std::env::var("RS_V4_NATIVE_MOCK").as_deref() == Ok("1") {
+                    rusty_settings::startup::mock_list()
+                } else {
+                    rusty_settings::startup::list()
+                },
+            );
+        }
+        let mut out: Vec<AnyElement> = Vec::new();
+        out.push(
+            h_flex()
+                .gap_3()
+                .items_center()
+                .child(div().flex_1().min_w_0().text_sm().text_color(p.text_secondary)
+                    .child("Programs that start at sign-in. Disable uses the same StartupApproved state as Task Manager - the entry stays, so re-enabling is exact. HKLM rows are ADMIN."))
+                .child(
+                    div()
+                        .id("startup-refresh")
+                        .px_3().py_1().rounded(theme::RADIUS_SM)
+                        .border_1().border_color(p.border).bg(p.hover).text_sm()
+                        .hover(|s| s.bg(p.pressed))
+                        .child("Refresh")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.startup_entries = None;
+                            cx.notify();
+                        })),
+                )
+                .into_any_element(),
+        );
+        let entries = self.startup_entries.clone().unwrap_or_default();
+        if entries.is_empty() {
+            out.push(
+                div()
+                    .text_sm()
+                    .text_color(p.text_secondary)
+                    .child("No startup programs found (or not Windows).")
+                    .into_any_element(),
+            );
+        }
+        for (i, entry) in entries.iter().enumerate() {
+            let entry_clone = entry.clone();
+            let enabled = entry.enabled;
+            let control: AnyElement = if entry.admin() {
+                badge(p, "ADMIN")
+            } else {
+                switch(("startup", i), p, enabled, {
+                    let entity = cx.entity().clone();
+                    move |_, cx| {
+                        let entry = entry_clone.clone();
+                        entity.update(cx, |this, cx| {
+                            this.status =
+                                match rusty_settings::startup::set_enabled(&entry, !enabled) {
+                                    Ok(m) => m,
+                                    Err(e) => format!("Failed: {e}"),
+                                };
+                            this.startup_entries = None;
+                            cx.notify();
+                        });
+                    }
+                })
+            };
+            out.push(self.simple_card(
+                p,
+                L::RefreshCw,
+                &format!("{} ({})", entry.name, entry.source),
+                &entry.command,
+                control,
+            ));
+        }
+        out
+    }
+
+    fn battery_page(&mut self, p: &Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if self.battery_health.is_none() {
+            self.battery_health = Some(
+                if std::env::var("RS_V4_NATIVE_MOCK").as_deref() == Ok("1") {
+                    rusty_settings::battery::mock_snapshot()
+                } else {
+                    rusty_settings::battery::snapshot()
+                },
+            );
+        }
+        let health = self.battery_health.clone().unwrap_or_default();
+        let mut out: Vec<AnyElement> = Vec::new();
+        out.push(
+            h_flex()
+                .gap_3()
+                .items_center()
+                .child(div().flex_1().min_w_0().text_sm().text_color(p.text_secondary)
+                    .child("Battery charge + health (full-charge vs design capacity). Read-only, nothing is changed."))
+                .child(
+                    div()
+                        .id("battery-refresh")
+                        .px_3().py_1().rounded(theme::RADIUS_SM)
+                        .border_1().border_color(p.border).bg(p.hover).text_sm()
+                        .hover(|s| s.bg(p.pressed))
+                        .child("Refresh")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.battery_health = None;
+                            cx.notify();
+                        })),
+                )
+                .into_any_element(),
+        );
+        if let Some(percent) = health.percent {
+            out.push(self.simple_card(
+                p,
+                L::Zap,
+                "Charge",
+                match health.charging {
+                    Some(true) => "Charging / on AC power",
+                    Some(false) => "On battery",
+                    None => "Charging state unknown",
+                },
+                badge(p, &format!("{percent}%")),
+            ));
+        }
+        if let Some(health_percent) = health.health_percent {
+            out.push(self.simple_card(
+                p,
+                L::Shield,
+                "Battery health",
+                &format!(
+                    "Full charge {} mWh of {} mWh design{}",
+                    health.full_mwh.unwrap_or(0),
+                    health.design_mwh.unwrap_or(0),
+                    health
+                        .cycle_count
+                        .map(|c| format!(" - {c} cycles"))
+                        .unwrap_or_default()
+                ),
+                badge(p, &format!("{health_percent}%")),
+            ));
+        }
+        if let Some(note) = &health.note {
+            out.push(
+                div()
+                    .text_sm()
+                    .text_color(p.text_secondary)
+                    .child(note.clone())
+                    .into_any_element(),
+            );
+        }
+        out
+    }
+
+    fn addons_page(&mut self, p: &Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut out: Vec<AnyElement> = Vec::new();
+        out.push(div().text_sm().text_color(p.text_secondary)
+            .child("Add-ons extend Rusty Settings (architecture: docs/ADDONS.md). The first two are coming soon: their toggles only save your preference today - nothing runs, nothing is faked.")
+            .into_any_element());
+        for addon in rusty_settings::addons::ADDONS {
+            let enabled =
+                rusty_settings::addons::is_enabled(&self.settings.enabled_addons, addon.id);
+            let id = addon.id;
+            out.push(self.simple_card(
+                p,
+                L::Package,
+                &format!("{} - coming soon", addon.title),
+                &format!(
+                    "{} Permissions it will ask for: {}.",
+                    addon.description,
+                    addon.permissions.join(", ")
+                ),
+                switch(SharedString::from(format!("addon-{id}")), p, enabled, {
+                    let entity = cx.entity().clone();
+                    move |window, cx| {
+                        entity.update(cx, |this, cx| {
+                            this.status = match rusty_settings::addons::set_enabled(
+                                &mut this.settings.enabled_addons,
+                                id,
+                                !enabled,
+                            ) {
+                                Ok(m) => m,
+                                Err(e) => format!("Failed: {e}"),
+                            };
+                            this.save_settings(window);
+                            cx.notify();
+                        })
+                    }
+                }),
+            ));
+        }
+        out.push(
+            div()
+                .text_xs()
+                .text_color(p.text_tertiary)
+                .child(
+                    "Want a different add-on? Request a setting page - request it, we will add it.",
+                )
+                .into_any_element(),
+        );
+        out
+    }
+
     fn page_body(&mut self, p: &Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut out: Vec<AnyElement> = Vec::new();
         if !self.query.trim().is_empty() {
@@ -1555,6 +2585,11 @@ impl V4App {
             let (links, tweaks): (Vec<Setting>, Vec<Setting>) = results
                 .into_iter()
                 .partition(|s| s.kind == SettingKind::Link);
+            let shown: std::collections::HashSet<String> = tweaks
+                .iter()
+                .chain(links.iter())
+                .map(|s| s.id.clone())
+                .collect();
             out.push(
                 div()
                     .pb_1()
@@ -1647,14 +2682,74 @@ impl V4App {
                 );
                 out.extend(self.cards_for(p, links, cx));
             }
-            if out.len() == 1 {
+            // Related suggestions: synonyms/typos already matched above;
+            // when results are thin, show the closest settings too so
+            // search never dead-ends, plus the request option.
+            if shown.len() < 8 {
+                let related: Vec<Setting> =
+                    rusty_settings::search::related(&self.engine.catalog, &self.query, 12)
+                        .into_iter()
+                        .filter(|s| !shown.contains(&s.id))
+                        .take(6)
+                        .cloned()
+                        .collect();
+                if !related.is_empty() {
+                    out.push(
+                        div()
+                            .pt_3()
+                            .text_base()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child("Related - you might mean")
+                            .into_any_element(),
+                    );
+                    out.extend(self.cards_for(p, related, cx));
+                }
+            }
+            if shown.is_empty() {
                 out.push(
                     div()
                         .text_sm()
                         .text_color(p.text_secondary)
                         .child(
-                            "No matches. Try fewer words, e.g. \"dark\", \"wifi\", \"bluetooth\".",
+                            "No exact matches. Try fewer words, e.g. \"close lid\", \"dark\", \"wifi\" - or request it below.",
                         )
+                        .into_any_element(),
+                );
+            }
+            if shown.len() < 8 {
+                out.push(
+                    h_flex()
+                        .id("search-request")
+                        .w_full()
+                        .px_4()
+                        .py_3()
+                        .gap_4()
+                        .items_center()
+                        .rounded(theme::RADIUS)
+                        .bg(p.hover)
+                        .border_1()
+                        .border_color(p.accent)
+                        .hover(|s| s.bg(p.pressed))
+                        .child(Icon::new(L::Sparkles).size(px(18.)).text_color(p.accent))
+                        .child(
+                            v_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .gap_0p5()
+                                .child(div().text_sm().child("Request this setting"))
+                                .child(div().text_xs().text_color(p.text_secondary)
+                                    .child("Not here yet? Describe it - request a setting, we will add it.")),
+                        )
+                        .child(badge(p, "REQUEST"))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            let query = this.query.clone();
+                            this.open_page("Request a setting", window, cx);
+                            if let Some(input) = this.request_input.clone() {
+                                input.update(cx, |input, cx| {
+                                    input.set_value(query, window, cx)
+                                });
+                            }
+                        }))
                         .into_any_element(),
                 );
             }
@@ -1864,6 +2959,27 @@ impl V4App {
             "Per-app audio" => {
                 self.ensure_audio(cx);
                 out.extend(self.audio_page(p, cx));
+            }
+            "Force stop" => {
+                out.extend(self.force_page(p, cx));
+            }
+            "Antivirus & firewall" => {
+                out.extend(self.security_page(p, cx));
+            }
+            "Request a setting" => {
+                out.extend(self.request_page(p, cx));
+            }
+            "Clipboard" => {
+                out.extend(self.clipboard_page(p, cx));
+            }
+            "Startup" => {
+                out.extend(self.startup_page(p, cx));
+            }
+            "Battery health" => {
+                out.extend(self.battery_page(p, cx));
+            }
+            "Add-ons" => {
+                out.extend(self.addons_page(p, cx));
             }
             "Wi-Fi" | "Bluetooth" | "Display & sound" => {
                 self.ensure_native(cx);
@@ -2142,6 +3258,85 @@ impl V4App {
                         }
                     }),
                 ));
+                // Auto Dark Mode schedule (Mac/Linux have it, Windows does not)
+                let auto_dark = s.auto_dark;
+                let (dark_from, light_from) = (s.auto_dark_from, s.auto_light_from);
+                out.push(self.simple_card(
+                    p,
+                    L::Palette,
+                    "Auto Dark Mode schedule",
+                    &format!(
+                        "Dark from {:02}:{:02}, light from {:02}:{:02}, while Rusty Settings is open.",
+                        dark_from / 60, dark_from % 60, light_from / 60, light_from % 60
+                    ),
+                    switch("auto-dark", p, auto_dark, {
+                        let entity = cx.entity().clone();
+                        move |window, cx| {
+                            entity.update(cx, |this, cx| {
+                                this.settings.auto_dark = !auto_dark;
+                                rusty_settings::extras::set_auto_dark(
+                                    this.settings.auto_dark,
+                                    this.settings.auto_dark_from,
+                                    this.settings.auto_light_from,
+                                );
+                                this.save_settings(window);
+                                cx.notify();
+                            })
+                        }
+                    }),
+                ));
+                for (label, dark_h, light_h) in [
+                    ("Sunset 18:00 - 06:00", 18u16, 6u16),
+                    ("Evening 19:00 - 07:00", 19, 7),
+                    ("Night 20:00 - 08:00", 20, 8),
+                ] {
+                    let chosen = dark_from == dark_h * 60 && light_from == light_h * 60;
+                    out.push(
+                        div()
+                            .id(SharedString::from(format!("auto-dark-{dark_h}")))
+                            .px_4()
+                            .py_2()
+                            .rounded(theme::RADIUS_SM)
+                            .border_1()
+                            .border_color(if chosen { p.accent } else { p.border })
+                            .bg(p.hover)
+                            .text_sm()
+                            .hover(|s| s.bg(p.pressed))
+                            .child(label)
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.settings.auto_dark_from = dark_h * 60;
+                                this.settings.auto_light_from = light_h * 60;
+                                if this.settings.auto_dark {
+                                    rusty_settings::extras::set_auto_dark(
+                                        true,
+                                        dark_h * 60,
+                                        light_h * 60,
+                                    );
+                                }
+                                this.save_settings(window);
+                                cx.notify();
+                            }))
+                            .into_any_element(),
+                    );
+                }
+                let hot_corners = s.hot_corners;
+                out.push(self.simple_card(
+                    p,
+                    L::LayoutGrid,
+                    "Hot Corners",
+                    "macOS-style: top-left Task View, top-right notifications, bottom-left Start, bottom-right desktop. While Rusty Settings is open.",
+                    switch("hot-corners", p, hot_corners, {
+                        let entity = cx.entity().clone();
+                        move |window, cx| {
+                            entity.update(cx, |this, cx| {
+                                this.settings.hot_corners = !hot_corners;
+                                rusty_settings::extras::set_hot_corners(this.settings.hot_corners);
+                                this.save_settings(window);
+                                cx.notify();
+                            })
+                        }
+                    }),
+                ));
                 let anim = s.animations;
                 out.push(self.simple_card(
                     p,
@@ -2342,6 +3537,27 @@ impl Render for V4App {
             .detach();
             self.search_input = Some(input);
         }
+        if self.clipboard_search_input.is_none() {
+            let input =
+                cx.new(|cx| InputState::new(window, cx).placeholder("Search clipboard history"));
+            cx.subscribe_in(
+                &input,
+                window,
+                |this: &mut Self, input, ev: &InputEvent, _, cx| {
+                    if let InputEvent::Change = ev {
+                        this.clipboard_query = input.read(cx).value().to_string();
+                        cx.notify();
+                    }
+                },
+            )
+            .detach();
+            self.clipboard_search_input = Some(input);
+        }
+        if self.request_input.is_none() {
+            self.request_input = Some(cx.new(|cx| {
+                TextareaState::new(window, cx).placeholder("Describe the setting you want...")
+            }));
+        }
         // Someone may use another settings app beside this window. The mouse
         // over an inactive window then shows new values before the click.
         if !window.is_window_active() && self.asked_at.elapsed().as_secs() >= 1 {
@@ -2454,11 +3670,66 @@ impl Render for V4App {
                 let input = self.search_input.clone().unwrap();
                 d.child(div().mb_2().child(Input::new(&input)))
             });
-        for (name, icon) in PAGES {
-            nav = nav.child(nav_row(self, name.to_string(), name, *icon, cx));
+        let section = |nav: Stateful<Div>, label: &str| {
+            if narrow {
+                nav
+            } else {
+                nav.child(
+                    div()
+                        .px_2()
+                        .pt_3()
+                        .pb_1()
+                        .text_xs()
+                        .text_color(p.text_tertiary)
+                        .child(label.to_string()),
+                )
+            }
+        };
+        let page_icon = |name: &str| {
+            PAGES
+                .iter()
+                .find(|(n, _)| *n == name)
+                .map(|(_, icon)| *icon)
+                .unwrap_or(L::Settings)
+        };
+        // Usage-ranked: used pages first (most recent on top, previous
+        // shifts down), unused sink below in default order. Home stays
+        // pinned as the anchor.
+        let recent = &self.settings.recent_pages;
+        nav = section(nav, "RUSTY - CUSTOM");
+        nav = nav.child(nav_row(self, "Home".into(), "Home", page_icon("Home"), cx));
+        for name in rank_by_recent(&RUSTY_PAGES[1..], recent, |n| n.to_string()) {
+            nav = nav.child(nav_row(self, name.to_string(), name, page_icon(name), cx));
         }
-        for (group, cats) in GROUPS {
-            let collapsed = self.collapsed.contains(*group);
+        // All Windows categories in one ranked list: the top slice is
+        // "most used" (open), the rest sink into the collapsed group.
+        // Using a sunk category pulls it back into the top slice.
+        let all_cats: Vec<&str> = GROUPS
+            .iter()
+            .flat_map(|(_, cats, _)| cats.iter().copied())
+            .filter(|cat| {
+                self.engine
+                    .catalog
+                    .settings
+                    .iter()
+                    .any(|s| &s.category == cat)
+            })
+            .collect();
+        let ranked_cats = rank_by_recent(&all_cats, recent, category_page);
+        let top_n = GROUPS.first().map_or(0, |(_, cats, _)| cats.len());
+        let (top_cats, sunk_cats) = ranked_cats.split_at(top_n.min(ranked_cats.len()));
+        let dyn_groups: Vec<(&str, &[&str])> = match (GROUPS.first(), GROUPS.get(1)) {
+            (Some((top, _, _)), Some((more, _, _))) => {
+                vec![(*top, top_cats), (*more, sunk_cats)]
+            }
+            (Some((top, _, _)), None) => vec![(*top, top_cats)],
+            _ => Vec::new(),
+        };
+        for (group, cats) in dyn_groups {
+            if cats.is_empty() {
+                continue;
+            }
+            let collapsed = self.collapsed.contains(group);
             if !narrow {
                 let g = group.to_string();
                 nav = nav.child(
@@ -2489,19 +3760,15 @@ impl Render for V4App {
                 );
             }
             if !collapsed || narrow {
-                for cat in *cats {
-                    if self
-                        .engine
-                        .catalog
-                        .settings
-                        .iter()
-                        .any(|s| &s.category == cat)
-                    {
-                        let icon = category_icon(cat);
-                        nav = nav.child(nav_row(self, category_page(cat), cat, icon, cx));
-                    }
+                for cat in cats {
+                    let icon = category_icon(cat);
+                    nav = nav.child(nav_row(self, category_page(cat), cat, icon, cx));
                 }
             }
+        }
+        nav = section(nav, "APP");
+        for name in rank_by_recent(APP_PAGES, recent, |n| n.to_string()) {
+            nav = nav.child(nav_row(self, name.to_string(), name, page_icon(name), cx));
         }
 
         let title = if self.query.is_empty() {
@@ -2675,6 +3942,26 @@ fn main() {
         app_settings.material = m;
     }
     push_shim_state(&app_settings);
+    if app_settings.auto_dark {
+        rusty_settings::extras::set_auto_dark(
+            true,
+            app_settings.auto_dark_from,
+            app_settings.auto_light_from,
+        );
+    }
+    if app_settings.hot_corners {
+        rusty_settings::extras::set_hot_corners(true);
+    }
+    if app_settings.mic_hotkey {
+        let _ = rusty_settings::extras::set_mic_hotkey(true);
+    }
+    if app_settings.clipboard_history {
+        rusty_settings::clipboard_history::set_watching(
+            true,
+            app_settings.clipboard_retention_days,
+            state_dir.clone(),
+        );
+    }
     // Screenshot/dev overrides: RS_V4_PAGE=Appearance RS_V4_THEME=dark
     let mut start_page = std::env::var("RS_V4_PAGE").unwrap_or_else(|_| "Home".into());
     if !start_page.starts_with("cat:") && !PAGES.iter().any(|(name, _)| *name == start_page) {
@@ -2764,7 +4051,11 @@ fn main() {
                             status,
                             scroll: ScrollHandle::new(),
                             nav_scroll: ScrollHandle::new(),
-                            collapsed: HashSet::new(),
+                            collapsed: GROUPS
+                                .iter()
+                                .filter(|(_, _, collapsed)| *collapsed)
+                                .map(|(group, _, _)| group.to_string())
+                                .collect(),
                             search_input: None,
                             query: start_query,
                             found: None,
@@ -2786,6 +4077,18 @@ fn main() {
                             display_loaded: false,
                             brightness: None,
                             volume: None,
+                            request_input: None,
+                            force_running: None,
+                            force_loading: false,
+                            security: None,
+                            security_loading: false,
+                            mic_muted: None,
+                            battery: None,
+                            clipboard_search_input: None,
+                            clipboard_query: String::new(),
+                            startup_entries: None,
+                            battery_health: None,
+                            state_dir: state_dir.clone(),
                         }
                     })
                 },
@@ -2805,7 +4108,7 @@ mod tests {
         for setting in &Catalog::platform().unwrap().settings {
             let category = setting.category.as_str();
             assert!(
-                GROUPS.iter().any(|(_, names)| names.contains(&category)),
+                GROUPS.iter().any(|(_, names, _)| names.contains(&category)),
                 "{category} is missing"
             );
         }

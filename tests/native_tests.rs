@@ -126,7 +126,7 @@ fn catalog_native_phase1_counts() {
         .iter()
         .filter(|s| s.kind == SettingKind::Link)
         .count();
-    assert_eq!(catalog.settings.len(), 224);
+    assert_eq!(catalog.settings.len(), 237);
     assert_eq!(links, 40, "remaining honest links");
     // Implemented/duplicated redirects are gone.
     for gone in [
