@@ -1,52 +1,106 @@
 use rusty_settings::catalog::Catalog;
 use rusty_settings::model::SettingKind;
 use rusty_settings::native::*;
+use rusty_settings::wlan::*;
 
-const INTERFACES: &str = "\
-There is 1 interface on the system:\n\n    Name                   : Wi-Fi\n    Description            : Intel Wireless\n    State                  : connected\n    SSID                   : HomeNet-5G\n    BSSID                  : aa:bb:cc:dd:ee:ff\n    Signal                 : 92%\n";
-
-const NETWORKS: &str = "\
-SSID 1 : HomeNet-5G\n    Network type            : Infrastructure\n    Authentication          : WPA2-Personal\n    BSSID 1                 : aa:bb\n         Signal             : 92%\nSSID 2 : Neighbour\n    Authentication          : WPA3-Personal\n    BSSID 1                 : cc:dd\n         Signal             : 41%\nSSID 3 : HomeNet-5G\n    Authentication          : WPA2-Personal\n    BSSID 1                 : ee:ff\n         Signal             : 60%\n";
-
-const PROFILES: &str = "\
-Profiles on interface Wi-Fi:\n\nUser profiles\n-------------\n    All User Profile     : HomeNet-5G\n    All User Profile     : Cafe\n";
-
-#[test]
-fn parse_wifi_interfaces() {
-    let (name, state, ssid) = parse_interfaces(INTERFACES);
-    assert_eq!(name.as_deref(), Some("Wi-Fi"));
-    assert_eq!(state, "connected");
-    assert_eq!(ssid.as_deref(), Some("HomeNet-5G"));
+fn network(ssid: &[u8], profile: &str, signal: u32, auth: u32, flags: u32) -> AvailableNetwork {
+    let mut bytes = [0; 32];
+    bytes[..ssid.len()].copy_from_slice(ssid);
+    let mut name = [0; 256];
+    for (to, from) in name.iter_mut().zip(profile.encode_utf16()) {
+        *to = from;
+    }
+    AvailableNetwork {
+        profile: name,
+        ssid: Ssid {
+            len: ssid.len() as u32,
+            bytes,
+        },
+        bss_type: 1,
+        bssid_count: 1,
+        connectable: 1,
+        not_connectable_reason: 0,
+        phy_type_count: 0,
+        phy_types: [0; 8],
+        more_phy_types: 0,
+        signal,
+        security_enabled: 1,
+        auth,
+        cipher: 4,
+        flags,
+        reserved: 0,
+    }
 }
 
 #[test]
-fn parse_wifi_networks_dedupes_and_sorts() {
-    let nets = parse_networks(NETWORKS);
+fn wifi_scan_marks_connected_and_profile() {
+    let nets = networks_from_scan(&[
+        network(b"Neighbour", "", 41, 9, 0),
+        network(b"HomeNet-5G", "HomeNet-5G 2", 92, 7, 3),
+        network(b"Cafe", "Cafe", 60, 1, 2),
+    ]);
+    let ssids: Vec<_> = nets.iter().map(|n| n.ssid.as_str()).collect();
+    assert_eq!(ssids, ["HomeNet-5G", "Cafe", "Neighbour"]);
+    assert_eq!(nets[0].profile.as_deref(), Some("HomeNet-5G 2"));
+    assert_eq!(nets[0].signal, Some(92));
+    assert_eq!(nets[0].security, "WPA2-Personal");
+    assert!(nets[0].connected);
+    assert_eq!(nets[1].profile.as_deref(), Some("Cafe"));
+    assert!(!nets[1].connected);
+    assert!(nets[2].profile.is_none() && !nets[2].connected);
+}
+
+#[test]
+fn wifi_scan_merges_duplicate_ssids() {
+    let nets = networks_from_scan(&[
+        network(b"Guest", "", 30, 1, 0),
+        network(b"Guest", "", 70, 1, 0),
+        network(b"Guest", "", 50, 1, 0),
+        network(b"Home", "", 90, 7, 0),
+        network(b"Home", "Home", 40, 7, 2),
+        network(b"Office", "Office old", 80, 6, 2),
+        network(b"Office", "Office", 20, 6, 3),
+    ]);
+    assert_eq!(nets.len(), 3);
+    assert_eq!((nets[0].ssid.as_str(), nets[0].signal), ("Guest", Some(70)));
+    assert_eq!(nets[1].profile.as_deref(), Some("Home"));
+    assert_eq!(nets[2].profile.as_deref(), Some("Office"));
+    assert!(nets[2].connected);
+}
+
+#[test]
+fn wifi_ssid_bytes() {
+    assert!(networks_from_scan(&[network(b"", "", 80, 7, 0)]).is_empty());
+    let text = |bytes: &[u8]| ssid_text(&network(bytes, "", 0, 1, 0).ssid);
+    assert_eq!(text(b""), None);
+    assert_eq!(text("Caf\u{e9}".as_bytes()).as_deref(), Some("Caf\u{e9}"));
+    assert_eq!(text(b"Caf\xe9").as_deref(), Some("Caf\u{fffd}"));
+    assert_eq!(text(&[b'a'; 32]), Some("a".repeat(32)));
+}
+
+#[test]
+fn wifi_labels() {
+    for (auth, label) in [
+        (1, "Open"),
+        (4, "WPA-Personal"),
+        (6, "WPA2-Enterprise"),
+        (7, "WPA2-Personal"),
+        (9, "WPA3-Personal"),
+        (10, "Enhanced Open"),
+        (0x8000_0000, "Unknown security"),
+    ] {
+        assert_eq!(auth_label(auth), label);
+    }
+    assert_eq!(state_label(STATE_CONNECTED), "connected");
+    assert_eq!(state_label(4), "disconnected");
+}
+
+#[test]
+fn wifi_saved_profiles_without_scan() {
+    let nets = networks_from_profiles(vec!["Home".into(), "Cafe".into()]);
     assert_eq!(nets.len(), 2);
-    assert_eq!(nets[0].0, "HomeNet-5G");
-    assert_eq!(nets[0].1, Some(92));
-    assert_eq!(nets[1].0, "Neighbour");
-}
-
-#[test]
-fn wifi_snapshot_marks_saved_and_connected() {
-    let snap = wifi_snapshot_with(&|args| match args[2] {
-        "interfaces" => Ok(INTERFACES.to_string()),
-        "profiles" => Ok(PROFILES.to_string()),
-        _ => Ok(NETWORKS.to_string()),
-    });
-    let home = snap
-        .networks
-        .iter()
-        .find(|n| n.ssid == "HomeNet-5G")
-        .unwrap();
-    assert!(home.connected && home.saved);
-    let neighbour = snap
-        .networks
-        .iter()
-        .find(|n| n.ssid == "Neighbour")
-        .unwrap();
-    assert!(!neighbour.saved && !neighbour.connected);
+    assert_eq!(nets[1].profile.as_deref(), Some("Cafe"));
+    assert!(nets[1].signal.is_none() && !nets[1].connected);
 }
 
 #[test]
@@ -72,8 +126,8 @@ fn catalog_native_phase1_counts() {
         .iter()
         .filter(|s| s.kind == SettingKind::Link)
         .count();
-    assert_eq!(catalog.settings.len(), 239);
-    assert_eq!(links, 29, "remaining honest links");
+    assert_eq!(catalog.settings.len(), 224);
+    assert_eq!(links, 40, "remaining honest links");
     // Implemented/duplicated redirects are gone.
     for gone in [
         "link.wifi",
@@ -85,7 +139,7 @@ fn catalog_native_phase1_counts() {
     ] {
         assert!(catalog.get(gone).is_none(), "{gone} still redirects");
     }
-    for native in ["privacy.microphone", "input.typing_autocorrect"] {
+    for native in ["lockscreen.spotlight", "input.typing_autocorrect"] {
         assert!(catalog.get(native).is_some(), "{native} missing");
     }
 }
