@@ -5,7 +5,7 @@ id="linux.color_scheme"
 title="Dark mode"
 description="GNOME colour scheme."
 category="Appearance"
-keywords=["dark","theme"]
+keywords = ["dark", "theme", "appearance", "dark mode", "light mode", "look"]
 risk="safe"
 kind="enum"
 [[setting.options]]
@@ -41,7 +41,7 @@ id="linux.animations"
 title="Animations"
 description="Interface animations on/off."
 category="Appearance"
-keywords=["animation","motion"]
+keywords = ["animation", "motion", "theme", "appearance", "dark mode", "light mode", "look"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -57,7 +57,7 @@ id="linux.hot_corners"
 title="Hot corners"
 description="Top-left corner opens Activities."
 category="Appearance"
-keywords=["activities","corner"]
+keywords = ["activities", "corner", "theme", "appearance", "dark mode", "light mode", "look"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -73,7 +73,7 @@ id="linux.locate_pointer"
 title="Locate pointer"
 description="Press Ctrl to highlight pointer."
 category="Appearance"
-keywords=["mouse","cursor"]
+keywords = ["mouse", "cursor", "theme", "appearance", "dark mode", "light mode", "look"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -89,7 +89,7 @@ id="linux.cursor_blink"
 title="Cursor blink"
 description="Text cursor blinking."
 category="Appearance"
-keywords=["text"]
+keywords = ["text", "theme", "appearance", "dark mode", "light mode", "look"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -105,7 +105,7 @@ id="linux.font_antialiasing"
 title="Font antialiasing"
 description="Text smoothing style."
 category="Appearance"
-keywords=["font","text"]
+keywords = ["font", "text", "theme", "appearance", "dark mode", "light mode", "look"]
 risk="safe"
 kind="enum"
 [[setting.options]]
@@ -141,7 +141,7 @@ id="linux.font_hinting"
 title="Font hinting"
 description="Font hinting strength."
 category="Appearance"
-keywords=["font","text"]
+keywords = ["font", "text", "theme", "appearance", "dark mode", "light mode", "look"]
 risk="safe"
 kind="enum"
 [[setting.options]]
@@ -186,7 +186,7 @@ id="linux.battery_percentage"
 title="Battery percentage"
 description="Show % next to battery icon."
 category="Top Bar"
-keywords=["battery"]
+keywords = ["battery", "top bar", "clock", "panel"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -202,7 +202,7 @@ id="linux.clock_weekday"
 title="Clock: weekday"
 description="Show weekday in top bar clock."
 category="Top Bar"
-keywords=["clock","date"]
+keywords = ["clock", "date", "top bar", "panel"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -218,7 +218,7 @@ id="linux.clock_date"
 title="Clock: date"
 description="Show date in top bar clock."
 category="Top Bar"
-keywords=["clock","date"]
+keywords = ["clock", "date", "top bar", "panel"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -234,7 +234,7 @@ id="linux.clock_seconds"
 title="Clock: seconds"
 description="Show seconds in top bar clock."
 category="Top Bar"
-keywords=["clock","time"]
+keywords = ["clock", "time", "top bar", "panel"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -250,7 +250,7 @@ id="linux.clock_format"
 title="Clock format"
 description="12-hour or 24-hour clock."
 category="Top Bar"
-keywords=["clock","time"]
+keywords = ["clock", "time", "top bar", "panel"]
 risk="safe"
 kind="enum"
 [[setting.options]]
@@ -277,7 +277,7 @@ id="linux.dock_position"
 title="Dock position"
 description="Dash-to-Dock position (needs the extension)."
 category="Dock"
-keywords=["dock","dash"]
+keywords = ["dock", "dash", "taskbar", "launcher"]
 risk="safe"
 kind="enum"
 [[setting.options]]
@@ -313,7 +313,7 @@ id="linux.dock_autohide"
 title="Dock autohide"
 description="Hide dock until pointer touches edge."
 category="Dock"
-keywords=["dock","hide"]
+keywords = ["dock", "hide", "taskbar", "launcher"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -329,7 +329,7 @@ id="linux.dock_intellihide"
 title="Dock intellihide"
 description="Hide dock when a window overlaps it."
 category="Dock"
-keywords=["dock","hide"]
+keywords = ["dock", "hide", "taskbar", "launcher"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -345,7 +345,7 @@ id="linux.dock_icon_size"
 title="Dock icon size"
 description="Maximum dock icon size."
 category="Dock"
-keywords=["dock","icons"]
+keywords = ["dock", "icons", "taskbar", "launcher"]
 risk="safe"
 kind="enum"
 [[setting.options]]
@@ -381,7 +381,7 @@ id="linux.dock_show_trash"
 title="Dock: show trash"
 description="Trash icon in dock."
 category="Dock"
-keywords=["dock","trash"]
+keywords = ["dock", "trash", "taskbar", "launcher"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -397,7 +397,7 @@ id="linux.dock_click_action"
 title="Dock click action"
 description="Clicking a running app icon."
 category="Dock"
-keywords=["dock","click"]
+keywords = ["dock", "click", "taskbar", "launcher"]
 risk="safe"
 kind="enum"
 [[setting.options]]
@@ -433,7 +433,7 @@ id="linux.button_layout"
 title="Window buttons"
 description="Minimize/maximize/close placement."
 category="Windows"
-keywords=["window","buttons","minimize","maximize"]
+keywords = ["window", "buttons", "minimize", "maximize", "windows", "snap", "tiling"]
 risk="safe"
 kind="enum"
 [[setting.options]]
@@ -469,7 +469,7 @@ id="linux.focus_mode"
 title="Window focus mode"
 description="How windows get focus."
 category="Windows"
-keywords=["focus"]
+keywords = ["focus", "windows", "window", "snap", "tiling"]
 risk="safe"
 kind="enum"
 [[setting.options]]
@@ -505,7 +505,7 @@ id="linux.audible_bell"
 title="Audible bell"
 description="System beep on alerts."
 category="Windows"
-keywords=["sound","beep"]
+keywords = ["sound", "beep", "windows", "window", "snap", "tiling"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -521,7 +521,7 @@ id="linux.visual_bell"
 title="Visual bell"
 description="Flash window instead of beeping."
 category="Windows"
-keywords=["flash"]
+keywords = ["flash", "windows", "window", "snap", "tiling"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -537,7 +537,7 @@ id="linux.center_new_windows"
 title="Center new windows"
 description="New windows open centered."
 category="Windows"
-keywords=["window","center"]
+keywords = ["window", "center", "windows", "snap", "tiling"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -553,7 +553,7 @@ id="linux.edge_tiling"
 title="Edge tiling"
 description="Drag window to edge to tile."
 category="Windows"
-keywords=["snap","tile"]
+keywords = ["snap", "tile", "windows", "window", "tiling"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -569,7 +569,7 @@ id="linux.dynamic_workspaces"
 title="Dynamic workspaces"
 description="Workspaces created/removed automatically."
 category="Windows"
-keywords=["workspace"]
+keywords = ["workspace", "windows", "window", "snap", "tiling"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -585,7 +585,7 @@ id="linux.mouse_natural_scroll"
 title="Mouse natural scroll"
 description="Scroll direction follows content."
 category="Input"
-keywords=["mouse","scroll"]
+keywords = ["mouse", "scroll", "keyboard", "typing", "touchpad", "cursor"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -601,7 +601,7 @@ id="linux.mouse_accel"
 title="Mouse acceleration"
 description="Pointer acceleration profile."
 category="Input"
-keywords=["mouse","gaming"]
+keywords = ["mouse", "gaming", "keyboard", "typing", "touchpad", "cursor"]
 risk="safe"
 kind="enum"
 [[setting.options]]
@@ -637,7 +637,7 @@ id="linux.left_handed"
 title="Left-handed mouse"
 description="Swap mouse buttons."
 category="Input"
-keywords=["mouse","left"]
+keywords = ["mouse", "left", "keyboard", "typing", "touchpad", "cursor"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -653,7 +653,7 @@ id="linux.tap_to_click"
 title="Tap to click"
 description="Tap touchpad to click."
 category="Input"
-keywords=["touchpad","tap"]
+keywords = ["touchpad", "tap", "keyboard", "mouse", "typing", "cursor"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -669,7 +669,7 @@ id="linux.touchpad_natural_scroll"
 title="Touchpad natural scroll"
 description="Scroll direction follows content."
 category="Input"
-keywords=["touchpad","scroll"]
+keywords = ["touchpad", "scroll", "keyboard", "mouse", "typing", "cursor"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -685,7 +685,7 @@ id="linux.disable_while_typing"
 title="Disable touchpad while typing"
 description="Ignore touchpad while typing."
 category="Input"
-keywords=["touchpad","typing"]
+keywords = ["touchpad", "typing", "keyboard", "mouse", "cursor"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -701,7 +701,7 @@ id="linux.two_finger_scroll"
 title="Two-finger scrolling"
 description="Scroll with two fingers."
 category="Input"
-keywords=["touchpad","scroll"]
+keywords = ["touchpad", "scroll", "keyboard", "mouse", "typing", "cursor"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -717,7 +717,7 @@ id="linux.remember_recent"
 title="Remember recent files"
 description="Keep recent-files history."
 category="Privacy"
-keywords=["recent","history","privacy"]
+keywords = ["recent", "history", "privacy", "tracking", "permissions", "location"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -733,7 +733,7 @@ id="linux.remove_old_trash"
 title="Auto-empty trash"
 description="Delete old trash automatically."
 category="Privacy"
-keywords=["trash","privacy"]
+keywords = ["trash", "privacy", "tracking", "permissions", "location"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -749,7 +749,7 @@ id="linux.remove_old_temp"
 title="Auto-delete temp files"
 description="Delete old temporary files."
 category="Privacy"
-keywords=["temp","privacy"]
+keywords = ["temp", "privacy", "tracking", "permissions", "location"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -765,7 +765,7 @@ id="linux.old_files_age"
 title="Old files age"
 description="Age before auto-cleanup (days)."
 category="Privacy"
-keywords=["cleanup","trash"]
+keywords = ["cleanup", "trash", "privacy", "tracking", "permissions", "location"]
 risk="safe"
 kind="enum"
 [[setting.options]]
@@ -801,7 +801,7 @@ id="linux.usage_stats"
 title="Send usage statistics"
 description="Anonymous software usage stats."
 category="Privacy"
-keywords=["telemetry","privacy"]
+keywords = ["telemetry", "privacy", "tracking", "permissions", "location"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -817,7 +817,7 @@ id="linux.problem_reports"
 title="Problem reports"
 description="Report technical problems."
 category="Privacy"
-keywords=["telemetry","privacy"]
+keywords = ["telemetry", "privacy", "tracking", "permissions", "location"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -833,7 +833,7 @@ id="linux.sleep_ac"
 title="Sleep on AC power"
 description="What happens when idle on charger."
 category="Power"
-keywords=["sleep","suspend","power"]
+keywords = ["sleep", "suspend", "power", "battery", "lid", "close lid"]
 risk="safe"
 kind="enum"
 [[setting.options]]
@@ -878,7 +878,7 @@ id="linux.idle_dim"
 title="Dim screen when idle"
 description="Dim before blanking."
 category="Power"
-keywords=["dim","power"]
+keywords = ["dim", "power", "battery", "sleep", "lid", "close lid"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -894,7 +894,7 @@ id="linux.ambient"
 title="Ambient light sensor"
 description="Auto brightness from sensor."
 category="Power"
-keywords=["brightness","sensor"]
+keywords = ["brightness", "sensor", "power", "battery", "sleep", "lid", "close lid"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -910,7 +910,7 @@ id="linux.power_button"
 title="Power button action"
 description="Pressing the power button."
 category="Power"
-keywords=["power","button"]
+keywords = ["power", "button", "battery", "sleep", "lid", "close lid"]
 risk="safe"
 kind="enum"
 [[setting.options]]
@@ -955,7 +955,7 @@ id="linux.night_light"
 title="Night light"
 description="Warmer colours at night."
 category="Display"
-keywords=["night","blue","light"]
+keywords = ["night", "blue", "light", "display", "screen", "monitor", "brightness"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -971,7 +971,7 @@ id="linux.night_light_auto"
 title="Night light schedule"
 description="Automatic sunset-to-sunrise schedule."
 category="Display"
-keywords=["night","schedule"]
+keywords = ["night", "schedule", "display", "screen", "monitor", "brightness"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -987,7 +987,7 @@ id="linux.idle_delay"
 title="Screen blank delay"
 description="Blank screen after idle (seconds, 0=never)."
 category="Display"
-keywords=["screen","blank","sleep"]
+keywords = ["screen", "blank", "sleep", "display", "monitor", "brightness"]
 risk="safe"
 kind="enum"
 [[setting.options]]
@@ -1032,7 +1032,7 @@ id="linux.notification_banners"
 title="Notification banners"
 description="Show notification popups."
 category="Notifications"
-keywords=["notifications"]
+keywords = ["notifications", "alerts", "do not disturb"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -1048,7 +1048,7 @@ id="linux.lock_notifications"
 title="Lock screen notifications"
 description="Notifications on lock screen."
 category="Notifications"
-keywords=["notifications","lock"]
+keywords = ["notifications", "lock", "alerts", "do not disturb"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -1064,7 +1064,7 @@ id="linux.event_sounds"
 title="Event sounds"
 description="Interface event sounds."
 category="Sound"
-keywords=["sound"]
+keywords = ["sound", "audio", "volume", "speaker", "headphones"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -1080,7 +1080,7 @@ id="linux.volume_above_100"
 title="Volume above 100%"
 description="Allow over-amplification."
 category="Sound"
-keywords=["volume","sound"]
+keywords = ["volume", "sound", "audio", "speaker", "headphones"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -1096,7 +1096,7 @@ id="linux.files_view"
 title="Files default view"
 description="Nautilus default view."
 category="Files"
-keywords=["files","nautilus"]
+keywords = ["files", "nautilus", "folder", "file explorer"]
 risk="safe"
 kind="enum"
 [[setting.options]]
@@ -1123,7 +1123,7 @@ id="linux.files_click"
 title="Files click policy"
 description="Single or double click to open."
 category="Files"
-keywords=["files","click"]
+keywords = ["files", "click", "folder", "file explorer"]
 risk="safe"
 kind="enum"
 [[setting.options]]
@@ -1150,7 +1150,7 @@ id="linux.files_sort_dirs_first"
 title="Folders first in Files"
 description="Sort folders before files (GTK chooser)."
 category="Files"
-keywords=["files","sort"]
+keywords = ["files", "sort", "folder", "file explorer"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -1166,7 +1166,7 @@ id="linux.search_providers_external"
 title="External search providers"
 description="Allow external search results."
 category="Privacy"
-keywords=["search","privacy"]
+keywords = ["search", "privacy", "tracking", "permissions", "location"]
 risk="safe"
 kind="toggle"
 [[setting.targets]]
@@ -1182,7 +1182,7 @@ id="linux.link.display"
 title="GNOME Settings: Displays"
 description="Open the native settings page."
 category="GNOME Settings"
-keywords=["display"]
+keywords = ["display", "gnome settings", "more options"]
 risk="safe"
 kind="link"
 uri="gnome-control-center:display"
@@ -1192,7 +1192,7 @@ id="linux.link.wifi"
 title="GNOME Settings: Wi-Fi"
 description="Open the native settings page."
 category="GNOME Settings"
-keywords=["wifi"]
+keywords = ["wifi", "gnome settings", "more options"]
 risk="safe"
 kind="link"
 uri="gnome-control-center:wifi"
@@ -1202,7 +1202,7 @@ id="linux.link.bluetooth"
 title="GNOME Settings: Bluetooth"
 description="Open the native settings page."
 category="GNOME Settings"
-keywords=["bluetooth"]
+keywords = ["bluetooth", "gnome settings", "more options"]
 risk="safe"
 kind="link"
 uri="gnome-control-center:bluetooth"
@@ -1212,7 +1212,7 @@ id="linux.link.sound"
 title="GNOME Settings: Sound"
 description="Open the native settings page."
 category="GNOME Settings"
-keywords=["sound"]
+keywords = ["sound", "gnome settings", "more options"]
 risk="safe"
 kind="link"
 uri="gnome-control-center:sound"
@@ -1222,7 +1222,7 @@ id="linux.link.power"
 title="GNOME Settings: Power"
 description="Open the native settings page."
 category="GNOME Settings"
-keywords=["power"]
+keywords = ["power", "gnome settings", "more options"]
 risk="safe"
 kind="link"
 uri="gnome-control-center:power"
@@ -1232,7 +1232,7 @@ id="linux.link.users"
 title="GNOME Settings: Users"
 description="Open the native settings page."
 category="GNOME Settings"
-keywords=["users"]
+keywords = ["users", "gnome settings", "more options"]
 risk="safe"
 kind="link"
 uri="gnome-control-center:users"
@@ -1242,7 +1242,7 @@ id="linux.link.about"
 title="GNOME Settings: About"
 description="Open the native settings page."
 category="GNOME Settings"
-keywords=["about"]
+keywords = ["about", "gnome settings", "more options"]
 risk="safe"
 kind="link"
 uri="gnome-control-center:about"
