@@ -6,23 +6,38 @@
 //! select_box dropdowns, working search.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+// Copied from RustyFiles. Not formatted or linted here, so that a newer copy shows only real changes.
 #[path = "../v4/accent.rs"]
+#[allow(dead_code, clippy::all)]
+#[rustfmt::skip]
 mod accent;
 #[path = "../v4/liquid.rs"]
+#[allow(dead_code, clippy::all)]
+#[rustfmt::skip]
 mod liquid;
 #[path = "../v4/select_box.rs"]
+#[allow(dead_code, clippy::all)]
+#[rustfmt::skip]
 mod select_box;
 #[path = "../v4/settings_find.rs"]
+#[allow(dead_code, clippy::all)]
+#[rustfmt::skip]
 mod settings_find;
-#[path = "../v4/shim.rs"]
-mod shim;
 #[path = "../v4/theme.rs"]
+#[allow(dead_code, clippy::all)]
+#[rustfmt::skip]
 mod theme;
 #[path = "../v4/ui_font.rs"]
+#[allow(dead_code, clippy::all)]
+#[rustfmt::skip]
 mod ui_font;
+// Stand-ins for the parts of RustyFiles that the copied files refer to.
+#[path = "../v4/shim.rs"]
+#[allow(dead_code)]
+mod shim;
 
 use shim::{fluent_menu, glass, glass_watch, icons, look, settings, text_menu, themes};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use gpui_kit::assets::IconName as L;
@@ -41,9 +56,9 @@ use theme::Palette;
 #[cfg(windows)]
 type Backend = rusty_settings::backend::RegistryBackend;
 #[cfg(target_os = "linux")]
-type Backend = rusty_settings::backend::GsettingsBackend;
+type Backend = rusty_settings::backend::CachedBackend<rusty_settings::backend::GsettingsBackend>;
 #[cfg(target_os = "macos")]
-type Backend = rusty_settings::backend::DefaultsBackend;
+type Backend = rusty_settings::backend::CachedBackend<rusty_settings::backend::DefaultsBackend>;
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 type Backend = rusty_settings::backend::MockBackend;
 
@@ -89,6 +104,12 @@ impl rusty_settings::backend::Backend for AnyBackend {
             AnyBackend::Mock(b) => b.name(),
         }
     }
+    fn forget(&self) {
+        match self {
+            AnyBackend::Platform(b) => b.forget(),
+            AnyBackend::Mock(b) => b.forget(),
+        }
+    }
 }
 
 /// Open a native settings page link per-OS.
@@ -104,21 +125,22 @@ fn open_uri(cx: &mut App, uri: &str) {
     }
     #[cfg(target_os = "macos")]
     {
+        let _ = cx;
         let _ = std::process::Command::new("open").arg(uri).spawn();
-        return;
     }
+    #[cfg(not(target_os = "macos"))]
     cx.open_url(uri);
 }
 
 #[cfg(windows)]
 const ABOUT_DESC: &str =
-    "Windows Settings, rebuilt in Rust. 239 settings (210 native), instant search, undo for every change.";
+    "Windows Settings, rebuilt in Rust. 224 settings (119 to change here, 65 need admin rights, 40 open Windows Settings), instant search, undo for every change.";
 #[cfg(target_os = "linux")]
 const ABOUT_DESC: &str =
     "Linux (GNOME) beta: 60 settings via gsettings, instant search, undo for every change.";
 #[cfg(target_os = "macos")]
 const ABOUT_DESC: &str =
-    "macOS beta: 45 settings via defaults, instant search, undo for every change. Unsigned build.";
+    "macOS beta: 41 settings via defaults, instant search, undo for every change. Unsigned build.";
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 const ABOUT_DESC: &str = "Settings hub in Rust, instant search, undo for every change.";
 const NAV_W: f32 = 232.0;
@@ -442,6 +464,8 @@ fn badge(p: &Palette, text: &str) -> AnyElement {
 
 struct V4App {
     engine: Engine<AnyBackend>,
+    /// When the remembered values were last dropped in an inactive window.
+    asked_at: std::time::Instant,
     settings: AppSettings,
     settings_path: PathBuf,
     favourites: Favourites,
@@ -466,9 +490,35 @@ struct V4App {
     audio_loading: bool,
     wifi: Option<rusty_settings::native::WifiSnapshot>,
     bt: Option<rusty_settings::native::BtSnapshot>,
-    native_loading: bool,
+    /// Pages that are being read; true = read again, the result is outdated.
+    native_loading: HashMap<String, bool>,
+    display_loaded: bool,
     brightness: Option<u8>,
     volume: Option<(f32, bool)>,
+}
+
+/// What one native page shows.
+enum NativeState {
+    Wifi(rusty_settings::native::WifiSnapshot),
+    Bluetooth(rusty_settings::native::BtSnapshot),
+    Display(Option<u8>, Option<(f32, bool)>),
+}
+
+impl NativeState {
+    fn read(page: &str) -> Self {
+        let mock = std::env::var("RS_V4_NATIVE_MOCK").as_deref() == Ok("1");
+        match page {
+            "Wi-Fi" if mock => Self::Wifi(rusty_settings::native::mock_wifi()),
+            "Wi-Fi" => Self::Wifi(rusty_settings::native::wifi_snapshot()),
+            "Bluetooth" if mock => Self::Bluetooth(rusty_settings::native::mock_bluetooth()),
+            "Bluetooth" => Self::Bluetooth(rusty_settings::native::bluetooth_snapshot()),
+            _ if mock => Self::Display(Some(70), Some((0.6, false))),
+            _ => Self::Display(
+                rusty_settings::native::brightness(),
+                rusty_settings::audio::master_volume(),
+            ),
+        }
+    }
 }
 
 impl V4App {
@@ -758,15 +808,11 @@ impl V4App {
                                     .justify_center()
                                     .rounded(theme::RADIUS_SM)
                                     .hover(|s| s.bg(p.hover))
-                                    .child(
-                                        Icon::new(if fav { L::Star } else { L::Star })
-                                            .size(px(15.))
-                                            .text_color(if fav {
-                                                p.accent
-                                            } else {
-                                                p.text_tertiary
-                                            }),
-                                    )
+                                    .child(Icon::new(L::Star).size(px(15.)).text_color(if fav {
+                                        p.accent
+                                    } else {
+                                        p.text_tertiary
+                                    }))
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         let now = this.favourites.toggle(&sid);
                                         let _ = this.favourites.save(&this.favourites_path);
@@ -1068,8 +1114,9 @@ impl V4App {
         out
     }
 
-    /// Route one app off-UI-thread; on success record a history batch
-    /// (undo restores the previous device / system default).
+    /// Record a history batch (undo restores the previous device /
+    /// system default), then route the app off-UI-thread. No undo on
+    /// disk = no change; a failed change takes its batch out again.
     fn set_audio_output(
         &mut self,
         app: rusty_settings::audio::AppSession,
@@ -1081,6 +1128,42 @@ impl V4App {
         let after_id = device_id.clone().unwrap_or_default();
         if before_id == after_id {
             self.status = format!("{} already plays on {}", app.app, app.current_label);
+            cx.notify();
+            return;
+        }
+        if app.exe.is_empty() {
+            self.status = format!(
+                "Failed: could not read the program name of {}, so undo would not work",
+                app.app
+            );
+            cx.notify();
+            return;
+        }
+        let label = format!(
+            "{}: {} \u{2192} {}",
+            app.app, app.current_label, device_label
+        );
+        let batch_id = self.engine.history.next_id();
+        let batch = rusty_settings::history::Batch {
+            id: batch_id,
+            timestamp_unix: rusty_settings::history::now_unix(),
+            description: label.clone(),
+            changes: vec![rusty_settings::history::Change {
+                setting_id: "audio.per_app".into(),
+                key: "audio:app".into(),
+                value_name: app.exe.clone(),
+                value_kind: rusty_settings::model::ValueKind::String,
+                before: Some(rusty_settings::model::Value::Text(before_id)),
+                after: Some(rusty_settings::model::Value::Text(after_id)),
+                label: Some(label.clone()),
+            }],
+            restart: Vec::new(),
+            undone: false,
+        };
+        self.engine.history.batches.push(batch);
+        if let Err(e) = self.engine.history.save(&self.engine.history_path) {
+            self.engine.history.batches.retain(|b| b.id != batch_id);
+            self.status = format!("Failed: {e}");
             cx.notify();
             return;
         }
@@ -1100,35 +1183,16 @@ impl V4App {
             let _ = this.update(cx, |this, cx| {
                 match result {
                     Ok(()) => {
-                        let label = format!(
-                            "{}: {} \u{2192} {}",
-                            app.app, app.current_label, device_label
-                        );
-                        let batch = rusty_settings::history::Batch {
-                            id: 0, // record sets it
-                            timestamp_unix: rusty_settings::history::now_unix(),
-                            description: label.clone(),
-                            changes: vec![rusty_settings::history::Change {
-                                setting_id: "audio.per_app".into(),
-                                key: "audio:app".into(),
-                                value_name: app.pid.to_string(),
-                                value_kind: rusty_settings::model::ValueKind::String,
-                                before: Some(rusty_settings::model::Value::Text(before_id.clone())),
-                                after: Some(rusty_settings::model::Value::Text(after_id.clone())),
-                                label: Some(label.clone()),
-                            }],
-                            restart: Vec::new(),
-                            undone: false,
-                        };
-                        this.status = match this.engine.record(batch) {
-                            Ok(_) => format!("{label} - undo available in History"),
-                            Err(e) => format!("{label} - no undo for this change: {e}"),
-                        };
+                        this.status = format!("{label} - undo available in History");
                         this.audio = None;
                         this.ensure_audio(cx);
                     }
                     Err(e) => {
                         this.status = format!("Failed: {e}");
+                        this.engine.history.batches.retain(|b| b.id != batch_id);
+                        if let Err(se) = this.engine.history.save(&this.engine.history_path) {
+                            this.status = format!("Failed: {e}; history not updated ({se})");
+                        }
                     }
                 }
                 cx.notify();
@@ -1139,36 +1203,45 @@ impl V4App {
     }
 
     fn ensure_native(&mut self, cx: &mut Context<Self>) {
-        if self.native_loading || (self.wifi.is_some() && self.bt.is_some()) {
+        if !self.native_loaded() && !self.native_loading.contains_key(&self.page) {
+            self.load_native(self.page.clone(), cx);
+        }
+    }
+
+    fn native_loaded(&self) -> bool {
+        match self.page.as_str() {
+            "Wi-Fi" => self.wifi.is_some(),
+            "Bluetooth" => self.bt.is_some(),
+            _ => self.display_loaded,
+        }
+    }
+
+    /// Read only what `page` shows; the old values stay visible meanwhile.
+    fn load_native(&mut self, page: String, cx: &mut Context<Self>) {
+        if let Some(outdated) = self.native_loading.get_mut(&page) {
+            *outdated = true;
             return;
         }
-        self.native_loading = true;
+        self.native_loading.insert(page.clone(), false);
         cx.spawn(async move |this, cx| {
-            let (wifi, bt, brightness, volume) = cx
-                .background_spawn(async {
-                    if std::env::var("RS_V4_NATIVE_MOCK").as_deref() == Ok("1") {
-                        (
-                            rusty_settings::native::mock_wifi(),
-                            rusty_settings::native::mock_bluetooth(),
-                            Some(70),
-                            Some((0.6, false)),
-                        )
-                    } else {
-                        (
-                            rusty_settings::native::wifi_snapshot(),
-                            rusty_settings::native::bluetooth_snapshot(),
-                            rusty_settings::native::brightness(),
-                            rusty_settings::audio::master_volume(),
-                        )
-                    }
-                })
+            let shown = page.clone();
+            let state = cx
+                .background_spawn(async move { NativeState::read(&shown) })
                 .await;
             let _ = this.update(cx, |this, cx| {
-                this.wifi = Some(wifi);
-                this.bt = Some(bt);
-                this.brightness = brightness;
-                this.volume = volume;
-                this.native_loading = false;
+                if this.native_loading.remove(&page) == Some(true) {
+                    this.load_native(page, cx);
+                    return;
+                }
+                match state {
+                    NativeState::Wifi(wifi) => this.wifi = Some(wifi),
+                    NativeState::Bluetooth(bt) => this.bt = Some(bt),
+                    NativeState::Display(brightness, volume) => {
+                        this.brightness = brightness;
+                        this.volume = volume;
+                        this.display_loaded = true;
+                    }
+                }
                 cx.notify();
             });
         })
@@ -1180,6 +1253,11 @@ impl V4App {
         action: impl FnOnce() -> Result<String, String> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
+        let page = self.page.clone();
+        // A load that already runs would bring the old values back.
+        if let Some(outdated) = self.native_loading.get_mut(&page) {
+            *outdated = true;
+        }
         cx.spawn(async move |this, cx| {
             let result = cx.background_spawn(async move { action() }).await;
             let _ = this.update(cx, |this, cx| {
@@ -1187,11 +1265,18 @@ impl V4App {
                     Ok(m) => m,
                     Err(e) => format!("Failed: {e}"),
                 };
-                this.wifi = None;
-                this.bt = None;
-                this.ensure_native(cx);
+                this.load_native(page.clone(), cx);
                 cx.notify();
             });
+            // Windows answers before a network is connected or left.
+            if page == "Wi-Fi" {
+                for seconds in [2, 4] {
+                    cx.background_executor()
+                        .timer(std::time::Duration::from_secs(seconds))
+                        .await;
+                    let _ = this.update(cx, |this, cx| this.load_native(page.clone(), cx));
+                }
+            }
         })
         .detach();
     }
@@ -1210,13 +1295,11 @@ impl V4App {
             .hover(|s| s.bg(p.pressed))
             .child("Refresh")
             .on_click(cx.listener(|this, _, _, cx| {
-                this.wifi = None;
-                this.bt = None;
-                this.ensure_native(cx);
+                this.load_native(this.page.clone(), cx);
                 cx.notify();
             }))
             .into_any_element();
-        if self.native_loading && self.wifi.is_none() {
+        if !self.native_loaded() {
             out.push(
                 div()
                     .text_sm()
@@ -1257,7 +1340,7 @@ impl V4App {
                             ))
                             .into_any_element(),
                     );
-                    if w.connected_ssid.is_some() {
+                    if w.state == "connected" {
                         out.push(
                             div()
                                 .id("wifi-disconnect")
@@ -1277,13 +1360,16 @@ impl V4App {
                         );
                     }
                     for (i, n) in w.networks.iter().enumerate() {
-                        let ssid = n.ssid.clone();
                         let label = if n.connected {
                             "Connected"
-                        } else if n.saved {
+                        } else if n.profile.is_some() {
                             "Connect"
                         } else {
                             "Saved profile needed"
+                        };
+                        let detail = match n.signal {
+                            Some(s) => format!("{} · {s}%", n.security),
+                            None => n.security.clone(),
                         };
                         let mut row = h_flex()
                             .w_full()
@@ -1303,18 +1389,10 @@ impl V4App {
                                     .gap_0p5()
                                     .child(div().text_sm().child(n.ssid.clone()))
                                     .child(
-                                        div().text_xs().text_color(p.text_secondary).child(
-                                            format!(
-                                                "{} · {}%",
-                                                n.security,
-                                                n.signal
-                                                    .map(|s| s.to_string())
-                                                    .unwrap_or_else(|| "?".into())
-                                            ),
-                                        ),
+                                        div().text_xs().text_color(p.text_secondary).child(detail),
                                     ),
                             );
-                        if n.saved && !n.connected {
+                        if let Some(profile) = n.profile.clone().filter(|_| !n.connected) {
                             row = row.child(
                                 div()
                                     .id(("wifi-connect", i))
@@ -1326,9 +1404,9 @@ impl V4App {
                                     .text_sm()
                                     .child(label)
                                     .on_click(cx.listener(move |this, _, _, cx| {
-                                        let ssid = ssid.clone();
+                                        let profile = profile.clone();
                                         this.native_action(
-                                            move || rusty_settings::native::wifi_connect(&ssid),
+                                            move || rusty_settings::native::wifi_connect(&profile),
                                             cx,
                                         );
                                     })),
@@ -1805,7 +1883,7 @@ impl V4App {
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.status = match this.engine.undo_last() {
                                 Ok(out) => this.after_undo(out),
-                                Err(e) => format!("{e}"),
+                                Err(e) => e.to_string(),
                             };
                             cx.notify();
                         }))
@@ -2254,7 +2332,21 @@ impl Render for V4App {
                 },
             )
             .detach();
+            // Settings changed in another app show up on return.
+            cx.observe_window_activation(window, |this, window, cx| {
+                if window.is_window_active() {
+                    rusty_settings::backend::Backend::forget(&this.engine.backend);
+                    cx.notify();
+                }
+            })
+            .detach();
             self.search_input = Some(input);
+        }
+        // Someone may use another settings app beside this window. The mouse
+        // over an inactive window then shows new values before the click.
+        if !window.is_window_active() && self.asked_at.elapsed().as_secs() >= 1 {
+            self.asked_at = std::time::Instant::now();
+            rusty_settings::backend::Backend::forget(&self.engine.backend);
         }
         let p = palette(window, &self.settings);
         let narrow = f32::from(window.bounds().size.width) < 760.0;
@@ -2663,6 +2755,7 @@ fn main() {
                         let favourites_path = state_dir.join("favourites.json");
                         V4App {
                             engine,
+                            asked_at: std::time::Instant::now(),
                             settings: app_settings,
                             settings_path,
                             favourites: Favourites::load(&favourites_path),
@@ -2689,7 +2782,8 @@ fn main() {
                             audio_loading: false,
                             wifi: None,
                             bt: None,
-                            native_loading: false,
+                            native_loading: HashMap::new(),
+                            display_loaded: false,
                             brightness: None,
                             volume: None,
                         }
