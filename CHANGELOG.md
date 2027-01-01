@@ -7,6 +7,9 @@
   Clipboard, Startup, Battery health, Add-ons, Antivirus & firewall,
   Request a setting), Windows most-used categories open, less-used
   inside collapsed More/Advanced, app pages at the bottom.
+- Sidebar is usage-ranked: a page/category you use moves to the top
+  of its section (previous top shifts to second), less-used sink
+  into the collapsed group. Order persists in settings.toml.
 - Search speaks user: synonyms ("close lid", "shut laptop cover",
   "stop apps tracking me"), stopwords, typo tolerance, related
   suggestions on thin results, expanded catalog keywords.
