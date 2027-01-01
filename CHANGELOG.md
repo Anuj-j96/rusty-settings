@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased - v4.4 (sidebar, search, force-stop, extras)
+
+- Sidebar arranged: Rusty custom pages top (Home, Favourites, Presets,
+  Wi-Fi, Bluetooth, Display & sound, Per-app audio, Force stop,
+  Clipboard, Startup, Battery health, Add-ons, Antivirus & firewall,
+  Request a setting), Windows most-used categories open, less-used
+  inside collapsed More/Advanced, app pages at the bottom.
+- Search speaks user: synonyms ("close lid", "shut laptop cover",
+  "stop apps tracking me"), stopwords, typo tolerance, related
+  suggestions on thin results, expanded catalog keywords.
+- Request a setting in-app: describe it, open a prefilled GitHub
+  issue or copy the text. Nothing is sent silently.
+- Force stop page: Copilot/Recall/Widgets/OneDrive/Teams stop-now
+  with history undo, durable disable toggles, ADMIN-labelled services
+  (DiagTrack, Search indexing, SysMain), Efficiency Mode (EcoQoS).
+- Ads + Copilot OFF preset (fully live) and Policy Pack preset
+  (Pro policies on Home, ADMIN steps shown skipped until helper).
+- Antivirus & firewall page: Defender status incl. Tamper Protection
+  honest label, real-time/behavior/cloud + firewall profile toggles,
+  ADMIN, reversible, warnings.
+- Auto Dark Mode schedule, Hot Corners, global Ctrl+Shift+M mic mute,
+  mic mute + battery percent on Display & sound, tray seconds on
+  Windows 10 too, classic right-click findable by search.
+- Clipboard history: text + screenshots saved, auto-clean
+  1/3/7/30 days (default 7, pinned exempt), pin/delete/search/copy.
+  Off by default, runs while the app is open.
+- Startup manager (StartupApproved, HKCU live, HKLM ADMIN) and
+  Battery health page (charge, health %, cycles where reported).
+- Add-ons page: Rusty Taskbar + Dynamic Island listed coming soon
+  with honest placeholder toggles; architecture in docs/ADDONS.md.
+- Catalog 224 -> 237 settings (121 native, 76 ADMIN, 40 links),
+  10 presets.
+
 ## v4.2.0 - 2026-12-26 (native replacement Phase 1: no redirects)
 
 - Directive: Rusty Settings replaces Windows Settings. **31 redirect
