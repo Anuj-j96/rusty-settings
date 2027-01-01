@@ -230,13 +230,10 @@ pub fn set_mic_hotkey(enabled: bool) -> Result<(), String> {
             });
             // Registration failure surfaces fast; success blocks in the
             // message loop, so a short wait is the honest check.
-            match rx.recv_timeout(std::time::Duration::from_millis(300)) {
-                Ok(Err(e)) => {
-                    STARTED.store(false, Ordering::Relaxed);
-                    MIC_HOTKEY.store(false, Ordering::Relaxed);
-                    return Err(e);
-                }
-                _ => {}
+            if let Ok(Err(e)) = rx.recv_timeout(std::time::Duration::from_millis(300)) {
+                STARTED.store(false, Ordering::Relaxed);
+                MIC_HOTKEY.store(false, Ordering::Relaxed);
+                return Err(e);
             }
         }
         Ok(())

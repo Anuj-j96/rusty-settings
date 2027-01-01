@@ -234,11 +234,11 @@ pub fn reg_read(key: &str, value_name: &str) -> Result<Option<Value>, String> {
             ]))))
         }
         REG_SZ => {
-            // chunks_exact keeps compatibility with older stable Rust.
-            #[allow(clippy::chunks_exact_to_as_chunks)]
             let units: Vec<u16> = buf
-                .chunks_exact(2)
-                .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|c| u16::from_le_bytes(*c))
                 .collect();
             let text = String::from_utf16_lossy(&units);
             Ok(Some(Value::Text(text.trim_end_matches('\0').to_string())))
@@ -562,8 +562,10 @@ fn clipboard_bytes(format: u32) -> Option<Vec<u8>> {
 pub fn clipboard_text() -> Option<String> {
     let bytes = clipboard_bytes(13)?;
     let wide: Vec<u16> = bytes
-        .chunks_exact(2)
-        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| u16::from_le_bytes(*c))
         .take_while(|c| *c != 0)
         .collect();
     let text = String::from_utf16_lossy(&wide);
@@ -619,8 +621,10 @@ pub fn reg_enum_strings(key: &str) -> Vec<(String, String)> {
         if ty == REG_SZ || ty == 2 {
             // REG_SZ / REG_EXPAND_SZ
             let wide: Vec<u16> = data[..data_len as usize]
-                .chunks_exact(2)
-                .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|c| u16::from_le_bytes(*c))
                 .take_while(|c| *c != 0)
                 .collect();
             out.push((
