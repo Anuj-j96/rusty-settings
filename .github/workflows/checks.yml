@@ -1,0 +1,38 @@
+name: Checks
+
+# The three checks from CONTRIBUTING.md, for every pull request and for
+# main. release.yml runs them too, before it builds a release.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        # A release does not wait for macOS: GitHub may have no free runner,
+        # and release.yml publishes without the macOS files then.
+        os: ${{ fromJSON(startsWith(github.ref, 'refs/tags/') && '["windows-latest", "ubuntu-22.04"]' || '["windows-latest", "ubuntu-22.04", "macos-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-10
+        with:
+          toolchain: stable
+          components: clippy, rustfmt
+      - name: System libraries for GPUI
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcb1-dev libfontconfig1-dev libfreetype6-dev
+      - run: cargo fmt --check
+      - run: cargo clippy --locked -- -D warnings
+      - run: cargo test --locked
