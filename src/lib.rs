@@ -5,13 +5,18 @@
 //! snapshot/undo on every change, plus ms-settings: deep links to the
 //! native Settings pages. See ARCHITECTURE.md.
 
+pub mod addons;
 pub mod app_settings;
 pub mod audio;
 #[cfg(windows)]
 pub mod audio_win;
 pub mod backend;
+pub mod battery;
 pub mod catalog;
+pub mod clipboard_history;
 pub mod engine;
+pub mod extras;
+pub mod force;
 pub mod history;
 pub mod model;
 pub mod native;
@@ -20,7 +25,10 @@ pub mod power;
 pub mod power_win;
 pub mod prefs;
 pub mod profile;
+pub mod request;
 pub mod search;
+pub mod security;
+pub mod startup;
 pub mod update;
 pub mod wlan;
 #[cfg(windows)]

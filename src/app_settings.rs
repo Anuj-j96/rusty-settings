@@ -71,6 +71,21 @@ pub struct AppSettings {
     pub update_skip_date: String,
     /// Ask GitHub for a newer version when the app starts.
     pub check_updates: bool,
+    /// Auto Dark Mode schedule (v4.4, runs while the app is open).
+    pub auto_dark: bool,
+    /// Minutes since midnight dark starts / light starts.
+    pub auto_dark_from: u16,
+    pub auto_light_from: u16,
+    /// Hot Corners (v4.4, while the app is open).
+    pub hot_corners: bool,
+    /// Global Ctrl+Shift+M mic mute (v4.4, while the app is open).
+    pub mic_hotkey: bool,
+    /// Clipboard history watcher (off by default: clipboard is private).
+    pub clipboard_history: bool,
+    /// Auto-clean after this many days (1/3/7/30, pinned exempt).
+    pub clipboard_retention_days: u32,
+    /// Add-on ids the user enabled (coming-soon ones only save this).
+    pub enabled_addons: Vec<String>,
 }
 impl Default for AppSettings {
     fn default() -> Self {
@@ -92,6 +107,14 @@ impl Default for AppSettings {
             last_update_check: 0,
             update_skip_date: String::new(),
             check_updates: true,
+            auto_dark: false,
+            auto_dark_from: 19 * 60,
+            auto_light_from: 7 * 60,
+            hot_corners: false,
+            mic_hotkey: false,
+            clipboard_history: false,
+            clipboard_retention_days: 7,
+            enabled_addons: Vec::new(),
         }
     }
 }
