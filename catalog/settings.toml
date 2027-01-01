@@ -494,7 +494,7 @@ off_value = 0
 default_when_absent = 1
 [[setting.targets]]
 key = 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
-value_name = "SubscribedContent-338396Enabled"
+value_name = "SubscribedContent-353696Enabled"
 value_kind = "dword"
 on_value = 1
 off_value = 0
@@ -503,7 +503,7 @@ default_when_absent = 1
 [[setting]]
 id = "privacy.start_recommendations"
 title = "Recommendations in Start menu"
-description = "Tips, shortcuts and recommended apps/files in Start."
+description = "Recommendations for tips, shortcuts and new apps in Start."
 category = "Privacy"
 keywords = ["recommendations", "start menu", "tips", "suggested apps"]
 risk = "safe"
@@ -669,7 +669,7 @@ keywords = ["print screen", "snipping", "screenshot", "prtsc"]
 risk = "safe"
 kind = "toggle"
 restart = "none"
-min_build = 22000
+min_build = 17763
 [[setting.targets]]
 key = 'Control Panel\Keyboard'
 value_name = "PrintScreenKeyForSnippingEnabled"
@@ -887,7 +887,7 @@ kind="toggle"
 restart="none"
 [[setting.targets]]
 key="Software\\Microsoft\\GameBar"
-value_name="AllowAutoGameMode"
+value_name="AutoGameModeEnabled"
 value_kind="dword"
 on_value=1
 off_value=0
@@ -961,70 +961,14 @@ off_value=2
 default_when_absent=0
 
 [[setting]]
-id="gaming.mouse_accel_games"
-title="Mouse acceleration in games note"
-description="Windows pointer acceleration (most gamers turn this off for raw aim)."
-category="Gaming"
-keywords=["mouse","aim"]
-risk="safe"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Control Panel\\Mouse"
-value_name="MouseSpeed"
-value_kind="string"
-on_value="1"
-off_value="0"
-default_when_absent="1"
-
-[[setting]]
 id="access.sticky_keys"
-title="Sticky Keys"
-description="Press modifier keys one at a time instead of together."
+title="Sticky, Filter and Toggle Keys"
+description="Open the Keyboard accessibility page in Windows Settings to change Sticky Keys, Filter Keys and Toggle Keys."
 category="Accessibility"
-keywords=["sticky","shift","accessibility"]
-risk="caution"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Control Panel\\Accessibility\\StickyKeys"
-value_name="Flags"
-value_kind="string"
-on_value="510"
-off_value="506"
-
-[[setting]]
-id="access.filter_keys"
-title="Filter Keys"
-description="Ignore brief or repeated keystrokes."
-category="Accessibility"
-keywords=["filter","keyboard","repeat"]
-risk="caution"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Control Panel\\Accessibility\\Keyboard Response"
-value_name="Flags"
-value_kind="string"
-on_value="126"
-off_value="122"
-
-[[setting]]
-id="access.toggle_keys"
-title="Toggle Keys tone"
-description="Play a tone when Caps/Num/Scroll Lock changes."
-category="Accessibility"
-keywords=["caps lock","tone","beep"]
+keywords=["sticky","shift","accessibility","filter","keyboard","repeat","caps lock","tone","beep"]
 risk="safe"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Control Panel\\Accessibility\\ToggleKeys"
-value_name="Flags"
-value_kind="string"
-on_value="62"
-off_value="58"
-default_when_absent="58"
+kind="link"
+uri="ms-settings:easeofaccess-keyboard"
 
 [[setting]]
 id="access.color_filters"
@@ -1034,7 +978,7 @@ category="Accessibility"
 keywords=["colorblind","filter","greyscale"]
 risk="safe"
 kind="toggle"
-restart="none"
+restart="sign-out"
 [[setting.targets]]
 key="Software\\Microsoft\\ColorFiltering"
 value_name="Active"
@@ -1051,7 +995,7 @@ category="Accessibility"
 keywords=["animation","minimize"]
 risk="safe"
 kind="toggle"
-restart="none"
+restart="sign-out"
 [[setting.targets]]
 key="Control Panel\\Desktop\\WindowMetrics"
 value_name="MinAnimate"
@@ -1063,19 +1007,20 @@ default_when_absent="1"
 [[setting]]
 id="access.always_scrollbars"
 title="Always show scrollbars"
-description="Keep scrollbars visible instead of auto-hiding (Windows 11)."
+description="Keep scrollbars visible instead of auto-hiding."
 category="Accessibility"
 keywords=["scrollbar"]
 risk="safe"
 kind="toggle"
 restart="none"
-min_build=22000
+min_build=17134
 [[setting.targets]]
 key="Control Panel\\Accessibility"
 value_name="DynamicScrollbars"
 value_kind="dword"
 on_value=0
 off_value=1
+default_when_absent=1
 
 [[setting]]
 id="access.text_scale"
@@ -1161,43 +1106,6 @@ value=64
 default_when_absent=32
 
 [[setting]]
-id="access.visual_effects"
-title="Visual effects mode"
-description="Overall visual-effects preset."
-category="Accessibility"
-keywords=["effects","performance","appearance"]
-risk="safe"
-kind="enum"
-restart="sign-out"
-[[setting.options]]
-id="auto"
-label="Let Windows choose"
-[[setting.options.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects"
-value_name="VisualFXSetting"
-value_kind="dword"
-value=0
-default_when_absent=0
-[[setting.options]]
-id="appearance"
-label="Best appearance"
-[[setting.options.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects"
-value_name="VisualFXSetting"
-value_kind="dword"
-value=1
-default_when_absent=0
-[[setting.options]]
-id="performance"
-label="Best performance"
-[[setting.options.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects"
-value_name="VisualFXSetting"
-value_kind="dword"
-value=2
-default_when_absent=0
-
-[[setting]]
 id="input.scroll_lines"
 title="Mouse wheel scroll lines"
 description="Lines scrolled per mouse-wheel notch."
@@ -1205,7 +1113,7 @@ category="Input"
 keywords=["scroll","wheel"]
 risk="safe"
 kind="enum"
-restart="none"
+restart="sign-out"
 [[setting.options]]
 id="1"
 label="1 line"
@@ -1251,7 +1159,7 @@ category="Input"
 keywords=["double click"]
 risk="safe"
 kind="enum"
-restart="none"
+restart="sign-out"
 [[setting.options]]
 id="slow"
 label="Slow (700 ms)"
@@ -1357,19 +1265,12 @@ default_when_absent="31"
 [[setting]]
 id="input.touchpad"
 title="Touchpad"
-description="Enable the precision touchpad."
+description="Open the Touchpad page in Windows Settings."
 category="Input"
 keywords=["touchpad","trackpad"]
 risk="safe"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad"
-value_name="Enabled"
-value_kind="dword"
-on_value=1
-off_value=0
-default_when_absent=1
+kind="link"
+uri="ms-settings:devices-touchpad"
 
 [[setting]]
 id="input.touchpad_with_mouse"
@@ -1399,10 +1300,11 @@ kind="toggle"
 restart="none"
 [[setting.targets]]
 key="Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad"
-value_name="TapAndDragEnabled"
+value_name="TapAndDrag"
 value_kind="dword"
 on_value=1
 off_value=0
+default_when_absent=1
 
 [[setting]]
 id="input.touchpad_two_finger_tap"
@@ -1419,6 +1321,7 @@ value_name="TwoFingerTapEnabled"
 value_kind="dword"
 on_value=1
 off_value=0
+default_when_absent=1
 
 [[setting]]
 id="input.touchpad_scroll"
@@ -1431,20 +1334,22 @@ kind="enum"
 restart="none"
 [[setting.options]]
 id="traditional"
-label="Traditional"
+label="Traditional (down motion scrolls down)"
+[[setting.options.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad"
+value_name="ScrollDirection"
+value_kind="dword"
+value=4294967295
+default_when_absent=0
+[[setting.options]]
+id="natural"
+label="Natural (down motion scrolls up)"
 [[setting.options.targets]]
 key="Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad"
 value_name="ScrollDirection"
 value_kind="dword"
 value=0
-[[setting.options]]
-id="natural"
-label="Natural (content follows fingers)"
-[[setting.options.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad"
-value_name="ScrollDirection"
-value_kind="dword"
-value=1
+default_when_absent=0
 
 [[setting]]
 id="start.recent_items"
@@ -1472,13 +1377,13 @@ keywords=["start","frequent","most used"]
 risk="safe"
 kind="toggle"
 restart="none"
+min_build=22000
 [[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
-value_name="Start_TrackProgs"
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Start"
+value_name="ShowFrequentList"
 value_kind="dword"
 on_value=1
 off_value=0
-default_when_absent=1
 
 [[setting]]
 id="start.recommendations"
@@ -1550,10 +1455,10 @@ default_when_absent=1
 
 [[setting]]
 id="notify.urgent_lock"
-title="Urgent notifications on lock screen"
-description="Allow urgent notifications through Focus on the lock screen."
+title="Reminders and VoIP calls on lock screen"
+description="Show reminders and incoming VoIP calls on the lock screen."
 category="Notifications"
-keywords=["notifications","urgent","focus"]
+keywords=["notifications","reminders","voip","calls"]
 risk="safe"
 kind="toggle"
 restart="none"
@@ -1563,22 +1468,7 @@ value_name="NOC_GLOBAL_SETTING_ALLOW_CRITICAL_TOASTS_ABOVE_LOCK"
 value_kind="dword"
 on_value=1
 off_value=0
-
-[[setting]]
-id="notify.center"
-title="Notification center"
-description="Windows notification center panel."
-category="Notifications"
-keywords=["notification center","action center"]
-risk="safe"
-kind="toggle"
-restart="explorer"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
-value_name="DisableNotificationCenter"
-value_kind="dword"
-on_value=0
-off_value=1
+default_when_absent=1
 
 [[setting]]
 id="notify.tips"
@@ -1591,7 +1481,7 @@ kind="toggle"
 restart="none"
 [[setting.targets]]
 key="Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
-value_name="SubscribedContent-338387Enabled"
+value_name="SubscribedContent-338389Enabled"
 value_kind="dword"
 on_value=1
 off_value=0
@@ -1608,15 +1498,23 @@ kind="toggle"
 restart="none"
 [[setting.targets]]
 key="Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
-value_name="SubscribedContent-338393Enabled"
+value_name="RotatingLockScreenOverlayEnabled"
 value_kind="dword"
 on_value=1
 off_value=0
+default_when_absent=1
+[[setting.targets]]
+key="Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager"
+value_name="SubscribedContent-338387Enabled"
+value_kind="dword"
+on_value=1
+off_value=0
+default_when_absent=1
 
 [[setting]]
 id="clipboard.cloud_sync"
-title="Clipboard cloud sync"
-description="Automatically upload clipboard to sync across devices (privacy: off keeps it local)."
+title="Upload clipboard automatically"
+description="Upload what you copy to sync it across devices. Off is manual: you choose items from clipboard history."
 category="Clipboard"
 keywords=["clipboard","sync","cloud"]
 risk="caution"
@@ -1625,23 +1523,6 @@ restart="none"
 [[setting.targets]]
 key="Software\\Microsoft\\Clipboard"
 value_name="CloudClipboardAutomaticUpload"
-value_kind="dword"
-on_value=1
-off_value=0
-
-[[setting]]
-id="clipboard.suggested_actions"
-title="Clipboard suggested actions"
-description="Suggested actions when copying phone numbers/dates (Windows 11)."
-category="Clipboard"
-keywords=["clipboard","paste","suggested"]
-risk="safe"
-kind="toggle"
-restart="none"
-min_build=22000
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
-value_name="ClipboardSuggestedActions"
 value_kind="dword"
 on_value=1
 off_value=0
@@ -1695,7 +1576,6 @@ value_name="DisallowShaking"
 value_kind="dword"
 on_value=0
 off_value=1
-default_when_absent=0
 
 [[setting]]
 id="multi.classic_alt_tab"
@@ -1724,13 +1604,12 @@ kind="enum"
 restart="none"
 [[setting.options]]
 id="all"
-label="All tabs"
+label="All tabs (20 most recent on current Windows 11)"
 [[setting.options.targets]]
 key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
 value_name="MultiTaskingAltTabFilter"
 value_kind="dword"
 value=0
-default_when_absent=0
 [[setting.options]]
 id="five"
 label="5 most recent"
@@ -1739,7 +1618,6 @@ key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
 value_name="MultiTaskingAltTabFilter"
 value_kind="dword"
 value=1
-default_when_absent=0
 [[setting.options]]
 id="three"
 label="3 most recent"
@@ -1748,7 +1626,6 @@ key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
 value_name="MultiTaskingAltTabFilter"
 value_kind="dword"
 value=2
-default_when_absent=0
 [[setting.options]]
 id="none"
 label="No tabs"
@@ -1757,7 +1634,6 @@ key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
 value_name="MultiTaskingAltTabFilter"
 value_kind="dword"
 value=3
-default_when_absent=0
 
 [[setting]]
 id="multi.desktop_taskbar"
@@ -1776,7 +1652,7 @@ key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
 value_name="VirtualDesktopTaskbarFilter"
 value_kind="dword"
 value=0
-default_when_absent=0
+default_when_absent=1
 [[setting.options]]
 id="current"
 label="Current desktop only"
@@ -1785,7 +1661,7 @@ key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
 value_name="VirtualDesktopTaskbarFilter"
 value_kind="dword"
 value=1
-default_when_absent=0
+default_when_absent=1
 
 [[setting]]
 id="taskbar.chat_button"
@@ -1797,6 +1673,7 @@ risk="safe"
 kind="toggle"
 restart="none"
 min_build=22000
+max_build=22621
 [[setting.targets]]
 key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
 value_name="TaskbarMn"
@@ -1951,7 +1828,7 @@ risk="safe"
 kind="toggle"
 restart="none"
 [[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer"
 value_name="ShowFrequent"
 value_kind="dword"
 on_value=1
@@ -1971,16 +1848,16 @@ restart="explorer"
 id="default"
 label="After name (default)"
 [[setting.options.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer"
 value_name="ShowDriveLettersFirst"
 value_kind="dword"
 value=0
 default_when_absent=0
 [[setting.options]]
 id="network_first"
-label="Before network drives"
+label="Before name for network drives only"
 [[setting.options.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer"
 value_name="ShowDriveLettersFirst"
 value_kind="dword"
 value=1
@@ -1989,7 +1866,7 @@ default_when_absent=0
 id="hidden"
 label="Hidden"
 [[setting.options.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer"
 value_name="ShowDriveLettersFirst"
 value_kind="dword"
 value=2
@@ -1998,7 +1875,7 @@ default_when_absent=0
 id="all_first"
 label="Before all drives"
 [[setting.options.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer"
 value_name="ShowDriveLettersFirst"
 value_kind="dword"
 value=4
@@ -2041,7 +1918,7 @@ default_when_absent=0
 [[setting]]
 id="appearance.wallpaper_quality"
 title="Wallpaper JPEG quality"
-description="Quality Windows keeps when setting a JPEG wallpaper."
+description="Quality Windows keeps when setting a JPEG wallpaper. Set the wallpaper again to apply it."
 category="Personalization"
 keywords=["wallpaper","quality","jpeg"]
 risk="safe"
@@ -2055,6 +1932,7 @@ key="Control Panel\\Desktop"
 value_name="JPEGImportQuality"
 value_kind="dword"
 value=100
+default_when_absent=85
 [[setting.options]]
 id="90"
 label="90%"
@@ -2063,46 +1941,45 @@ key="Control Panel\\Desktop"
 value_name="JPEGImportQuality"
 value_kind="dword"
 value=90
+default_when_absent=85
+[[setting.options]]
+id="85"
+label="85% (Windows default)"
+[[setting.options.targets]]
+key="Control Panel\\Desktop"
+value_name="JPEGImportQuality"
+value_kind="dword"
+value=85
+default_when_absent=85
 [[setting.options]]
 id="80"
-label="80% (default-ish)"
+label="80%"
 [[setting.options.targets]]
 key="Control Panel\\Desktop"
 value_name="JPEGImportQuality"
 value_kind="dword"
 value=80
+default_when_absent=85
 
 [[setting]]
 id="privacy.location"
-title="Location access (this user)"
-description="Apps access to device location for this user."
+title="Location access"
+description="Open the Location page in Windows Settings to choose which apps can use your location."
 category="Privacy"
 keywords=["location","gps","privacy"]
-risk="caution"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\DeviceAccess\\Global\\{BFA794E4-F964-4FDB-90F6-51056BFE4B44}"
-value_name="Value"
-value_kind="string"
-on_value="Allow"
-off_value="Deny"
+risk="safe"
+kind="link"
+uri="ms-settings:privacy-location"
 
 [[setting]]
 id="privacy.camera"
-title="Camera access (this user)"
-description="Apps access to the camera for this user."
+title="Camera access"
+description="Open the Camera page in Windows Settings to choose which apps can use your camera."
 category="Privacy"
 keywords=["camera","webcam","privacy"]
-risk="caution"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\DeviceAccess\\Global\\{E5323777-F976-4F5B-9B55-B94699C46E44}"
-value_name="Value"
-value_kind="string"
-on_value="Allow"
-off_value="Deny"
+risk="safe"
+kind="link"
+uri="ms-settings:privacy-webcam"
 
 [[setting]]
 id="privacy.tailored_experiences"
@@ -2114,11 +1991,11 @@ risk="caution"
 kind="toggle"
 restart="none"
 [[setting.targets]]
-key="Software\\Policies\\Microsoft\\Windows\\CloudContent"
-value_name="DisableTailoredExperiencesWithDiagnosticData"
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Privacy"
+value_name="TailoredExperiencesWithDiagnosticDataEnabled"
 value_kind="dword"
-on_value=0
-off_value=1
+on_value=1
+off_value=0
 
 [[setting]]
 id="privacy.inking_typing"
@@ -2135,6 +2012,24 @@ value_name="RestrictImplicitTextCollection"
 value_kind="dword"
 on_value=0
 off_value=1
+[[setting.targets]]
+key="Software\\Microsoft\\InputPersonalization"
+value_name="RestrictImplicitInkCollection"
+value_kind="dword"
+on_value=0
+off_value=1
+[[setting.targets]]
+key="Software\\Microsoft\\InputPersonalization\\TrainedDataStore"
+value_name="HarvestContacts"
+value_kind="dword"
+on_value=1
+off_value=0
+[[setting.targets]]
+key="Software\\Microsoft\\Personalization\\Settings"
+value_name="AcceptedPrivacyPolicy"
+value_kind="dword"
+on_value=1
+off_value=0
 
 [[setting]]
 id="system.startup_delay"
@@ -2285,7 +2180,7 @@ value="off"
 [[preset]]
 id="privacy-deep"
 title="Privacy Deep (HKCU)"
-description="Strong user-level privacy: advertising ID, tracking, suggestions, location/camera off, clipboard cloud off. Admin-level policies join in v2."
+description="Strong user-level privacy: advertising ID, tracking, suggestions, clipboard cloud off. Admin-level policies join in v2."
 [[preset.actions]]
 setting="privacy.advertising_id"
 value="off"
@@ -2302,19 +2197,13 @@ value="off"
 setting="privacy.web_search"
 value="off"
 [[preset.actions]]
-setting="privacy.location"
-value="off"
-[[preset.actions]]
-setting="privacy.camera"
-value="off"
-[[preset.actions]]
 setting="privacy.tailored_experiences"
 value="off"
 [[preset.actions]]
 setting="privacy.inking_typing"
 value="off"
 [[preset.actions]]
-setting="clipboard.cloud_sync"
+setting="system.clipboard_cross_device"
 value="off"
 [[preset.actions]]
 setting="start.recent_items"
@@ -2720,12 +2609,6 @@ value="off"
 setting="privacy.web_search"
 value="off"
 [[preset.actions]]
-setting="privacy.location"
-value="off"
-[[preset.actions]]
-setting="privacy.camera"
-value="off"
-[[preset.actions]]
 setting="admin.telemetry_level"
 value="basic"
 [[preset.actions]]
@@ -2811,19 +2694,13 @@ off_value=0
 
 [[setting]]
 id="network.do_upload"
-title="Delivery Optimization peer upload"
-description="Share update downloads with other PCs (off = Microsoft only)."
+title="Delivery Optimization"
+description="Open the Delivery Optimization page in Windows Settings to choose if this PC shares update downloads with other PCs."
 category="Network"
 keywords=["delivery optimization","upload","update"]
-risk="caution"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\DeliveryOptimization\\Settings"
-value_name="DownloadMode"
-value_kind="dword"
-on_value=3
-off_value=0
+risk="safe"
+kind="link"
+uri="ms-settings:delivery-optimization"
 
 [[setting]]
 id="power.hibernate"
@@ -2948,18 +2825,12 @@ value=3
 [[setting]]
 id="display.hdr_auto"
 title="Auto HDR"
-description="HDR for streaming video where supported."
+description="Open the graphics page in Windows Settings to find the Auto HDR option."
 category="Display"
 keywords=["hdr","gaming","display"]
 risk="safe"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\VideoSettings"
-value_name="EnableHDRForStreamingVideo"
-value_kind="dword"
-on_value=1
-off_value=0
+kind="link"
+uri="ms-settings:display-advancedgraphics"
 
 [[setting]]
 id="display.text_clear_type"
@@ -2969,7 +2840,7 @@ category="Display"
 keywords=["cleartype","font","text"]
 risk="safe"
 kind="toggle"
-restart="none"
+restart="sign-out"
 [[setting.targets]]
 key="Control Panel\\Desktop"
 value_name="FontSmoothing"
@@ -3092,7 +2963,8 @@ label="Do nothing"
 key="Software\\Microsoft\\Multimedia\\Audio"
 value_name="UserDuckingPreference"
 value_kind="dword"
-value=0
+value=3
+default_when_absent=1
 [[setting.options]]
 id="reduce80"
 label="Reduce other sounds 80%"
@@ -3101,6 +2973,7 @@ key="Software\\Microsoft\\Multimedia\\Audio"
 value_name="UserDuckingPreference"
 value_kind="dword"
 value=1
+default_when_absent=1
 [[setting.options]]
 id="reduce50"
 label="Reduce other sounds 50%"
@@ -3109,6 +2982,7 @@ key="Software\\Microsoft\\Multimedia\\Audio"
 value_name="UserDuckingPreference"
 value_kind="dword"
 value=2
+default_when_absent=1
 [[setting.options]]
 id="mute"
 label="Mute other sounds"
@@ -3116,7 +2990,8 @@ label="Mute other sounds"
 key="Software\\Microsoft\\Multimedia\\Audio"
 value_name="UserDuckingPreference"
 value_kind="dword"
-value=3
+value=0
+default_when_absent=1
 
 [[setting]]
 id="apps.sideload_dev_mode"
@@ -3136,22 +3011,6 @@ on_value=1
 off_value=0
 
 [[setting]]
-id="apps.store_auto_update"
-title="Store app auto-updates"
-description="Microsoft Store automatic app updates (4=on, 2=off)."
-category="Apps"
-keywords=["store","auto update","apps"]
-risk="safe"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\WindowsStore\\WindowsUpdate"
-value_name="AutoDownload"
-value_kind="dword"
-on_value=4
-off_value=2
-
-[[setting]]
 id="apps.background_apps"
 title="Background apps (global)"
 description="Let apps run in the background (global switch)."
@@ -3169,36 +3028,14 @@ off_value=1
 default_when_absent=0
 
 [[setting]]
-id="update.active_hours_note"
-title="Windows Update restart notifications"
-description="Notify when a restart is required for updates."
-category="Update"
-keywords=["update","restart","notification"]
-risk="safe"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\WindowsUpdate\\UX\\Settings"
-value_name="RestartNotificationsAllowed2"
-value_kind="dword"
-on_value=1
-off_value=0
-
-[[setting]]
 id="update.other_products"
-title="Updates for other Microsoft products"
-description="Receive updates for Office/other Microsoft products via Windows Update."
+title="Advanced Windows Update options"
+description="Open the advanced Windows Update options to change updates for other Microsoft products and restart notifications."
 category="Update"
-keywords=["update","office","microsoft products"]
+keywords=["update","office","microsoft products","restart","notification"]
 risk="safe"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\WindowsUpdate\\UX\\Settings"
-value_name="AllowMUUpdateService"
-value_kind="dword"
-on_value=1
-off_value=0
+kind="link"
+uri="ms-settings:windowsupdate-options"
 
 [[setting]]
 id="update.pause_feature"
@@ -3220,19 +3057,12 @@ off_value=0
 [[setting]]
 id="security.smart_screen_apps"
 title="SmartScreen for apps/files"
-description="Microsoft Defender SmartScreen reputation checks."
+description="Open the Windows Security page in Windows Settings to find the SmartScreen options."
 category="Security"
 keywords=["smartscreen","security"]
-risk="advanced"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer"
-value_name="SmartScreenEnabled"
-value_kind="string"
-on_value="Warn"
-off_value="Off"
-default_when_absent="Warn"
+risk="safe"
+kind="link"
+uri="ms-settings:windowsdefender"
 
 [[setting]]
 id="security.uac_consent"
@@ -3334,6 +3164,7 @@ value_name="ForceV2"
 value_kind="dword"
 on_value=0
 off_value=1
+default_when_absent=1
 
 [[setting]]
 id="dev.console_opacity"
@@ -3416,7 +3247,7 @@ risk="safe"
 kind="toggle"
 restart="none"
 [[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer"
 value_name="ShowRecent"
 value_kind="dword"
 on_value=1
@@ -3433,27 +3264,12 @@ risk="safe"
 kind="toggle"
 restart="none"
 [[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer"
 value_name="ShowCloudFilesInQuickAccess"
 value_kind="dword"
 on_value=1
 off_value=0
-
-[[setting]]
-id="explorer.thumbnail_cache"
-title="Thumbnail cache"
-description="Cache folder thumbnails for faster browsing."
-category="Explorer"
-keywords=["thumbnail","cache"]
-risk="caution"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
-value_name="DisableThumbnailCache"
-value_kind="dword"
-on_value=0
-off_value=1
+default_when_absent=1
 
 [[setting]]
 id="explorer.thumbnail_size"
@@ -3516,23 +3332,6 @@ on_value=1
 off_value=0
 
 [[setting]]
-id="widgets.news_feed"
-title="Widgets news feed"
-description="Widgets/news button on the taskbar (Windows 11)."
-category="Widgets"
-keywords=["widgets","news","weather"]
-risk="safe"
-kind="toggle"
-restart="none"
-min_build=22000
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
-value_name="TaskbarDa"
-value_kind="dword"
-on_value=1
-off_value=0
-
-[[setting]]
 id="lockscreen.slideshow"
 title="Lock screen slideshow"
 description="Slideshow on the lock screen."
@@ -3549,38 +3348,6 @@ on_value=1
 off_value=0
 
 [[setting]]
-id="lockscreen.camera"
-title="Lock screen camera"
-description="Camera access from the lock screen."
-category="Lock Screen"
-keywords=["lock screen","camera"]
-risk="caution"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Lock Screen"
-value_name="LockScreenCameraEnabled"
-value_kind="dword"
-on_value=1
-off_value=0
-
-[[setting]]
-id="lockscreen.notifications"
-title="Lock screen notifications"
-description="Notifications on the lock screen."
-category="Lock Screen"
-keywords=["lock screen","notifications"]
-risk="safe"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Lock Screen"
-value_name="LockScreenNotificationsEnabled"
-value_kind="dword"
-on_value=1
-off_value=0
-
-[[setting]]
 id="input.mouse_trails"
 title="Pointer trails"
 description="Show pointer trails (accessibility)."
@@ -3588,7 +3355,7 @@ category="Input"
 keywords=["mouse trails","pointer"]
 risk="safe"
 kind="toggle"
-restart="none"
+restart="sign-out"
 [[setting.targets]]
 key="Control Panel\\Mouse"
 value_name="MouseTrails"
@@ -3605,7 +3372,7 @@ category="Input"
 keywords=["snap to","mouse","dialog"]
 risk="safe"
 kind="toggle"
-restart="none"
+restart="sign-out"
 [[setting.targets]]
 key="Control Panel\\Mouse"
 value_name="SnapToDefaultButton"
@@ -3662,69 +3429,7 @@ value_name="HotkeyEnabled"
 value_kind="dword"
 on_value=1
 off_value=0
-default_when_absent=1
-
-[[setting]]
-id="appearance.app_accent"
-title="Accent color in apps"
-description="Accent on Start/taskbar (grouped alias)."
-category="Personalization"
-keywords=["accent","apps"]
-risk="safe"
-kind="toggle"
-restart="none"
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"
-value_name="ColorPrevalence"
-value_kind="dword"
-on_value=1
-off_value=0
 default_when_absent=0
-
-[[setting]]
-id="appearance.transparency_level"
-title="Transparency intensity hint"
-description="Transparency effects (enum view of the toggle)."
-category="Personalization"
-keywords=["transparency","acrylic"]
-risk="safe"
-kind="enum"
-restart="none"
-[[setting.options]]
-id="on"
-label="On"
-[[setting.options.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"
-value_name="EnableTransparency"
-value_kind="dword"
-value=1
-default_when_absent=1
-[[setting.options]]
-id="off"
-label="Off"
-[[setting.options.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"
-value_name="EnableTransparency"
-value_kind="dword"
-value=0
-default_when_absent=1
-
-[[setting]]
-id="system.end_task_taskbar"
-title="End task from taskbar right-click"
-description="End Task in taskbar jump lists (Windows 11)."
-category="System"
-keywords=["end task","taskbar"]
-risk="safe"
-kind="toggle"
-restart="none"
-min_build=22000
-[[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
-value_name="TaskbarEndTask"
-value_kind="dword"
-on_value=1
-off_value=0
 
 [[setting]]
 id="system.restart_apps"
@@ -4374,6 +4079,7 @@ keywords=["copilot","ai"]
 risk="caution"
 kind="toggle"
 restart="none"
+admin=true
 [[setting.targets]]
 key="Software\\Policies\\Microsoft\\Windows\\WindowsCopilot"
 value_name="TurnOffWindowsCopilot"
@@ -4390,6 +4096,7 @@ keywords=["edge","sidebar","copilot"]
 risk="caution"
 kind="toggle"
 restart="none"
+admin=true
 [[setting.targets]]
 key="Software\\Policies\\Microsoft\\Edge"
 value_name="HubsSidebarEnabled"
@@ -4406,6 +4113,7 @@ keywords=["edge","rewards"]
 risk="caution"
 kind="toggle"
 restart="none"
+admin=true
 [[setting.targets]]
 key="Software\\Policies\\Microsoft\\Edge"
 value_name="ShowMicrosoftRewards"
@@ -4415,71 +4123,23 @@ off_value=0
 
 [[setting]]
 id="appearance.cursor_scheme"
-title="Cursor scheme"
-description="Mouse cursor scheme (applies fully after sign-out)."
+title="Mouse pointer style"
+description="Open the mouse pointer page in Windows Settings to change how the pointer looks."
 category="Personalization"
 keywords=["cursor","scheme","pointer"]
 risk="safe"
-kind="enum"
-restart="sign-out"
-[[setting.options]]
-id="default"
-label="Windows default"
-[[setting.options.targets]]
-key="Control Panel\\Cursors"
-value_name=""
-value_kind="string"
-value=""
-[[setting.options]]
-id="aero"
-label="Windows Aero"
-[[setting.options.targets]]
-key="Control Panel\\Cursors"
-value_name=""
-value_kind="string"
-value="Windows Aero"
-[[setting.options]]
-id="black"
-label="Windows Black"
-[[setting.options.targets]]
-key="Control Panel\\Cursors"
-value_name=""
-value_kind="string"
-value="Windows Black"
-[[setting.options]]
-id="inverted"
-label="Windows Inverted"
-[[setting.options.targets]]
-key="Control Panel\\Cursors"
-value_name=""
-value_kind="string"
-value="Windows Inverted"
+kind="link"
+uri="ms-settings:easeofaccess-mousepointer"
 
 [[setting]]
 id="appearance.sound_scheme"
 title="Sound scheme"
-description="System sound scheme."
+description="Open the Themes page in Windows Settings to change the system sounds."
 category="Sound"
 keywords=["sound scheme","sounds"]
 risk="safe"
-kind="enum"
-restart="none"
-[[setting.options]]
-id="default"
-label="Windows Default"
-[[setting.options.targets]]
-key="AppEvents\\Schemes"
-value_name=""
-value_kind="string"
-value=".Default"
-[[setting.options]]
-id="none"
-label="No sounds"
-[[setting.options.targets]]
-key="AppEvents\\Schemes"
-value_name=""
-value_kind="string"
-value=".None"
+kind="link"
+uri="ms-settings:themes"
 
 [[setting]]
 id="appearance.accent_auto"
@@ -4489,9 +4149,9 @@ category="Personalization"
 keywords=["accent","auto color","wallpaper"]
 risk="safe"
 kind="toggle"
-restart="none"
+restart="sign-out"
 [[setting.targets]]
-key="Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"
+key="Control Panel\\Desktop"
 value_name="AutoColorization"
 value_kind="dword"
 on_value=1
@@ -4501,19 +4161,13 @@ default_when_absent=0
 # ---------------------------------------------------------------- Native conversions (v4.2)
 [[setting]]
 id = "privacy.microphone"
-title = "Microphone access (this user)"
-description = "Apps access to the microphone for this user. Native - no Windows Settings redirect."
+title = "Microphone access"
+description = "Open the Microphone page in Windows Settings to choose which apps can use your microphone."
 category = "Privacy"
 keywords = ["microphone", "mic", "privacy", "voice"]
-risk = "caution"
-kind = "toggle"
-restart = "none"
-[[setting.targets]]
-key = 'Software\Microsoft\Windows\CurrentVersion\DeviceAccess\Global\{2EEF81BE-33FA-4800-9670-1CD474972C3F}'
-value_name = "Value"
-value_kind = "string"
-on_value = "Allow"
-off_value = "Deny"
+risk = "safe"
+kind = "link"
+uri = "ms-settings:privacy-microphone"
 
 [[setting]]
 id = "input.typing_autocorrect"

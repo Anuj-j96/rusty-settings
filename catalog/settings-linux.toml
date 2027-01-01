@@ -941,15 +941,6 @@ value_kind="string"
 value="hibernate"
 default_when_absent="interactive"
 [[setting.options]]
-id="shutdown"
-label="Shut down"
-[[setting.options.targets]]
-key="org.gnome.settings-daemon.plugins.power"
-value_name="power-button-action"
-value_kind="string"
-value="shutdown"
-default_when_absent="interactive"
-[[setting.options]]
 id="nothing"
 label="Do nothing"
 [[setting.options.targets]]
