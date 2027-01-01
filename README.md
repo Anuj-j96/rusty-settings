@@ -47,11 +47,11 @@ system page for you.
 
 | System | Settings included | Status |
 |---|---|---|
-| **Windows 10 / 11** | 239 settings - 210 native, 29 remaining Windows links | ✅ Ready |
+| **Windows 10 / 11** | 224 settings - 119 you can change here, 65 that need admin rights (not available yet), 40 links to Windows Settings | ✅ Ready |
 | **Linux (GNOME)** | 60 settings | 🧪 Beta |
-| **macOS** | 45 settings | 🧪 Beta |
+| **macOS** | 41 settings | 🧪 Beta |
 
-105+ downloads and 3 contributors so far (31 Dec 2026). Request a setting - we will add it. Contribute, or drop a star.
+115+ downloads and 3 contributors so far (1 Jan 2027). Request a setting - we will add it. Contribute, or drop a star.
 
 ## ⬇️ Download
 
